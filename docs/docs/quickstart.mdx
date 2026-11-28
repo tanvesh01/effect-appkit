@@ -1,0 +1,45 @@
+---
+$schema: https://holocron.so/frontmatter.json
+title: "Run the native counter"
+sidebarTitle: Quickstart
+description: Build the bundled TypeScript example and change its model from a real macOS window.
+prompt: |
+  Keep the commands and expected behavior aligned with @/package.json, @/Package.swift, and @/src/counter.ts.
+---
+
+Start in your local `effect-appkit` directory on macOS 14 or later, with Xcode (Swift 5.10 or later) and Bun installed. The repository uses Bun 1.3.14. You don’t need to create an Xcode project to run the example.
+
+<Steps>
+  <Step title="Install the locked JavaScript dependencies">
+    ```sh
+    bun install --frozen-lockfile --ignore-scripts
+    ```
+  </Step>
+  <Step title="Build the counter and open its window">
+    ```sh
+    bun run bundle:counter
+    swift run EffectCounter dist/counter.js
+    ```
+
+    Bun turns `src/counter.ts` into one JavaScript file. SwiftPM builds the macOS executable, which reads that file and runs it in JavaScriptCore. The terminal command stays active while the window is open.
+  </Step>
+  <Step title="Change the count">
+    Click **Count: 0** once. It becomes **Count: 1**. Drag the slider all the way to the right until the label reads **Step: 10**. Check **Count down**, then click **Count: 1**. The button now reads **Count: -9**. Moving the slider or changing direction alone doesn’t change the count.
+  </Step>
+</Steps>
+
+<Frame caption="The button applies the step; the checkbox chooses the direction and the slider chooses its size.">
+  <img src="/images/counter.png" alt="Effect Counter window with a count button, Count down checkbox, step slider, and numeric step label" />
+</Frame>
+
+## Change the starting step
+
+Close the window. In `src/counter.ts`, change the component’s `init` property:
+
+```ts
+init: () => ({ count: 0, step: 5, down: false }),
+```
+
+Run `bun run bundle:counter` and `swift run EffectCounter dist/counter.js` again. The window starts at **Step: 5**, and the first click takes the count to **5**. Only the TypeScript model changed: the component’s `view` supplies the slider value and label, and `update` handles each native control’s message. Swift does not keep another copy of the count.
+
+To see a control implemented by the app rather than the renderer, [run the preset picker](./guides/custom-views.mdx). To use this counter in your own target, [embed a bundle](./guides/embedding.mdx).

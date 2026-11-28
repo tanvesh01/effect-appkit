@@ -1,0 +1,55 @@
+---
+$schema: https://holocron.so/frontmatter.json
+title: "Built-in controls"
+sidebarTitle: Controls
+description: Look up each AppKit element, its typed properties, and what its native events deliver to TypeScript.
+prompt: |
+  Check the vocabulary and controlled input behavior in @/src/appkit.ts against @/Sources/EffectAppKit/EffectAppKit.swift.
+---
+
+Inside a component’s `view(h, model)`, use `h` to describe native elements. `.children(...)` sets layout order, `.prop(key, value)` writes a native property, and `.on(name, handler)` turns a native action into a component message.
+
+| Element      | AppKit view                                              | Properties                                                | Events                                  |
+| ------------ | -------------------------------------------------------- | --------------------------------------------------------- | --------------------------------------- |
+| `h.stack`    | Vertical `NSStackView`, aligned to the leading edge      | None                                                      | None                                    |
+| `h.row`      | Horizontal `NSStackView`, aligned on the vertical center | None                                                      | None                                    |
+| `h.label`    | Read-only `NSTextField`                                  | `value: string`                                           | None                                    |
+| `h.button`   | `NSButton`                                               | `title: string`                                           | `press` — no payload                    |
+| `h.checkbox` | Checkbox-style `NSButton`                                | `title: string`, `checked: boolean`                       | `change` — the new `boolean` state      |
+| `h.slider`   | Continuous `NSSlider`                                    | `value: number` in `[0, 1]`, `accessibilityLabel: string` | `change` — the new position in `[0, 1]` |
+
+## Place views and text
+
+Only `stack` and `row` accept children. Pass a string directly to either for a read-only text field, or use `h.label.prop("value", text)` explicitly. Both layouts place children in the order you supply them, with 8 points between neighbors.
+
+```ts
+view: (h, model) => h.stack.children(
+  "Native Effect counter",
+  h.row.children(
+    h.button.prop("title", `Count: ${model.count}`).on("press", Message.Count()),
+    h.checkbox.prop("title", "Count down").prop("checked", model.down)
+      .on("change", down => Message.ChangeDirection({ down }))
+  )
+)
+```
+
+This `view` can replace the one in `src/counter.ts`. A press sends the same `Count` message every time; a checkbox change builds a message using the value AppKit reports. Neither event is a DOM event or supports `preventDefault`.
+
+## Map a slider to a model value
+
+The native slider has no `min`, `max`, or `step` property in this vocabulary. In the [counter](../quickstart.mdx), the model uses whole-number steps from 1 to 10. Convert in both directions:
+
+```ts
+h.slider
+  .prop("accessibilityLabel", "Step size")
+  .prop("value", (model.step - 1) / 9)
+  .on("change", position => Message.ChangeStep({ position }))
+```
+
+In the `ChangeStep` update, `1 + Math.round(position * 9)` turns the incoming position back into a step. For example, `0` means step 1, and `1` means step 10. AppKit sends changes while the user drags, not just when they let go. Use a descriptive accessibility label even when a nearby text field displays the numeric value.
+
+Supplying `checked` on a checkbox or `value` on a slider makes that input **controlled**: the model determines the displayed state. If `update` ignores a change, the renderer restores the model’s value; keep the new input by returning the corresponding model change. A slider value outside `[0, 1]` is an error, not a request to clamp it.
+
+## What isn’t a control
+
+There is no generic HTML tag, attribute, CSS, or browser event layer. Unsupported elements, properties, and event names are errors. The built-ins do not include editable text fields, menus, or navigation. For an app-owned AppKit or SwiftUI control, [register a native leaf](../guides/custom-views.mdx) instead of inventing an `h` tag.

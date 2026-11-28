@@ -4,10 +4,10 @@ import XCTest
 
 final class EffectAppKitTests: XCTestCase {
     @MainActor
-    private func find<T: NSView>(_ type: T.Type, in view: NSView) -> T? {
-        if let match = view as? T { return match }
+    private func find<T: NSView>(_ type: T.Type, in view: NSView, matching: (T) -> Bool = { _ in true }) -> T? {
+        if let match = view as? T, matching(match) { return match }
         for child in view.subviews {
-            if let match = find(type, in: child) { return match }
+            if let match = find(type, in: child, matching: matching) { return match }
         }
         return nil
     }
@@ -27,10 +27,7 @@ final class EffectAppKitTests: XCTestCase {
     @MainActor
     func testBundledCounterUpdatesInPlaceAndSurfacesAreIndependent() async throws {
         _ = NSApplication.shared
-        let bundle = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("dist/counter.js")
-        let script = try String(contentsOf: bundle, encoding: .utf8)
+        let script = try exampleScript("counter")
         let first = try EffectAppKitView(script: script)
         defer { first.close() }
         let second = try EffectAppKitView(script: script)
@@ -47,6 +44,90 @@ final class EffectAppKitTests: XCTestCase {
         XCTAssertNil(firstButton.target)
         XCTAssertNil(firstButton.action)
         try await increment(secondButton)
+    }
+
+    private func exampleScript(_ name: String) throws -> String {
+        let bundle = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("dist/\(name).js")
+        return try String(contentsOf: bundle, encoding: .utf8)
+    }
+
+    @MainActor
+    func testCheckboxAndSliderControlTheNextCount() async throws {
+        _ = NSApplication.shared
+        let view = try EffectAppKitView(script: exampleScript("counter"))
+        defer { view.close() }
+        let slider = try XCTUnwrap(find(NSSlider.self, in: view))
+        let down = try XCTUnwrap(find(NSButton.self, in: view) { $0.title == "Count down" })
+        let count = try XCTUnwrap(find(NSButton.self, in: view) { $0.title == "Count: 0" })
+        // The model quantizes 0.97 to step 10 and writes the thumb back to 1.
+        slider.doubleValue = 0.97
+        slider.sendAction(slider.action, to: slider.target)
+        down.performClick(nil)
+        count.performClick(nil)
+        let clock = ContinuousClock()
+        let deadline = clock.now + .seconds(2)
+        while count.title != "Count: -10" && clock.now < deadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        XCTAssertEqual(count.title, "Count: -10")
+        XCTAssertEqual(slider.doubleValue, 1, accuracy: 0.0001)
+        XCTAssertEqual(down.state, .on)
+    }
+
+    @MainActor
+    func testRegisteredAppKitViewUpdatesInPlaceAndReleasesItsEventSink() async throws {
+        struct Props: Decodable { let selected: Int }
+        struct Event: Encodable { let step: Int }
+        typealias Emit = @MainActor (Event) -> Void
+        var sinks: [Emit] = []
+        var removed: [NSTextField] = []
+        let registration = NativeViewRegistration(name: "PresetPicker", make: { (props: Props, emit: @escaping Emit) -> NSTextField in
+            sinks.append(emit)
+            return NSTextField(labelWithString: "Preset \(props.selected)")
+        }, update: { field, props in
+            field.stringValue = "Preset \(props.selected)"
+        }, dismantle: { removed.append($0) })
+
+        _ = NSApplication.shared
+        let view = try EffectAppKitView(script: exampleScript("presets"), registrations: [registration])
+        defer { view.close() }
+        let original = try XCTUnwrap(find(NSTextField.self, in: view) { $0.stringValue == "Preset 1" })
+        let firstEvent = try XCTUnwrap(sinks.first)
+        firstEvent(Event(step: 5))
+        try await waitFor { original.stringValue == "Preset 5" }
+        XCTAssertEqual(sinks.count, 1)
+
+        let toggle = try XCTUnwrap(find(NSButton.self, in: view) { $0.title == "Hide presets" })
+        toggle.performClick(nil)
+        try await waitFor { self.find(NSButton.self, in: view) { $0.title == "Show presets" } != nil }
+        XCTAssertEqual(removed, [original])
+        firstEvent(Event(step: 10)) // A detached native callback must not change the model.
+        let show = try XCTUnwrap(find(NSButton.self, in: view) { $0.title == "Show presets" })
+        show.performClick(nil)
+        try await waitFor { sinks.count == 2 }
+        let replacement = try XCTUnwrap(find(NSTextField.self, in: view) { $0.stringValue == "Preset 5" })
+        XCTAssertFalse(replacement === original)
+        view.close()
+        XCTAssertEqual(removed, [original, replacement])
+    }
+
+    @MainActor
+    private func waitFor(_ condition: () -> Bool, file: StaticString = #filePath, line: UInt = #line) async throws {
+        let clock = ContinuousClock()
+        let deadline = clock.now + .seconds(2)
+        while !condition() && clock.now < deadline { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertTrue(condition(), file: file, line: line)
+    }
+
+    @MainActor
+    func testUnregisteredCustomViewNamesTheMissingRegistration() throws {
+        _ = NSApplication.shared
+        let script = try exampleScript("presets")
+        XCTAssertThrowsError(try EffectAppKitView(script: script)) { error in
+            XCTAssertTrue(error.localizedDescription.contains("PresetPicker"), error.localizedDescription)
+        }
     }
 
     @MainActor

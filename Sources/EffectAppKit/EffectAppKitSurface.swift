@@ -5,12 +5,17 @@ import SwiftUI
 @MainActor
 public struct EffectAppKitSurface: NSViewRepresentable {
     private let script: String
+    private let registrations: [NativeViewRegistration]
 
-    public init(script: String) { self.script = script }
+    public init(script: String, registrations: [NativeViewRegistration] = []) {
+        self.script = script
+        self.registrations = registrations
+    }
 
     @MainActor
     public final class Coordinator {
         fileprivate var script: String?
+        fileprivate var registrations: [NativeViewRegistration] = []
     }
 
     public func makeCoordinator() -> Coordinator { Coordinator() }
@@ -22,13 +27,15 @@ public struct EffectAppKitSurface: NSViewRepresentable {
     }
 
     public func updateNSView(_ container: NSView, context: Context) {
-        if let previous = context.coordinator.script, previous.utf8.elementsEqual(script.utf8) { return }
+        if let previous = context.coordinator.script, previous.utf8.elementsEqual(script.utf8),
+           context.coordinator.registrations.elementsEqual(registrations, by: { $0 === $1 }) { return }
         Self.dismantleNSView(container, coordinator: context.coordinator)
         context.coordinator.script = script
+        context.coordinator.registrations = registrations
 
         let content: NSView
         do {
-            content = try EffectAppKitView(script: script)
+            content = try EffectAppKitView(script: script, registrations: registrations)
         } catch {
             let label = NSTextField(wrappingLabelWithString: "EffectAppKit: \(error.localizedDescription)")
             label.isSelectable = true
@@ -49,5 +56,6 @@ public struct EffectAppKitSurface: NSViewRepresentable {
         (content as? EffectAppKitView)?.close()
         content?.removeFromSuperview()
         coordinator.script = nil
+        coordinator.registrations = []
     }
 }

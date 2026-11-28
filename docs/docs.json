@@ -1,0 +1,27 @@
+{
+  "$schema": "https://holocron.so/docs.json",
+  "name": "Effect AppKit",
+  "description": "A developer’s guide to rendering Effect UI components as real macOS controls.",
+  "favicon": "/favicon.svg",
+  "colors": { "primary": "#5b7cff" },
+  "appearance": { "default": "dark" },
+  "icons": { "library": "lucide" },
+  "assistant": { "enabled": false },
+  "search": { "prompt": "Search documentation…" },
+  "navbar": {
+    "primary": { "type": "button", "label": "Quickstart", "href": "/docs/quickstart" }
+  },
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Docs",
+        "icon": "book-open",
+        "groups": [
+          { "group": "Getting started", "icon": "sparkles", "pages": ["index", "docs/quickstart"] },
+          { "group": "Integration", "icon": "layers", "pages": ["docs/guides/embedding", "docs/guides/custom-views"] },
+          { "group": "Reference", "icon": "braces", "pages": ["docs/reference/controls"] }
+        ]
+      }
+    ]
+  }
+}

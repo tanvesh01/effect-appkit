@@ -1,0 +1,139 @@
+---
+$schema: https://holocron.so/frontmatter.json
+title: "Embed a bundle in your app"
+sidebarTitle: Embedding
+description: Link the local package, bundle a TypeScript component, and mount it in an AppKit window or a SwiftUI scene.
+prompt: |
+  Keep setup aligned with @/package.json and @/Package.swift. Check mount and teardown against @/Sources/EffectAppKit/.
+---
+
+Your app needs two things: the `EffectAppKit` Swift library and a bundled JavaScript entry that calls `start`. Swift owns the surface’s lifetime; TypeScript owns the component’s model, messages, and updates. Bun is a build tool, not a process your app needs to launch.
+
+## 1. Link both sides locally
+
+In Xcode, add your local `effect-appkit` directory as a **local package** and link its **EffectAppKit** library product to your macOS app target. Set the deployment target to macOS 14 or later.
+
+In your app’s JavaScript `package.json`, merge the following into `dependencies`. This example assumes `effect-appkit` and your app directory are siblings; adjust the `file:` path if not.
+
+```json
+{
+  "dependencies": {
+    "effect-appkit": "file:../effect-appkit",
+    "effect": "4.1.7",
+    "@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@82a1750"
+  }
+}
+```
+
+Run `bun install --ignore-scripts` in the app directory and keep the resulting lockfile. The entry below imports `@effect/ui` directly, so declare it directly. The renderer uses a pinned [Effect UI snapshot](https://github.com/Effect-TS/ui/tree/82a1750ad26e2b18e321b9c8a56aea552f54197a), not an interchangeable npm release. Match the package’s pinned versions when updating the app.
+
+## 2. Build a self-mounting entry
+
+Create `src/main.ts` in the app. Import the runtime **first**: Effect needs `TextEncoder` and `TextDecoder` during module evaluation, and JavaScriptCore does not provide these browser globals.
+
+```ts
+import "effect-appkit/runtime"
+import * as UiSchema from "@effect/ui/UiSchema"
+import { component, start } from "effect-appkit"
+import * as Schema from "effect/Schema"
+
+const Message = UiSchema.TaggedEnum({ Count: {} })
+const Counter = component({
+  name: "Counter",
+  model: Schema.Struct({ count: Schema.Number }),
+  message: Message
+}).make({
+  init: () => ({ count: 0 }),
+  update: {
+    Count: ({ model }) => ({ count: model.count + 1 })
+  },
+  view: (h, model) => h.button
+    .prop("title", `Count: ${model.count}`)
+    .on("press", Message.Count())
+})
+
+start(Counter, {})
+```
+
+Bundle from the app directory:
+
+```sh
+bun build src/main.ts --target=browser --format=iife --conditions=production --minify --outfile=dist/main.js
+```
+
+Add the **file** `dist/main.js` to the app target’s **Copy Bundle Resources**, so it is available as `main.js` in the main bundle. Rebuild the JavaScript after changing TypeScript; SwiftPM does not run Bun. The browser build target does not supply a DOM, `fetch`, or Node APIs at runtime.
+
+**Bundle only code you trust.** This script executes inside your app, not in a sandbox for downloaded plugins.
+
+## 3. Load the resource and choose a surface
+
+Add this loader to the app target. A missing resource is a packaging error; an empty script is not a substitute.
+
+```swift
+import Foundation
+
+func loadMainScript() throws -> String {
+    guard let url = Bundle.main.url(forResource: "main", withExtension: "js") else {
+        throw CocoaError(.fileNoSuchFile)
+    }
+    return try String(contentsOf: url, encoding: .utf8)
+}
+```
+
+<Tabs>
+  <Tab title="SwiftUI">
+    In a macOS SwiftUI app, replace the app entry with this scene. Load the script once rather than reading the bundle in `body`.
+
+    ```swift
+    import EffectAppKit
+    import SwiftUI
+
+    @main
+    struct CounterApp: App {
+        private let script = Result { try loadMainScript() }
+
+        var body: some Scene {
+            WindowGroup {
+                switch script {
+                case .success(let source):
+                    EffectAppKitSurface(script: source)
+                        .frame(minWidth: 240, minHeight: 140)
+                case .failure(let error):
+                    Text("Cannot load main.js: \(error.localizedDescription)")
+                }
+            }
+        }
+    }
+    ```
+
+    The wrapper embeds an AppKit view; it does not translate the component into SwiftUI. It displays mount errors in the surface and calls `close()` when dismantled. Changing the script bytes or the identity or order of registrations remounts the surface and starts a fresh model. Reuse registration instances across `body` evaluations.
+  </Tab>
+  <Tab title="AppKit">
+    For an existing `NSWindow`, install the view on the main actor. This owner also closes the JavaScript runtime when the window closes.
+
+    ```swift
+    import AppKit
+    import EffectAppKit
+
+    @MainActor
+    final class CounterWindowOwner: NSObject, NSWindowDelegate {
+        let surface: EffectAppKitView
+
+        init(window: NSWindow) throws {
+            surface = try EffectAppKitView(script: loadMainScript())
+            super.init()
+            window.contentView = surface
+            window.delegate = self
+        }
+
+        func windowWillClose(_ notification: Notification) {
+            surface.close()
+        }
+    }
+    ```
+
+    Construct `try CounterWindowOwner(window: window)` in your window setup and retain it for the lifetime of the window (the window’s delegate is weak). If you already have a delegate, keep the surface and the `windowWillClose` logic there instead. Handle initialization errors in the caller. If you permanently remove the surface before the window closes, call `close()` then; repeated calls are safe.
+  </Tab>
+</Tabs>
+
+Launch the app and click **Count: 0**: the same native button should now read **Count: 1**. Add more [built-in controls](../reference/controls.mdx), or [register a Swift view of your own](./custom-views.mdx).

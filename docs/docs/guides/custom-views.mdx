@@ -1,0 +1,152 @@
+---
+$schema: https://holocron.so/frontmatter.json
+title: "Add a custom native view"
+sidebarTitle: Custom views
+description: Register a segmented picker, send native selections to TypeScript, and keep its state when the view is removed.
+prompt: |
+  Use @/src/presets.ts, @/Sources/EffectCounter/PresetPicker.swift, and @/Sources/EffectAppKit/NativeViewRegistration.swift for the contract and lifecycle.
+---
+
+The [built-in controls](../reference/controls.mdx) include a slider but no segmented picker. To offer fixed steps of 1, 5, and 10, let Swift implement the picker and let the TypeScript component own the selected step. The picker is a **leaf**: TypeScript places it in the layout, but doesn’t describe its children.
+
+## Try the picker
+
+After installing dependencies in the [quickstart](../quickstart.mdx), run these commands from the local package directory:
+
+```sh
+bun run bundle:presets
+swift run EffectCounter dist/presets.js
+```
+
+Select **5**, then press **Count: 0**. The button now reads **Count: 5**. Press **Hide presets**: the picker disappears, but the count and step remain. Press **Show presets**: the new picker already has **5** selected.
+
+<Frame caption="The segmented picker is supplied by SwiftUI. The step label and the two buttons around it are built-in AppKit elements.">
+  <img src="/images/presets.png" alt="Effect Presets window containing the step label, a segmented picker for 1, 5, or 10, a count button, and a Hide presets button" />
+</Frame>
+
+## Declare the contract in TypeScript
+
+`src/presets.ts` gives the leaf a name and two types. The first type flows **to Swift**; the second flows **back to TypeScript**:
+
+```ts
+import { defineNativeView } from "effect-appkit"
+
+const PresetPicker = defineNativeView<
+  { selected: number },
+  { step: number }
+>("PresetPicker")
+```
+
+Inside the component’s `view`, use the factory in place of a built-in element:
+
+```ts
+model.visible && h.row.children(
+  PresetPicker({ selected: model.step }, event => Message.Choose(event))
+)
+```
+
+For a selection of 5, Swift emits `{"step":5}`. The callback receives an object, **not** a JSON string. The component’s `Choose` update returns `{ ...model, step }`; on the next render the picker receives `{"selected":5}`. Omit the callback for a display-only leaf. The factory does not register a Swift implementation or generate Swift types.
+
+## Implement the Swift side
+
+Add these types to the macOS target. The names of the Swift types are local; the JSON keys and value types must match. Here `Int` works because all three permitted steps are whole numbers.
+
+```swift
+struct PresetProps: Decodable { let selected: Int }
+struct PresetEvent: Encodable { let step: Int }
+```
+
+Choose **one** registration for `PresetPicker`:
+
+<Tabs>
+  <Tab title="SwiftUI">
+    This is the registration in `Sources/EffectCounter/PresetPicker.swift`. The binding reads from the latest props and sends an event on user input. It does not keep separate `@State` for the selected step.
+
+    ```swift
+    import EffectAppKit
+    import SwiftUI
+
+    @MainActor
+    let presetPicker = NativeViewRegistration(name: "PresetPicker") {
+        (props: PresetProps, emit: @escaping @MainActor (PresetEvent) -> Void) in
+        Picker("Step size", selection: Binding(
+            get: { props.selected },
+            set: { emit(PresetEvent(step: $0)) }
+        )) {
+            ForEach([1, 5, 10], id: \.self) { step in
+                Text("\(step)").tag(step)
+            }
+        }
+        .pickerStyle(.segmented)
+        .frame(width: 220)
+    }
+    ```
+  </Tab>
+  <Tab title="AppKit">
+    An `NSView` registration receives separate `make`, `update`, and optional `dismantle` closures. Here a segmented control uses target/action to emit the same event as the SwiftUI picker.
+
+    ```swift
+    import AppKit
+    import EffectAppKit
+
+    @MainActor
+    private final class StepSegments: NSSegmentedControl {
+        static let steps = [1, 5, 10]
+        var emit: (@MainActor (PresetEvent) -> Void)?
+
+        func apply(_ props: PresetProps) {
+            selectedSegment = Self.steps.firstIndex(of: props.selected) ?? -1
+        }
+
+        @objc func chooseStep() {
+            guard Self.steps.indices.contains(selectedSegment) else { return }
+            emit?(PresetEvent(step: Self.steps[selectedSegment]))
+        }
+    }
+
+    @MainActor
+    let presetPicker = NativeViewRegistration(
+        name: "PresetPicker",
+        make: { (props: PresetProps, emit: @escaping @MainActor (PresetEvent) -> Void) -> StepSegments in
+            let control = StepSegments(labels: ["1", "5", "10"], trackingMode: .selectOne,
+                                       target: nil, action: nil)
+            control.target = control
+            control.action = #selector(StepSegments.chooseStep)
+            control.setAccessibilityLabel("Step size")
+            control.emit = emit
+            control.apply(props)
+            return control
+        },
+        update: { control, props in control.apply(props) },
+        dismantle: { control in
+            control.action = nil
+            control.target = nil
+            control.emit = nil
+        }
+    )
+    ```
+  </Tab>
+</Tabs>
+
+## Register it on the surface
+
+Pass the registration when you [mount your bundle](./embedding.mdx). For example, in a SwiftUI `body` with the loaded presets script:
+
+```swift
+EffectAppKitSurface(script: script, registrations: [presetPicker])
+```
+
+The AppKit equivalent is `try EffectAppKitView(script: script, registrations: [presetPicker])`. Registrations are per surface, not global. Names must be unique and nonempty, and must match the TypeScript name exactly. Keep the same registration instance across SwiftUI updates; creating a new one in `body` remounts the whole surface.
+
+## What crosses the boundary
+
+Props must be **plain JSON data**: strings, booleans, finite numbers, `null`, dense arrays, or plain objects containing those values. Pass the whole props value, not a partial patch. Don’t pass functions, `undefined`, `Date`, `NaN`, class instances, or cyclic objects. TypeScript generics describe the intended shape; they are not runtime validators.
+
+Swift decodes each props value with `JSONDecoder` and encodes each event with `JSONEncoder`. A missing registration or an undecodable initial prop is a mount error. An event Swift cannot encode is logged and not sent. Keep identifiers, units, optional values, and numeric ranges consistent on both sides.
+
+## When the native view lives and dies
+
+- **Mount:** The first props value constructs an `NSView` on the main actor. A SwiftUI registration creates an `NSHostingView` for its content.
+- **Update:** New props update the existing AppKit instance. The SwiftUI form replaces the hosting view’s `rootView` rather than creating another hosting view.
+- **Remove:** Removing the leaf, removing an ancestor, or closing the surface releases the mounted view and calls its AppKit `dismantle` closure if provided. Use it to cancel native observers or other work you started. Old emitters do not deliver events after removal.
+- **Show again:** A newly inserted leaf gets a new native instance. Keep anything that must survive removal in the TypeScript model, as the demo does with `step`.

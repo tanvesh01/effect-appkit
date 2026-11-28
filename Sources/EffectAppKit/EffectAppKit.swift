@@ -6,20 +6,46 @@ import JavaScriptCore
 
 @MainActor
 private final class NativeNode: NSObject, EffectAppKitNodeExport {
-    let view: NSView
+    private let builtin: NSView?
+    let registration: NativeViewRegistration?
+    var mounted: MountedNativeView?
+    var isMounting = false
+    // AppKit may temporarily detach arranged subviews. Keep the bridge's logical ancestry.
+    var parent: NativeNode?
+    var view: NSView? { builtin ?? mounted?.view }
+    let isCheckbox: Bool
 
-    init(_ view: NSView) {
-        self.view = view
+    init(_ view: NSView, isCheckbox: Bool = false) {
+        self.builtin = view
+        self.registration = nil
+        self.isCheckbox = isCheckbox
         super.init()
         view.translatesAutoresizingMaskIntoConstraints = false
     }
 
-    static func stack() -> NativeNode {
+    init(_ registration: NativeViewRegistration) {
+        self.registration = registration
+        self.builtin = nil
+        self.isCheckbox = false
+        super.init()
+    }
+
+    func descends(from ancestor: NativeNode) -> Bool {
+        var cursor = parent
+        while let node = cursor {
+            if node === ancestor { return true }
+            cursor = node.parent
+        }
+        return false
+    }
+
+    static func stack(_ orientation: NSUserInterfaceLayoutOrientation = .vertical) -> NSStackView {
         let stack = NSStackView()
-        stack.orientation = .vertical
-        stack.alignment = .leading
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        stack.orientation = orientation
+        stack.alignment = orientation == .horizontal ? .centerY : .leading
         stack.spacing = 8
-        return NativeNode(stack)
+        return stack
     }
 }
 
@@ -39,26 +65,34 @@ public final class EffectAppKitView: NSView {
     private let root = NativeNode.stack()
     private var context: JSContext?
     private var lastException: String?
-    // NSControl.target is weak. Neither an exported node nor a JS block owns this view.
-    private var listeners: [NSButton: JSValue] = [:]
+    // Keep callbacks on the surface, never on an object exported into their JSContext.
+    private var listeners: [NSObject: JSValue] = [:]
+    private var customNodes: Set<NativeNode> = []
     private var nextTimer = 0
     private var timers: [Int: (source: DispatchSourceTimer, callback: JSValue)] = [:]
 
-    public init(script: String) throws {
+    public init(script: String, registrations: [NativeViewRegistration] = []) throws {
+        var byName: [String: NativeViewRegistration] = [:]
+        for registration in registrations {
+            guard !registration.name.isEmpty else { throw ScriptFailure(message: "Empty AppKit registration name") }
+            guard byName.updateValue(registration, forKey: registration.name) == nil else {
+                throw ScriptFailure(message: "Duplicate AppKit registration: \(registration.name)")
+            }
+        }
         guard let context = JSContext() else { throw ScriptFailure(message: "Cannot create JavaScriptCore context") }
         self.context = context
         super.init(frame: .zero)
-        addSubview(root.view)
+        addSubview(root)
         NSLayoutConstraint.activate([
-            root.view.centerXAnchor.constraint(equalTo: centerXAnchor),
-            root.view.centerYAnchor.constraint(equalTo: centerYAnchor)
+            root.centerXAnchor.constraint(equalTo: centerXAnchor),
+            root.centerYAnchor.constraint(equalTo: centerYAnchor)
         ])
         context.exceptionHandler = { [weak self] _, error in
             let message = error?.toString() ?? "Unknown JavaScript exception"
             self?.lastException = message
             NSLog("EffectAppKit: %@", message)
         }
-        installBridge(in: context)
+        installBridge(in: context, registrations: byName)
         context.evaluateScript(Self.bootstrap)
         if lastException == nil { context.evaluateScript(script) }
         if let lastException {
@@ -79,13 +113,17 @@ public final class EffectAppKitView: NSView {
         }
         for timer in timers.values { timer.source.cancel() }
         timers.removeAll()
-        for button in listeners.keys {
-            button.action = nil
-            button.target = nil
+        for case let control as NSControl in listeners.keys {
+            control.action = nil
+            control.target = nil
         }
         listeners.removeAll()
-        for view in root.view.subviews { view.removeFromSuperview() }
-        root.view.removeFromSuperview()
+        // Also clean up detached nodes (e.g. a script that threw before inserting them).
+        let remaining = customNodes
+        customNodes.removeAll()
+        for node in remaining { dismantle(node) }
+        for view in root.subviews { view.removeFromSuperview() }
+        root.removeFromSuperview()
         context.exceptionHandler = nil
     }
 
@@ -93,58 +131,166 @@ public final class EffectAppKitView: NSView {
         listeners[sender]?.call(withArguments: [])
     }
 
-    private func installBridge(in context: JSContext) {
+    @objc private func changed(_ sender: NSControl) {
+        if let checkbox = sender as? NSButton {
+            listeners[sender]?.call(withArguments: [checkbox.state == .on])
+        } else if let slider = sender as? NSSlider {
+            listeners[sender]?.call(withArguments: [slider.doubleValue])
+        }
+    }
+
+    private func dismantle(_ node: NativeNode) {
+        listeners.removeValue(forKey: node)
+        node.parent = nil
+        let mounted = node.mounted
+        node.mounted = nil
+        mounted?.dismantle()
+        mounted?.view.removeFromSuperview()
+    }
+
+    private func remove(_ node: NativeNode) {
+        node.parent = nil
+        if node.registration != nil {
+            if customNodes.remove(node) != nil { dismantle(node) }
+            return
+        }
+        guard let view = node.view else { return }
+        if view is NSStackView {
+            let descendants = customNodes.filter { $0.descends(from: node) }
+            // Invalidate the whole subtree before calling any app-owned dismantlers.
+            customNodes.subtract(descendants)
+            for child in descendants { dismantle(child) }
+        }
+        view.removeFromSuperview()
+    }
+
+    // Effect UI may catch a renderer exception before it reaches JSContext.exceptionHandler.
+    // Preserve native registration failures for the throwing initializer and runtime diagnostics.
+    private func registrationError(_ message: String) {
+        lastException = message
+        NSLog("EffectAppKit: %@", message)
+        bridgeError(message)
+    }
+
+    private func setCustomProps(_ json: String, node: NativeNode, registration: NativeViewRegistration) {
+        guard customNodes.contains(node) else { return bridgeError("Removed custom AppKit node: \(registration.name)") }
+        do {
+            let data = Data(json.utf8)
+            if let mounted = node.mounted {
+                try mounted.update(data)
+            } else {
+                guard !node.isMounting else { return bridgeError("Reentrant mount of custom:\(registration.name)") }
+                node.isMounting = true
+                defer { node.isMounting = false }
+                let mounted = try registration.mount(data) { [weak self, weak node] payload in
+                    guard let self, self.context != nil, let node, self.customNodes.contains(node) else { return }
+                    self.listeners[node]?.call(withArguments: [payload])
+                }
+                // App code can close the surface while constructing its view.
+                guard customNodes.contains(node) else { mounted.dismantle(); return }
+                mounted.view.translatesAutoresizingMaskIntoConstraints = false
+                node.mounted = mounted
+            }
+        } catch {
+            registrationError("Invalid props for custom:\(registration.name): \(error)")
+        }
+    }
+
+    private func installBridge(in context: JSContext, registrations: [String: NativeViewRegistration]) {
         func bind(_ key: String, _ value: Any) {
             context.setObject(value, forKeyedSubscript: key as NSString)
         }
-        bind("__akRoot", root)
-        bind("__akCreate", { (kind: String, value: String) -> NSObject? in
+        bind("__akRoot", NativeNode(root))
+        bind("__akCreate", { [weak self] (kind: String, value: String) -> NSObject? in
+            if kind.hasPrefix("custom:") {
+                guard let registration = registrations[String(kind.dropFirst("custom:".count))] else {
+                    self?.registrationError("Unregistered custom AppKit node: \(kind)")
+                    return nil
+                }
+                guard let self else { return nil }
+                let node = NativeNode(registration)
+                self.customNodes.insert(node)
+                return node
+            }
             switch kind {
-            case "root", "stack": return NativeNode.stack()
+            case "root", "stack": return NativeNode(NativeNode.stack())
+            case "row": return NativeNode(NativeNode.stack(.horizontal))
             case "button": return NativeNode(NSButton(title: value, target: nil, action: nil))
+            case "checkbox": return NativeNode(NSButton(checkboxWithTitle: value, target: nil, action: nil), isCheckbox: true)
+            case "slider":
+                let slider = NSSlider(value: 0, minValue: 0, maxValue: 1, target: nil, action: nil)
+                slider.isContinuous = true
+                slider.widthAnchor.constraint(greaterThanOrEqualToConstant: 160).isActive = true
+                return NativeNode(slider)
             case "label", "text": return NativeNode(NSTextField(labelWithString: value))
             default: bridgeError("Unknown AppKit node: \(kind)"); return nil
             }
         } as @convention(block) (String, String) -> NSObject?)
         bind("__akInsert", { (parent: NativeNode, node: NativeNode, anchor: JSValue) in
-            guard let stack = parent.view as? NSStackView else { return bridgeError("Only a stack can contain children") }
-            guard node !== parent, !stack.isDescendant(of: node.view) else { return bridgeError("Cannot insert an ancestor") }
+            guard parent.registration == nil, let stack = parent.view as? NSStackView else { return bridgeError("Only a stack can contain children") }
+            guard let view = node.view else { return bridgeError("Custom AppKit node requires props before insertion") }
+            guard node !== parent, !parent.descends(from: node) else { return bridgeError("Cannot insert an ancestor") }
             if anchor.isNull || anchor.isUndefined {
-                node.view.removeFromSuperview()
-                stack.addArrangedSubview(node.view)
+                view.removeFromSuperview()
+                stack.addArrangedSubview(view)
             } else {
-                guard let before = anchor.toObject() as? NativeNode, before.view.superview === stack else {
+                guard let before = anchor.toObject() as? NativeNode, let beforeView = before.view, beforeView.superview === stack else {
                     return bridgeError("Insertion anchor is not a child of this stack")
                 }
                 if before === node { return }
-                node.view.removeFromSuperview()
-                guard let index = stack.arrangedSubviews.firstIndex(of: before.view) else { return bridgeError("Invalid insertion anchor") }
-                stack.insertArrangedSubview(node.view, at: index)
+                view.removeFromSuperview()
+                guard let index = stack.arrangedSubviews.firstIndex(of: beforeView) else { return bridgeError("Invalid insertion anchor") }
+                stack.insertArrangedSubview(view, at: index)
             }
+            node.parent = parent
         } as @convention(block) (NativeNode, NativeNode, JSValue) -> Void)
-        bind("__akRemove", { (node: NativeNode) in
-            node.view.removeFromSuperview()
+        bind("__akRemove", { [weak self] (node: NativeNode) in
+            self?.remove(node)
         } as @convention(block) (NativeNode) -> Void)
-        bind("__akSet", { (node: NativeNode, key: String, value: String) in
+        bind("__akSet", { [weak self] (node: NativeNode, key: String, value: String) in
+            if let registration = node.registration {
+                guard key == "props" else { return bridgeError("Unsupported custom AppKit property: \(key)") }
+                self?.setCustomProps(value, node: node, registration: registration)
+                return
+            }
             if let button = node.view as? NSButton, key == "title" {
-                button.title = value
+                if button.title != value { button.title = value }
+            } else if node.isCheckbox, let button = node.view as? NSButton, key == "checked" {
+                guard let checked = Bool(value) else { return bridgeError("Expected a boolean checkbox state") }
+                let state: NSControl.StateValue = checked ? .on : .off
+                if button.state != state { button.state = state }
+            } else if let slider = node.view as? NSSlider, key == "value" {
+                guard let number = Double(value), (0.0...1.0).contains(number) else {
+                    return bridgeError("Expected a slider value from 0 to 1")
+                }
+                if slider.doubleValue != number { slider.doubleValue = number }
+            } else if let slider = node.view as? NSSlider, key == "accessibilityLabel" {
+                if slider.accessibilityLabel() != value { slider.setAccessibilityLabel(value) }
             } else if let label = node.view as? NSTextField, key == "value" {
-                label.stringValue = value
+                if label.stringValue != value { label.stringValue = value }
             } else {
                 bridgeError("Unsupported AppKit property: \(key)")
             }
         } as @convention(block) (NativeNode, String, String) -> Void)
         bind("__akListen", { [weak self] (node: NativeNode, callback: JSValue) in
             guard let self else { return }
-            guard let button = node.view as? NSButton else { return bridgeError("Only buttons have press events") }
+            if node.registration != nil {
+                if callback.isNull || callback.isUndefined { self.listeners.removeValue(forKey: node) }
+                else if self.customNodes.contains(node) { self.listeners[node] = callback }
+                else { bridgeError("Cannot listen on a removed custom AppKit node") }
+                return
+            }
+            guard let control = node.view as? NSControl, control is NSButton || control is NSSlider else {
+                return bridgeError("Only buttons, checkboxes, and sliders support events")
+            }
             if callback.isNull || callback.isUndefined {
-                self.listeners.removeValue(forKey: button)
-                button.action = nil
-                button.target = nil
+                self.listeners.removeValue(forKey: control)
+                control.action = nil
+                control.target = nil
             } else {
-                self.listeners[button] = callback
-                button.target = self
-                button.action = #selector(EffectAppKitView.pressed(_:))
+                self.listeners[control] = callback
+                control.target = self
+                control.action = node.isCheckbox || control is NSSlider ? #selector(EffectAppKitView.changed(_:)) : #selector(EffectAppKitView.pressed(_:))
             }
         } as @convention(block) (NativeNode, JSValue) -> Void)
 

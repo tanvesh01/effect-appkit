@@ -2,7 +2,19 @@
 
 Write a component in TypeScript using [Effect UI](https://github.com/Effect-TS/ui). Run its model, updates, and effects in JavaScriptCore and render its view with actual macOS controls. SwiftUI can embed the same AppKit surface. No web view, React Native, or Node process runs in the app.
 
-![A native macOS label and Count: 1 button after an AppKit press](examples/counter.png)
+![Effect Counter demo with a native checkbox and step-size slider](examples/counter.png)
+
+## Documentation website
+
+The [Holocron site](docs/) includes a quickstart, an embedding guide, a custom-view walkthrough, and the control reference. Its dependencies are isolated from the native library.
+
+```sh
+cd docs
+bun install --frozen-lockfile
+bun run dev
+```
+
+To serve the production build locally, run `bun run build` followed by `bun run start`. Neither command publishes the site.
 
 ## Run the example
 
@@ -14,9 +26,9 @@ bun run bundle:counter
 swift run EffectCounter dist/counter.js
 ```
 
-Click the button. `Increment` goes to the TypeScript component's `update`; the renderer patches the existing `NSButton.title`. Swift does not keep a second count. The full component is in [`src/counter.ts`](src/counter.ts).
+Drag the slider to set a step from 1 to 10. Select **Count down** to subtract instead of add, then click the count button. All three controls send messages to the TypeScript [`Counter`](src/counter.ts); AppKit displays the resulting model.
 
-`bun run test` type-checks TypeScript, builds the counter bundle, and runs the native Swift package tests. The GitHub Actions workflow runs that same command on macOS. SwiftPM itself does not fetch JavaScript tooling or bundle TypeScript.
+`bun run test` type-checks TypeScript, builds both example bundles, and runs the native Swift package tests. The GitHub Actions workflow runs that same command on macOS. SwiftPM itself does not fetch JavaScript tooling or bundle TypeScript.
 
 ## Use in another app
 
@@ -39,18 +51,44 @@ window.contentView = nativeView
 
 In a SwiftUI view's `body`, use `EffectAppKitSurface(script: script)`. The wrapper owns mounting and teardown. This is an AppKit renderer embedded in SwiftUI, **not** a TypeScript-to-Swift compiler or an arbitrary SwiftUI view-tree renderer.
 
+## Bring your own native view
+
+Custom views are **leaves**: Effect UI owns their placement and model, while Swift owns everything inside them. They are registered on a surface, not globally. No renderer fork is needed.
+
+Declare the name and the JSON types in TypeScript, then use the factory inside your component's `view`:
+
+```ts
+const Presets = defineNativeView<{ selected: number }, { step: number }>("PresetPicker")
+// Inside h.stack.children(...):
+Presets({ selected: model.step }, event => Message.Choose(event))
+```
+
+In Swift, create a `NativeViewRegistration` with the same name. Use `name:make:update:dismantle:` for an `NSView`, or `name:content:` for a SwiftUI view. Pass it in `registrations: [presetPicker]` to `EffectAppKitView` or `EffectAppKitSurface`. Keep registrations stable across SwiftUI updates. Swift decodes the entire props value (`Decodable`) and encodes native events (`Encodable`); both sides must agree on the JSON shape. TypeScript types do not generate Swift types.
+
+The [TypeScript component](src/presets.ts) and its [SwiftUI segmented picker](Sources/EffectCounter/PresetPicker.swift) are a complete example:
+
+```sh
+bun run bundle:presets
+swift run EffectCounter dist/presets.js
+```
+
+Select **5**, then press **Count: 0** to add five. **Hide presets** removes the native view; showing it again creates a fresh instance with the current model.
+
 ## Supported views and limits
 
 | TypeScript view | Native behavior |
 | --- | --- |
 | `h.stack.children(...)` | Vertical `NSStackView` with ordered children |
+| `h.row.children(...)` | Horizontal `NSStackView` with ordered children |
 | `h.label.prop("value", text)` or a text child of a stack | Read-only `NSTextField` |
 | `h.button.prop("title", text).on("press", message)` | `NSButton` with native target/action |
+| `h.checkbox.prop("title", text).prop("checked", bool).on("change", fn)` | Native checkbox; `fn` receives the new boolean state |
+| `h.slider.prop("accessibilityLabel", text).prop("value", n).on("change", fn)` | Continuous native slider; `n` and the event payload range from 0 to 1 |
 
 There is no DOM, HTML/CSS mapping, network client, or general browser environment. Provide any other APIs your own effects need. Unsupported elements and properties are errors, not inert views. Use this for small native surfaces; text editing, outline views, menus, navigation, and a full SwiftUI vocabulary are not implemented.
 
 The host interface upstream is experimental. This project pins [`@effect/ui` at `82a1750`](https://github.com/Effect-TS/ui/tree/82a1750ad26e2b18e321b9c8a56aea552f54197a); update it together with the lockfile and rerun the native tests.
 
-## Publication
+## License
 
-This directory stands alone: no InkDesk paths, resources, or history are needed. It is prepared for local evaluation, **not published or licensed for redistribution yet**. Before a public release, choose a license, add its `LICENSE` and package metadata, and publish only this project. The JavaScript package is marked `private` to prevent an accidental npm release; that does not prevent GitHub or local use.
+[MIT](LICENSE). The Swift and TypeScript sources are available in this repository; the JavaScript package is not published to npm.

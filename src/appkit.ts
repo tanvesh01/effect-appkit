@@ -9,7 +9,12 @@ import * as Scope from "effect/Scope"
 
 /** JavaScriptCore exports native objects, not indexes into a node registry. */
 export interface NativeNode { readonly _nativeNode: unique symbol }
-type Kind = "root" | "stack" | "button" | "label" | "text"
+type CustomKind = `custom:${string}`
+type Kind = "root" | "text" | keyof Tags<never> | CustomKind
+
+function isCustom(tag: string): tag is CustomKind {
+  return tag.startsWith("custom:")
+}
 
 export interface Bridge {
   readonly __akRoot: NativeNode
@@ -17,15 +22,24 @@ export interface Bridge {
   __akInsert(parent: NativeNode, node: NativeNode, before: NativeNode | null): void
   __akRemove(node: NativeNode): void
   __akSet(node: NativeNode, key: string, value: string): void
-  __akListen(node: NativeNode, callback: (() => void) | null): void
+  __akListen(node: NativeNode, callback: ((payload?: boolean | number | string) => void) | null): void
 }
 
 export class AppKit extends Context.Service<AppKit, Bridge>()("effect-appkit/AppKit") {}
 
+interface Control<Msg, Props, Events> extends View.ElementBuilder<Msg, never, Events, NativeNode> {
+  prop<K extends keyof Props & string>(key: K, value: Props[K]): this
+}
+interface Layout<Msg> extends View.ContainerBuilder<Msg, never, {}, NativeNode> {
+  prop(key: never, value: never): this
+}
 type Tags<Msg> = {
-  readonly stack: View.ContainerBuilder<Msg, never, {}, NativeNode>
-  readonly button: View.ElementBuilder<Msg, never, { press: undefined }, NativeNode>
-  readonly label: View.ElementBuilder<Msg, never, {}, NativeNode>
+  readonly stack: Layout<Msg>
+  readonly row: Layout<Msg>
+  readonly button: Control<Msg, { title: string }, { press: undefined }>
+  readonly checkbox: Control<Msg, { title: string; checked: boolean }, { change: boolean }>
+  readonly slider: Control<Msg, { value: number; accessibilityLabel: string }, { change: number }>
+  readonly label: Control<Msg, { value: string }, {}>
 }
 export interface Elements extends View.Elements {
   readonly Tags: Tags<this["Msg"]>
@@ -35,19 +49,58 @@ export const vocabulary: View.Vocabulary<Elements> = {
   name: "appkit",
   tags: {
     stack: new View.ContainerBuilder("stack"),
+    row: new View.ContainerBuilder("row"),
     button: new View.ElementBuilder("button"),
+    checkbox: new View.ElementBuilder("checkbox"),
+    slider: new View.ElementBuilder("slider"),
     label: new View.ElementBuilder("label")
   },
-  textParents: ["stack"]
+  textParents: ["stack", "row"]
 }
 /** Defines an Effect UI component with the AppKit element and event vocabulary. */
 export const component = Component.withElements(vocabulary)
+
+/** A leaf supplied by the embedding app. Props and native events must be JSON values. */
+export function defineNativeView<Props, Event = never>(name: string) {
+  if (!name) throw new Error("AppKit: a custom view needs a name")
+  const base = new View.ElementBuilder<never, never, { event: Event }, NativeNode>(`custom:${name}`)
+  return <Msg = never>(props: Props, onEvent?: (event: Event) => Msg | undefined) => {
+    const view: Control<Msg, { props: Props }, { event: Event }> = base.prop("props", props)
+    return onEvent === undefined ? view : view.on("event", onEvent)
+  }
+}
+
+function encodeProps(kind: CustomKind, props: unknown): string {
+  return JSON.stringify(props, function(key, value: unknown) {
+    // stringify runs toJSON before the replacer. Only accept the original data value.
+    if (Object.getOwnPropertyDescriptor(this, key)?.value === value) {
+      if (value === null || typeof value === "boolean" || typeof value === "string" ||
+        typeof value === "number" && Number.isFinite(value)) return value
+      if (Array.isArray(value)) {
+        // Dense indices plus length; reject extra fields that JSON would omit.
+        if (Reflect.ownKeys(value).length === value.length + 1) return value
+      } else if (typeof value === "object") {
+        const proto = Object.getPrototypeOf(value)
+        if ((proto === null || proto === Object.prototype) &&
+          Reflect.ownKeys(value).length === Object.keys(value).length) return value
+      }
+    }
+    throw new TypeError(`AppKit: 'props' on <${kind}> must be plain JSON data`)
+  })
+}
 
 type State = {
   kind: Kind
   children: NativeNode[]
   parent?: NativeNode
   listening: boolean
+  send?: (payload?: unknown) => void
+  wanted?: boolean | number
+  actual?: boolean | number
+}
+
+function isNormalized(value: unknown): value is number {
+  return typeof value === "number" && value >= 0 && value <= 1
 }
 
 /** Build one host per native root; all hierarchy mutations go through it. */
@@ -69,8 +122,45 @@ export function makeHost(bridge: Bridge): Renderer.Host<NativeNode> {
     siblings.splice(siblings.indexOf(node), 1)
     delete s.parent
   }
+  function writeControl(node: NativeNode, s: State, value: boolean | number) {
+    if (s.actual === value) return
+    bridge.__akSet(node, s.kind === "checkbox" ? "checked" : "value", String(value))
+    s.actual = value
+  }
+  function updateListener(node: NativeNode, s: State) {
+    const listen = s.send !== undefined || s.wanted !== undefined
+    if (s.listening === listen) return
+    bridge.__akListen(node, !listen ? null : payload => {
+      if (isCustom(s.kind)) {
+        if (typeof payload !== "string") throw new TypeError(`AppKit: expected a JSON event from <${s.kind}>`)
+        s.send?.(JSON.parse(payload))
+        return
+      }
+      if (s.kind === "button") {
+        if (payload !== undefined) throw new TypeError("AppKit: button press takes no payload")
+        s.send?.()
+        return
+      }
+      if (payload === undefined || typeof payload === "string" ||
+        (s.kind === "checkbox" ? typeof payload !== "boolean" : !isNormalized(payload))) {
+        throw new TypeError(`AppKit: invalid change payload on <${s.kind}>`)
+      }
+      s.actual = payload
+      try {
+        s.send?.(payload)
+      } finally {
+        // Let the renderer's queued patch adopt the input before restoring a rejected edit.
+        if (s.wanted !== undefined && s.wanted !== s.actual) queueMicrotask(() => {
+          if (s.listening && s.wanted !== undefined) writeControl(node, s, s.wanted)
+        })
+      }
+    })
+    s.listening = listen
+    if (!listen) delete s.actual
+  }
   function clearListeners(node: NativeNode) {
     const s = state(node)
+    delete s.send
     if (s.listening) {
       bridge.__akListen(node, null)
       s.listening = false
@@ -78,9 +168,9 @@ export function makeHost(bridge: Bridge): Renderer.Host<NativeNode> {
     for (const child of s.children) clearListeners(child)
   }
   return {
-    elements: [vocabulary.name], controlled: new Set(), runsMounts: true,
+    elements: [vocabulary.name], controlled: new Set(["checked", "value"]), runsMounts: true,
     createElement(tag) {
-      if (tag !== "stack" && tag !== "button" && tag !== "label") {
+      if (!isCustom(tag) && tag !== "stack" && tag !== "row" && tag !== "button" && tag !== "checkbox" && tag !== "slider" && tag !== "label") {
         throw new Error(`AppKit: unsupported element <${tag}>`)
       }
       return register(bridge.__akCreate(tag, ""), tag)
@@ -94,8 +184,25 @@ export function makeHost(bridge: Bridge): Renderer.Host<NativeNode> {
       throw new Error(`AppKit: <${state(node).kind}> does not support attribute '${key}'; use prop()`)
     },
     setProp(node, key, value) {
-      const { kind } = state(node)
-      if (!(kind === "button" && key === "title" || kind === "label" && key === "value")) {
+      const s = state(node), { kind } = s
+      if (isCustom(kind) && key === "props") {
+        bridge.__akSet(node, key, encodeProps(kind, value))
+        return
+      }
+      if ((kind === "checkbox" && key === "checked") || (kind === "slider" && key === "value")) {
+        if (value === undefined) {
+          delete s.wanted
+        } else if (kind === "checkbox" && typeof value === "boolean" || kind === "slider" && isNormalized(value)) {
+          s.wanted = value
+        } else {
+          throw new TypeError(`AppKit: '${key}' must be ${kind === "checkbox" ? "a boolean" : "a number in [0, 1]"}`)
+        }
+        writeControl(node, s, s.wanted ?? (kind === "checkbox" ? false : 0))
+        updateListener(node, s)
+        return
+      }
+      if (!((kind === "button" || kind === "checkbox") && key === "title" ||
+        kind === "label" && key === "value" || kind === "slider" && key === "accessibilityLabel")) {
         throw new Error(`AppKit: unsupported property '${key}' on <${kind}>`)
       }
       if (value !== undefined && typeof value !== "string") {
@@ -105,7 +212,7 @@ export function makeHost(bridge: Bridge): Renderer.Host<NativeNode> {
     },
     insertBefore(parent, node, before) {
       const p = state(parent), s = state(node)
-      if (p.kind !== "root" && p.kind !== "stack") throw new Error(`AppKit: <${p.kind}> cannot contain children`)
+      if (p.kind !== "root" && p.kind !== "stack" && p.kind !== "row") throw new Error(`AppKit: <${p.kind}> cannot contain children`)
       if (before && state(before).parent !== parent) throw new Error("AppKit: insertion reference is not a child of the parent")
       if (before === node) return
       if (s.kind === "root") throw new Error("AppKit: cannot insert the root")
@@ -133,18 +240,16 @@ export function makeHost(bridge: Bridge): Renderer.Host<NativeNode> {
     },
     setEvents(node, handlers, dispatch, options) {
       const s = state(node)
-      for (const event in handlers) {
-        if (s.kind !== "button" || event !== "press") throw new Error(`AppKit: unsupported '${event}' event on <${s.kind}>`)
-        if (options[event]?.preventDefault) throw new Error("AppKit: button press is not cancellable")
+      const event = isCustom(s.kind) ? "event" : s.kind === "button" ? "press" :
+        s.kind === "checkbox" || s.kind === "slider" ? "change" : undefined
+      for (const name in handlers) {
+        if (name !== event) throw new Error(`AppKit: unsupported '${name}' event on <${s.kind}>`)
+        if (options[name]?.preventDefault) throw new Error(`AppKit: ${s.kind} ${name} is not cancellable`)
       }
-      const handler = handlers.press
-      if (handler !== undefined) {
-        bridge.__akListen(node, () => { dispatch("press", handler, undefined) })
-        s.listening = true
-      } else if (s.listening) {
-        bridge.__akListen(node, null)
-        s.listening = false
-      }
+      const handler = event === undefined ? undefined : handlers[event]
+      if (event !== undefined && handler !== undefined) s.send = payload => { dispatch(event, handler, payload) }
+      else delete s.send
+      updateListener(node, s)
     }
   }
 }

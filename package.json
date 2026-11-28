@@ -3,6 +3,8 @@
   "version": "0.1.0",
   "description": "Render Effect UI components as native AppKit controls on macOS.",
   "private": true,
+  "license": "MIT",
+  "repository": { "type": "git", "url": "git+https://github.com/tanvesh01/effect-appkit.git" },
   "type": "module",
   "packageManager": "bun@1.3.14",
   "exports": {
@@ -12,7 +14,8 @@
   "files": ["src"],
   "scripts": {
     "check": "tsc --noEmit",
-    "test": "bun run check && bun run bundle:counter && swift test",
+    "test": "bun run check && bun run bundle:counter && bun run bundle:presets && swift test",
+    "bundle:presets": "bun build src/presets.ts --target=browser --format=iife --conditions=production --minify --outfile=dist/presets.js",
     "bundle:counter": "bun build src/counter.ts --target=browser --format=iife --conditions=production --minify --outfile=dist/counter.js"
   },
   "dependencies": {
