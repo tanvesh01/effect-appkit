@@ -5,11 +5,11 @@ import XCTest
 
 @MainActor
 final class ControlledTextTests: XCTestCase {
-    private func withFields(scriptPrefix: String = "", _ test: (NativeTestDriver) async throws -> Void) async throws {
+    private func withFields(services: [NativeAppService] = [], scriptSuffix: String = "", _ test: (NativeTestDriver) async throws -> Void) async throws {
         _ = NSApplication.shared
         let script = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().appendingPathComponent("dist/controlled-text.js")
-        let surface = try EffectAppKitView(script: scriptPrefix + "\n" + String(contentsOf: script, encoding: .utf8))
+        let surface = try EffectAppKitView(script: String(contentsOf: script, encoding: .utf8) + "\n" + scriptSuffix, services: services)
         let window = NSWindow(contentRect: NSRect(x: 20, y: 20, width: 480, height: 600),
                               styleMask: [.titled], backing: .buffered, defer: false)
         window.contentView = surface
@@ -67,18 +67,28 @@ final class ControlledTextTests: XCTestCase {
     }
 
     func testRapidTypingBeforeReconciliationKeepsBothCharactersAndCaret() async throws {
-        // JavaScriptCore can drain microtasks after each native callback. Deliver them on
-        // the next main-loop turn so both native edits precede the model round trip.
-        try await withFields(scriptPrefix: "globalThis.queueMicrotask = fn => setTimeout(fn, 0);") { driver in
+        // Keep a JS frame on the stack during both native edits. JavaScriptCore drains
+        // the normal render and write-back microtasks when the outer call returns.
+        var trigger: NativeAppService.Emit?
+        var typeBurst: (() -> Void)?
+        let service = NativeAppService("typing") {
+            .init(call: { _, _ in typeBurst?(); return NSNull() },
+                  listen: { _, _, emit in trigger = emit; return { trigger = nil } })
+        }
+        let script = #";__akServiceListen("typing", "ready", "null", () => __akServiceCall("typing", "insert", "null"));"#
+        try await withFields(services: [service], scriptSuffix: script) { driver in
             let draft = try self.editor(driver, "draft")
             let model = try XCTUnwrap(driver.find(.init(id: "modelDraft")) as? NSTextField)
             self.insert("effect", in: draft)
             try await self.eventually("Seed reached the model") { model.stringValue == "effect" }
             draft.setSelectedRange(NSRange(location: 1, length: 0))
-            self.insert("X", in: draft)
-            self.insert("Y", in: draft)
-            XCTAssertEqual(model.stringValue, "effect", "Both edits must precede reconciliation")
-            XCTAssertEqual(draft.string, "eXYffect")
+            typeBurst = {
+                self.insert("X", in: draft)
+                self.insert("Y", in: draft)
+                XCTAssertEqual(model.stringValue, "effect", "Both edits must precede reconciliation")
+                XCTAssertEqual(draft.string, "eXYffect")
+            }
+            try XCTUnwrap(trigger)(.value(NSNull()))
             try await self.eventually("Both edits reached the model") { model.stringValue == "eXYffect" }
             try await self.expect(draft, "eXYffect", 3, 3)
         }
