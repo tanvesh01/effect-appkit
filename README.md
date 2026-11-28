@@ -6,11 +6,11 @@ Write a component in TypeScript using [Effect UI](https://github.com/Effect-TS/u
 
 ## Install in your macOS app
 
-1. **Swift (Xcode):** Choose **File → Add Package Dependencies**, enter `https://github.com/tanvesh01/effect-appkit.git`, select **Exact Version: 0.1.0**, and link the `EffectAppKit` product to your macOS 14+ app target.
+1. **Swift (Xcode):** Choose **File → Add Package Dependencies**, enter `https://github.com/tanvesh01/effect-appkit.git`, select **Exact Version: 0.2.0**, and link the `EffectAppKit` product to your macOS 14+ app target.
 2. **TypeScript (npm registry):** From the directory containing your app’s `package.json`, install the [adapter](https://www.npmjs.com/package/effect-appkit), Effect, and the Effect UI preview it supports:
 
    ```sh
-   bun add --exact effect-appkit@0.1.1 effect@4.1.7 'https://pkg.pr.new/Effect-TS/ui/@effect/ui@82a1750'
+   bun add --exact effect-appkit@0.2.0 effect@4.1.7 'https://pkg.pr.new/Effect-TS/ui/@effect/ui@dec1ca9'
    ```
 
 Commit `bun.lock`. Only `@effect/ui` comes from a preview URL. You don’t need to clone this repo or log in to npm. Bun builds the JavaScript that ships in your app; people running the app don’t install Bun or npm.
@@ -40,7 +40,7 @@ bun run demo:workspace
 
 [Travel Notebook Example](examples/kestrel/) opens **From Naples to the Alps**, a travel notebook with a checklist shared by the queue and the reader. Changes reset when you quit. Watch the [original Cap recording](docs/public/images/kestrel-workspace.mp4) or follow the [walkthrough](docs/docs/examples/kestrel-workspace.mdx).
 
-This checkout also includes two **unreleased** demos:
+The 0.2.0 checkout also includes two TypeScript demos:
 
 - `bun run demo:form` opens a [TypeScript-authored form](src/form.ts) with [native editing and focus](docs/docs/reference/controls.mdx#editable-forms).
 - `bun run demo:desktop` opens a second [rendering of the notebook](examples/kestrel/desktop.ts): a TypeScript-authored split workspace with native menus, toolbar, reusable collections, reader and checklist. It needs **no custom registrations**. See the [workspace API](docs/docs/reference/workspace.mdx).
@@ -91,7 +91,7 @@ In a SwiftUI view's `body`, use `EffectAppKitSurface(script: script)`. The wrapp
 
 ## Bring your own native view
 
-In the released `0.1.x` packages, custom views are **leaves**: Effect UI owns their placement while Swift owns everything inside them. The unreleased checkout also supports [native container registrations](docs/docs/guides/custom-views.mdx#native-containers-and-kept-children-unreleased): Swift supplies the shell and `defineNativeContainer` places renderer-managed children in it. Both registration types are per surface, not global.
+Register a **leaf** when Swift owns everything inside it. Use a [native container](docs/docs/guides/custom-views.mdx#native-containers-and-kept-children) when Swift supplies the shell and `defineNativeContainer` places renderer-managed children in it. Both registrations are per surface, not global.
 
 Declare the name and the JSON types in TypeScript, then use the factory inside your component's `view`:
 
@@ -112,9 +112,9 @@ swift run EffectCounter dist/presets.js
 
 Select **5**, then press **Count: 0** to add five. **Hide presets** removes the native view; showing it again creates a fresh instance with the current model.
 
-## Released 0.1.x views and current limits
+## Basic controls and platform limits
 
-The published adapter has six built-in views:
+Start with these six basic views:
 
 | TypeScript view | Native behavior |
 | --- | --- |
@@ -125,14 +125,14 @@ The published adapter has six built-in views:
 | `h.checkbox.prop("title", text).prop("checked", bool).on("change", fn)` | Native checkbox; `fn` receives the new boolean state |
 | `h.slider.prop("accessibilityLabel", text).prop("value", n).on("change", fn)` | Continuous native slider; `n` and the event payload range from 0 to 1 |
 
-In the unreleased source, TypeScript can request focus on buttons, checkboxes and sliders, and declare native keyboard shortcuts on buttons and checkboxes. The [control reference](docs/docs/reference/controls.mdx#keyboard-shortcuts-and-focus) covers modifier keys, focus ownership and what stays in Swift. The published `0.1.x` packages do not expose these properties.
+TypeScript can request focus and declare native keyboard shortcuts. See the [control reference](docs/docs/reference/controls.mdx#keyboard-shortcuts-and-focus) for supported controls, editable fields, modifier keys, and focus ownership.
 
-There is no DOM, HTML/CSS mapping, or general browser environment. Unsupported elements and properties are errors, not inert views. The unreleased [workspace vocabulary](docs/docs/reference/workspace.mdx) adds native layout, collections, navigation, menus and input regions; this is not a full SwiftUI vocabulary.
+There is no DOM, HTML/CSS mapping, or general browser environment. Unsupported elements and properties are errors, not inert views. The [workspace vocabulary](docs/docs/reference/workspace.mdx) adds native layout, collections, navigation, menus and input regions; this is not a full SwiftUI vocabulary.
 
-For opt-in HTTP streaming, durable Query persistence, app activity/connectivity, deep links and Back/Forward history, see the unreleased [native application services guide](docs/docs/guides/services.mdx). These require a Swift grant and an Effect layer, not ambient network or filesystem access.
+For opt-in HTTP streaming, durable Query persistence, app activity/connectivity, deep links and Back/Forward history, see the [native application services guide](docs/docs/guides/services.mdx). These require a Swift grant and an Effect layer, not ambient network or filesystem access.
 
-The released `0.1.x` adapter uses the preview in the install command above. This development checkout pins the UI runtime, kit, and inspector together at [`dec1ca9`](https://github.com/Effect-TS/ui/tree/dec1ca9f98b9ab7687cd962bf70e488607239fa3). Keep their lockfile entries in sync and exercise native rendering and MCP dispatch before upgrading.
+Version 0.2.0 pins the UI runtime, kit, and inspector to [`dec1ca9`](https://github.com/Effect-TS/ui/tree/dec1ca9f98b9ab7687cd962bf70e488607239fa3). Keep their lockfile entries in sync and exercise native rendering and MCP dispatch before upgrading.
 
 ## License
 
-[MIT](LICENSE). Get the Swift library from the [GitHub release](https://github.com/tanvesh01/effect-appkit/releases/tag/0.1.0) and the TypeScript adapter from [npm](https://www.npmjs.com/package/effect-appkit).
+[MIT](LICENSE). Get the Swift library from the [GitHub release](https://github.com/tanvesh01/effect-appkit/releases/tag/0.2.0) and the TypeScript adapter from [npm](https://www.npmjs.com/package/effect-appkit).

@@ -56,7 +56,7 @@ Supplying `checked` on a checkbox or `value` on a slider makes that input **cont
 
 ## Keyboard shortcuts and focus
 
-**Unreleased:** these properties require both the TypeScript adapter and the Swift host from this branch. They are not in npm `0.1.1` or Swift `0.1.0`.
+These properties require both the TypeScript adapter and the Swift host at version 0.2.0.
 
 ```ts
 h.button.prop("title", "Save")
@@ -94,7 +94,7 @@ Controls, labels and stacks accept `accessibilityLabel`, `accessibilityHelp`, an
 
 There is no generic HTML tag, attribute, CSS, or browser event layer. Unsupported elements, properties, and event names are errors. For menus, navigation and desktop layouts, see [native workspace views](./workspace.mdx). For an app-owned AppKit or SwiftUI control, [register a native leaf](../guides/custom-views.mdx).
 
-## Native attributes and ref Commands (unreleased)
+## Native attributes and ref Commands
 
 `.attr("data-testid", id)` sets the AppKit view’s `identifier`, `.attr("accessibilityIdentifier", id)` sets its accessibility identifier, and `.attr("toolTip", text)` sets its native tooltip. This includes attributes forwarded by a part and attributes on registered views. Omit the attribute (or pass `undefined`) to clear it. These are three independent fields. Other attributes, including `style`, `class`, arbitrary `aria-*` and `data-*`, are renderer errors. Unrecognized events and `preventDefault: true` or `"always"` on target/action events also fail at bind time and can reach the component’s fallback. Omitting `preventDefault` or passing `false` is supported. Native actions do not bubble or expose a cancellable DOM event.
 

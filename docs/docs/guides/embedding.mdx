@@ -11,15 +11,15 @@ Your app needs two things: the `EffectAppKit` Swift library and a bundled JavaSc
 
 ## 1. Install the matching Swift and TypeScript packages
 
-In Xcode, choose **File → Add Package Dependencies**, enter `https://github.com/tanvesh01/effect-appkit.git`, and select **Exact Version: 0.1.0**. Link **EffectAppKit** to your macOS app target. Set the deployment target to macOS 14 or later.
+In Xcode, choose **File → Add Package Dependencies**, enter `https://github.com/tanvesh01/effect-appkit.git`, and select **Exact Version: 0.2.0**. Link **EffectAppKit** to your macOS app target. Set the deployment target to macOS 14 or later.
 
 From the directory containing your app’s `package.json`, use Bun to install the [TypeScript adapter from npm](https://www.npmjs.com/package/effect-appkit) and the dependencies imported by the counter below:
 
 ```sh
-bun add --exact effect-appkit@0.1.1 effect@4.1.7 'https://pkg.pr.new/Effect-TS/ui/@effect/ui@82a1750'
+bun add --exact effect-appkit@0.2.0 effect@4.1.7 'https://pkg.pr.new/Effect-TS/ui/@effect/ui@dec1ca9'
 ```
 
-Commit the resulting `bun.lock`. Only `@effect/ui` comes from a [pinned upstream preview](https://github.com/Effect-TS/ui/tree/82a1750ad26e2b18e321b9c8a56aea552f54197a); fresh installs depend on that preview remaining available. No repository clone or npm login is required. People running your finished app don’t need Bun or npm.
+Commit the resulting `bun.lock`. Only `@effect/ui` comes from a [pinned upstream preview](https://github.com/Effect-TS/ui/tree/dec1ca9f98b9ab7687cd962bf70e488607239fa3); fresh installs depend on that preview remaining available. No repository clone or npm login is required. People running your finished app don’t need Bun or npm.
 
 ## 2. Build a self-mounting entry
 
@@ -136,9 +136,9 @@ Launch the app and click **Count: 0**: the same native button should now read **
 
 The [Effect UI DevTools guide](./devtools.mdx) covers the Xcode scheme setting, sandbox entitlement, timeline, and optional MCP dispatch. Start with read-only inspection; you do not need to change `start(...)` or add instrumentation to your components.
 
-## Live embedding (unreleased)
+## Live embedding
 
-Use the matching Swift and TypeScript code from this branch. `try surface.updateProps(next)` takes a complete `Encodable` value; `updateProps(json:)` takes UTF-8 JSON `Data`. The running `start` root decodes against its props schema before calling `Root.setProps`. Invalid input throws without changing the root. Neither a valid update nor a window move reinitializes the component. SwiftUI can supply `EffectAppKitSurface(script: script, registrations: registrations, props: jsonData)`; unchanged bytes are skipped, and `nil` means “do not send a props update.” Like a mount error, a SwiftUI decoding error replaces the content with an error label.
+Use the matching Swift and TypeScript packages. `try surface.updateProps(next)` takes a complete `Encodable` value; `updateProps(json:)` takes UTF-8 JSON `Data`. The running `start` root decodes against its props schema before calling `Root.setProps`. Invalid input throws without changing the root. Neither a valid update nor a window move reinitializes the component. SwiftUI can supply `EffectAppKitSurface(script: script, registrations: registrations, props: jsonData)`; unchanged bytes are skipped, and `nil` means “do not send a props update.” Like a mount error, a SwiftUI decoding error replaces the content with an error label.
 
 `mount(bridge, root, props, options)` returns the scoped upstream root; `start(root, props, options)` owns its scope and returns cleanup. Both forward `key`, `onEmit`, `fallback`, `query` and `head` to the pinned `Renderer.mount`. Props may be an Effect (including asynchronous initialization); scoped `mount` can receive caller-supplied services, while `start` provides only the framework environment. `start` begins immediately. A props update before initialization completes is applied to the root after mount (latest update wins); closing the surface interrupts pending work. An asynchronous mount failure is logged, not thrown retroactively by the Swift initializer.
 

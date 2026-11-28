@@ -151,7 +151,7 @@ Swift decodes each props value with `JSONDecoder` and encodes each event with `J
 - **Remove:** Removing the leaf, removing an ancestor, or closing the surface releases the mounted view and calls its AppKit `dismantle` closure if provided. Use it to cancel native observers or other work you started. Old emitters do not deliver events after removal.
 - **Show again:** A newly inserted leaf gets a new native instance. Keep anything that must survive removal in the TypeScript model, as the demo does with `step`.
 
-## Native containers and kept children (unreleased)
+## Native containers and kept children
 
 `defineNativeContainer` adds one renderer-managed slot, without exposing `NSView` to JavaScript. Give it `h` for the enclosing message type:
 
