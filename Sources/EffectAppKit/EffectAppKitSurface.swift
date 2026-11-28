@@ -6,16 +6,19 @@ import SwiftUI
 public struct EffectAppKitSurface: NSViewRepresentable {
     private let script: String
     private let registrations: [NativeViewRegistration]
+    private let services: [NativeAppService]
 
-    public init(script: String, registrations: [NativeViewRegistration] = []) {
+    public init(script: String, registrations: [NativeViewRegistration] = [], services: [NativeAppService] = []) {
         self.script = script
         self.registrations = registrations
+        self.services = services
     }
 
     @MainActor
     public final class Coordinator {
         fileprivate var script: String?
         fileprivate var registrations: [NativeViewRegistration] = []
+        fileprivate var services: [NativeAppService] = []
     }
 
     public func makeCoordinator() -> Coordinator { Coordinator() }
@@ -28,14 +31,16 @@ public struct EffectAppKitSurface: NSViewRepresentable {
 
     public func updateNSView(_ container: NSView, context: Context) {
         if let previous = context.coordinator.script, previous.utf8.elementsEqual(script.utf8),
-           context.coordinator.registrations.elementsEqual(registrations, by: { $0 === $1 }) { return }
+           context.coordinator.registrations.elementsEqual(registrations, by: { $0 === $1 }),
+           context.coordinator.services.elementsEqual(services, by: { $0 === $1 }) { return }
         Self.dismantleNSView(container, coordinator: context.coordinator)
         context.coordinator.script = script
         context.coordinator.registrations = registrations
+        context.coordinator.services = services
 
         let content: NSView
         do {
-            content = try EffectAppKitView(script: script, registrations: registrations)
+            content = try EffectAppKitView(script: script, registrations: registrations, services: services)
         } catch {
             let label = NSTextField(wrappingLabelWithString: "EffectAppKit: \(error.localizedDescription)")
             label.isSelectable = true
@@ -57,5 +62,6 @@ public struct EffectAppKitSurface: NSViewRepresentable {
         content?.removeFromSuperview()
         coordinator.script = nil
         coordinator.registrations = []
+        coordinator.services = []
     }
 }
