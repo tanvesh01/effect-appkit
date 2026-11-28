@@ -61,7 +61,34 @@ Connect your client using **HTTP MCP** at `http://127.0.0.1:4774/mcp` (the URL w
 ## Your own app and connection problems
 
 - **Embedding in Xcode:** Set `EFFECT_APPKIT_DEVTOOLS` under **Edit Scheme → Run → Arguments → Environment Variables** for the **Debug** app. A sandboxed app needs **Outgoing Connections (Client)** even for loopback. No component changes are required; rebuild the app’s JavaScript bundle with the DevTools-capable renderer.
-- **Empty timeline:** Start the server first, then launch the app. The bridge is off by default, compiled out of release builds, and does not reconnect automatically. Relaunch the debug app if the server restarted or the connection dropped.
+- **Interrupted timeline:** The native transport reconnects both sockets as a pair with capped backoff. Look in the app console for connection loss, overflow, or history eviction. On reconnect it sends a fresh hello and up to 256 retained encoded log frames (also bounded by size), not queued actions or replies. Older history and unacknowledged updates may be unavailable; **read current state before deciding whether to dispatch again**. A disconnect resumes a paused surface and clears its recording filters.
 - **Wrong port:** Start the server with `--port 4880`, set `EFFECT_APPKIT_DEVTOOLS_PORT=4880` alongside the app’s mode, and update the timeline and MCP URLs to match. The native client connects only to `127.0.0.1`.
-- **State visible, dispatch unavailable:** Inspection is working. Check for `--dispatch` on the server **and** `EFFECT_APPKIT_DEVTOOLS=dispatch` on the app. Schema requests and dispatch target the mounted root only.
-- **A native edit isn’t in the timeline:** DevTools sees the Effect UI model, not Swift-local state. In the travel notebook, typing in the **New Task** popover edits a SwiftUI draft; submitting the task sends `Interact` to the model. DOM picking, time travel, and recording the window are not provided by the native bridge.
+- **State visible, control unavailable:** Inspection is working. Check for `--dispatch` on the server and `EFFECT_APPKIT_DEVTOOLS=dispatch` on the app. Release builds install no inspector. Rebuild Swift and the JS bundle together.
+- **Swift-local state is absent:** Typing in the travel notebook's custom SwiftUI popover isn't an Effect message until its action is submitted.
+
+## Native controls versus model messages
+
+In a dispatch-enabled session, `get_message_schema` and `dispatch` resolve the **live instance number**, including a keyed child. A removed child is rejected, never redirected to a sibling or root. Every message in a batch is decoded before the first is sent. Dispatch can run real commands; it does not type or click.
+
+`find_instances` accepts a native element tag (`button`), `*`, `#identifier`, `label=Step size` or `text=Count: 0`. Matches are exact, within this surface, in render order. `text=` checks displayed button titles and noneditable labels only. Replies include at most 20 matches and their instance metadata, never the displayed text. CSS selectors and SwiftUI's internal view tree are not supported. To pick locally, **Option–Shift–click** a rendered control. `get_picked` identifies its owning instance without activating it. A native subview inside a custom leaf identifies the leaf's Effect owner, not a SwiftUI component.
+
+`show_entry` displays an inert native drawing for a retained **completed render**. Look for **History #…** above it. The live model and commands continue behind it; `resume` or **Resume live view** reveals their latest result. This does not rewind effects or restore focus, unsaved text, scroll offsets or Swift-local state from history. The drawing preserves text, titles, checkbox/slider values and stack/row structure; custom or unrecognized widgets are labeled and reported in `skipped`. It does not reproduce custom styling or window-owned menus and sheets. At most 64 semantic drawings (1 MiB total) are retained locally; oversized trees and intermediate entries in one flush have no drawing. No screen frames are recorded or sent.
+
+`set_recording` filters future entries by message tag on server `82a1750`; the `dec1ca9` request additionally accepts a component and/or an instance subtree. Criteria in a rule are ANDed. This is a timeline filter, not a privacy control: subsequent models include their current data. Use `Schema.Redacted`, and don't put secrets in paths, subscription keys or exception strings. Recording choices apply to this connection only.
+
+Both upstream revisions use wire v1. Its hello has no macOS host value (the surface appears as `terminal`); `controllable` describes the socket, **not** browser/pixel/AX automation. Child control uses the same live `find` and `dispatch` hooks as the pinned [BrowserHost](https://github.com/Effect-TS/ui/blob/82a1750/packages/ui/src/html/BrowserHost.ts); generic `Renderer.Root` doesn't publicly type those hooks. Missing hooks disable controls, not logging. The browser-only DOM paint and picker aren't used.
+
+## Test actual native input in-process
+
+Add `.product(name: "EffectAppKitTesting", package: "effect-appkit")` to the **Swift test target**, mount a real bundle in an `EffectAppKitView` attached to an `NSWindow`, and run on the main actor:
+
+```swift
+let driver = NativeTestDriver(root: surface)
+try driver.press(.init(role: .button, label: "Count: 0"))
+let next = NativeLocator(role: .button, label: "Count: 1")
+try await driver.waitFor(next)
+let buttonFrame = try driver.frameInWindow(of: next) // points in the NSWindow
+let controlPNG = try driver.screenshotPNG(of: next)  // native view, not the desktop
+```
+
+Use `focus`, `isFocused` and `insertText(_:into:)` to work with the real first responder and field editor. `id` accepts an accessibility identifier or `NSView.identifier`. Locators require a unique visible match. For a TypeScript-authored test plan, import `nativeFixture` from `effect-appkit/testing`, emit its JSON at build time, then `try await driver.runFixture(data)` in the host test. See `Tests/counter.native.ts` and `NativeDriverTests`. This is native target/action and text-system input, not hardware injection, screen recording, model dispatch, or a remote execution API; no DevTools connection is needed.
