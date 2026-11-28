@@ -28,6 +28,44 @@ final class FormTests: XCTestCase {
                                        isARepeat: false, keyCode: code))
     }
 
+    #if DEBUG
+    func testSecureEditIsRedactedOnTheActualDevToolsLogSocket() async throws {
+        let collector = Process(), output = Pipe()
+        collector.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+        let tests = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        collector.arguments = ["bun", tests.appendingPathComponent("form-wire-test.mjs").path]
+        collector.standardOutput = output
+        try collector.run()
+        defer { if collector.isRunning { collector.terminate() } }
+        var lines = output.fileHandleForReading.bytes.lines.makeAsyncIterator()
+        let port = try await lines.next()
+        let number = try XCTUnwrap(port.flatMap(UInt16.init))
+        let (window, surface) = try { () throws -> (NSWindow, EffectAppKitView) in
+            let env = ProcessInfo.processInfo.environment
+            let config = ["EFFECT_APPKIT_DEVTOOLS": "inspect", "EFFECT_APPKIT_DEVTOOLS_PORT": String(number)]
+            for (key, value) in config { setenv(key, value, 1) }
+            defer {
+                for key in config.keys {
+                    if let original = env[key] { setenv(key, original, 1) } else { unsetenv(key) }
+                }
+            }
+            return try mount()
+        }()
+        defer { surface.close(); window.orderOut(nil) }
+        let code = try XCTUnwrap(views(surface).first { $0.accessibilityIdentifier() == "code" } as? NSSecureTextField)
+        let name = try XCTUnwrap(views(surface).first { $0.accessibilityIdentifier() == "name" } as? NSTextField)
+        let selection = try XCTUnwrap(views(surface).first { $0.accessibilityIdentifier() == "selection" } as? NSTextField)
+        try await wait("initial focus request finished") { selection.stringValue.hasPrefix("Name selection") }
+        XCTAssertTrue(window.makeFirstResponder(code))
+        let editor = try XCTUnwrap(code.currentEditor() as? NSTextView)
+        editor.insertText("wire-test-canary", replacementRange: editor.selectedRange())
+        XCTAssertTrue(window.makeFirstResponder(name))
+        let result = try await lines.next()
+        XCTAssertEqual(result, "redacted")
+        XCTAssertEqual(code.stringValue, "wire-test-canary", "Redaction must not replace the actual editable value")
+    }
+    #endif
+
     func testTypeScriptFormAcceptsRejectsAndSubmitsNativeInputWithoutLosingSelectionOrMarkedText() async throws {
         let (window, surface) = try mount()
         defer { surface.close(); window.orderOut(nil) }
