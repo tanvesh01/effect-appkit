@@ -77,6 +77,8 @@ private final class NativeNode: NSObject, EffectAppKitNodeExport {
     var parent: NativeNode?
     var view: NSView? { builtin ?? mounted?.view }
     let isCheckbox: Bool
+    var input: FormInput?
+    var focusView: NSView? { input?.responder ?? view }
     var wantsFocus = false
 
     init(_ view: NSView, isCheckbox: Bool = false) {
@@ -132,8 +134,9 @@ public final class EffectAppKitView: NSView {
     // Keep callbacks on the surface, never on an object exported into their JSContext.
     private var listeners: [NSObject: JSValue] = [:]
     private var customNodes: Set<NativeNode> = []
+    private let navigation = FormNavigation()
     private var pendingFocus: NativeNode?
-    fileprivate var requestingResponder: NSControl?
+    fileprivate var requestingResponder: NSView?
     private var nextTimer = 0
     private var timers: [Int: (source: DispatchSourceTimer, callback: JSValue)] = [:]
 #if DEBUG
@@ -173,11 +176,20 @@ public final class EffectAppKitView: NSView {
     @available(*, unavailable)
     public required init?(coder: NSCoder) { fatalError("Use init(script:)") }
 
+    public override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        navigation.attach(context == nil ? nil : self)
+        if let pendingFocus { DispatchQueue.main.async { [weak self, weak pendingFocus] in
+            if let control = pendingFocus?.focusView { self?.applyPendingFocus(to: control) }
+        } }
+    }
+
     /// Unmounts the component while its bridge still exists, then releases the runtime.
     public func close() {
         guard let context else { return }
         self.context = nil // Consume ownership before calling back into JavaScript.
         pendingFocus = nil
+        navigation.attach(nil)
         resignFocus(in: root)
         if let unmount = context.objectForKeyedSubscript("__akUnmount"), !unmount.isUndefined, !unmount.isNull {
             unmount.call(withArguments: [])
@@ -223,25 +235,26 @@ public final class EffectAppKitView: NSView {
         mounted?.view.removeFromSuperview()
     }
 
-    private func setFocus(_ focused: Bool, on node: NativeNode, control: FocusControl) {
+    private func setFocus(_ focused: Bool, on node: NativeNode, control: NSView) {
         guard context != nil else { return }
         if focused {
             guard !node.wantsFocus else { return }
             node.wantsFocus = true
             pendingFocus = node // The latest request supersedes any still waiting for attachment.
-            control.focusSurface = self
+            (control as? FocusControl)?.focusSurface = self
             applyPendingFocus(to: control)
         } else {
             node.wantsFocus = false
             if pendingFocus === node { pendingFocus = nil }
-            if let window = control.window, control.isDescendant(of: self), window.firstResponder === control {
+            if let window = control.window, control.isDescendant(of: self),
+               window.firstResponder === control || (control as? NSControl)?.currentEditor() === window.firstResponder {
                 window.makeFirstResponder(nil)
             }
         }
     }
 
-    fileprivate func applyPendingFocus(to control: NSControl) {
-        guard pendingFocus?.view === control, let window = control.window, control.isDescendant(of: self) else { return }
+    fileprivate func applyPendingFocus(to control: NSView) {
+        guard pendingFocus?.focusView === control, let window = control.window, control.isDescendant(of: self) else { return }
         pendingFocus = nil // Consume before calling AppKit, which can reenter the bridge.
         requestingResponder = control
         defer { requestingResponder = nil }
@@ -250,8 +263,9 @@ public final class EffectAppKitView: NSView {
 
     private func resignFocus(in subtree: NSView) {
         guard let window = subtree.window, subtree.isDescendant(of: self),
-              let responder = window.firstResponder as? FocusControl,
-              responder === subtree || responder.isDescendant(of: subtree) else { return }
+              var responder = window.firstResponder as? NSView else { return }
+        if let text = responder as? NSTextView, text.isFieldEditor, let owner = text.delegate as? NSView { responder = owner }
+        guard responder === subtree || responder.isDescendant(of: subtree) else { return }
         window.makeFirstResponder(nil)
     }
 
@@ -260,6 +274,7 @@ public final class EffectAppKitView: NSView {
             self.pendingFocus = nil
         }
         if let view = node.view { resignFocus(in: view) }
+        navigation.invalidateOrder()
         node.parent = nil
         if node.registration != nil {
             if customNodes.remove(node) != nil { dismantle(node) }
@@ -315,6 +330,13 @@ public final class EffectAppKitView: NSView {
         devTools?.install(bind)
 #endif
         bind("__akRoot", NativeNode(root))
+        navigation.focusChange = { [weak self] view, focused in
+            guard let self, self.context != nil else { return }
+            self.listeners[view]?.call(withArguments: [focused, "focusChange"])
+        }
+        bind("__akObserveFocus", { [weak self] (node: NativeNode, enabled: Bool) in
+            if let view = node.focusView { self?.navigation.watch(view, enabled) }
+        } as @convention(block) (NativeNode, Bool) -> Void)
         bind("__akCreate", { [weak self] (kind: String, value: String) -> NSObject? in
             if kind.hasPrefix("custom:") {
                 guard let registration = registrations[String(kind.dropFirst("custom:".count))] else {
@@ -329,6 +351,11 @@ public final class EffectAppKitView: NSView {
             switch kind {
             case "root", "stack": return NativeNode(NativeNode.stack())
             case "row": return NativeNode(NativeNode.stack(.horizontal))
+            case "textField", "searchField", "secureField", "textArea":
+                let input = FormInput(kind)
+                let node = NativeNode(input.view)
+                node.input = input
+                return node
             case "button", "checkbox":
                 let button = FocusButton(frame: .zero)
                 let checkbox = kind == "checkbox"
@@ -348,7 +375,7 @@ public final class EffectAppKitView: NSView {
             default: bridgeError("Unknown AppKit node: \(kind)"); return nil
             }
         } as @convention(block) (String, String) -> NSObject?)
-        bind("__akInsert", { (parent: NativeNode, node: NativeNode, anchor: JSValue) in
+        bind("__akInsert", { [weak self] (parent: NativeNode, node: NativeNode, anchor: JSValue) in
             guard parent.registration == nil, let stack = parent.view as? NSStackView else { return bridgeError("Only a stack can contain children") }
             guard let view = node.view else { return bridgeError("Custom AppKit node requires props before insertion") }
             guard node !== parent, !parent.descends(from: node) else { return bridgeError("Cannot insert an ancestor") }
@@ -365,6 +392,8 @@ public final class EffectAppKitView: NSView {
                 stack.insertArrangedSubview(view, at: index)
             }
             node.parent = parent
+            self?.navigation.invalidateOrder()
+            if let pending = self?.pendingFocus?.focusView { self?.applyPendingFocus(to: pending) }
         } as @convention(block) (NativeNode, NativeNode, JSValue) -> Void)
         bind("__akRemove", { [weak self] (node: NativeNode) in
             self?.remove(node)
@@ -375,9 +404,25 @@ public final class EffectAppKitView: NSView {
                 self?.setCustomProps(value, node: node, registration: registration)
                 return
             }
-            if key == "focused", let control = node.view as? FocusControl {
+            if node.input?.set(key, value) == true { return }
+            guard let control = node.focusView else { return bridgeError("Missing native control") }
+            if key == "focused" {
                 guard let focused = Bool(value) else { return bridgeError("Expected a boolean focus request") }
                 self?.setFocus(focused, on: node, control: control)
+            } else if key == "tabOrder" {
+                self?.navigation.rank(control, Int(value))
+            } else if key == "disabled", let control = control as? NSControl {
+                control.isEnabled = value != "true"
+            } else if key == "accessibilityLabel" {
+                control.setAccessibilityLabel(value.isEmpty ? nil : value)
+            } else if key == "accessibilityHelp" {
+                control.setAccessibilityHelp(value.isEmpty ? nil : value)
+            } else if key == "accessibilityIdentifier" {
+                control.setAccessibilityIdentifier(value)
+            } else if key == "accessibilityGroup", control is NSStackView {
+                let group = value == "true"
+                control.setAccessibilityElement(group)
+                control.setAccessibilityRole(group ? .group : nil)
             } else if key == "keyboardShortcut", let button = node.view as? NSButton {
                 KeyboardShortcut.set(value, on: button)
             } else if let button = node.view as? NSButton, key == "title" {
@@ -391,8 +436,6 @@ public final class EffectAppKitView: NSView {
                     return bridgeError("Expected a slider value from 0 to 1")
                 }
                 if slider.doubleValue != number { slider.doubleValue = number }
-            } else if let slider = node.view as? NSSlider, key == "accessibilityLabel" {
-                if slider.accessibilityLabel() != value { slider.setAccessibilityLabel(value) }
             } else if let label = node.view as? NSTextField, key == "value" {
                 if label.stringValue != value { label.stringValue = value }
             } else {
@@ -405,6 +448,19 @@ public final class EffectAppKitView: NSView {
                 if callback.isNull || callback.isUndefined { self.listeners.removeValue(forKey: node) }
                 else if self.customNodes.contains(node) { self.listeners[node] = callback }
                 else { bridgeError("Cannot listen on a removed custom AppKit node") }
+                return
+            }
+            if let input = node.input {
+                let view = input.responder
+                if callback.isNull || callback.isUndefined {
+                    self.listeners.removeValue(forKey: view)
+                    input.send = nil
+                } else {
+                    self.listeners[view] = callback
+                    input.send = { [weak self, weak view] name, payload in
+                        if let view { self?.listeners[view]?.call(withArguments: [payload, name]) }
+                    }
+                }
                 return
             }
             guard let control = node.view as? NSControl, control is NSButton || control is NSSlider else {

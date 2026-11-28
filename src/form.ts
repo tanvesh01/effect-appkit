@@ -1,0 +1,59 @@
+import "effect-appkit/runtime"
+import * as UiSchema from "@effect/ui/UiSchema"
+import { component, start } from "effect-appkit"
+import * as Schema from "effect/Schema"
+
+const Message = UiSchema.TaggedEnum({
+  Name: { value: Schema.String, composing: Schema.Boolean }, Search: { value: Schema.String },
+  Secret: { value: Schema.String }, Notes: { value: Schema.String },
+  Focus: { active: Schema.Boolean }, Selection: { start: Schema.Int, end: Schema.Int },
+  Lock: { locked: Schema.Boolean }, Save: {}, Cancel: {}
+})
+const initial = { name: "Ada", search: "", secret: "", notes: "", locked: false, active: false, start: 0, end: 0, status: "Ready" }
+const initialNameSelection = { start: 0, end: initial.name.length }
+const Form = component({
+  name: "ContactForm",
+  model: Schema.Struct({ name: Schema.String, search: Schema.String, secret: Schema.String, notes: Schema.String,
+    locked: Schema.Boolean, active: Schema.Boolean, start: Schema.Int, end: Schema.Int, status: Schema.String }),
+  message: Message
+}).make({
+  init: () => initial,
+  update: {
+    Name: ({ model }, { value, composing }) => composing ? { ...model, status: "Composing" } :
+      /[!\s]/u.test(value) ? { ...model, status: "Name cannot contain spaces or !" } : { ...model, name: value, status: "Editing" },
+    Search: ({ model }, { value }) => ({ ...model, search: value }),
+    Secret: ({ model }, { value }) => ({ ...model, secret: value }),
+    Notes: ({ model }, { value }) => ({ ...model, notes: value }),
+    Focus: ({ model }, { active }) => ({ ...model, active }),
+    Selection: ({ model }, { start, end }) => ({ ...model, start, end }),
+    Lock: ({ model }, { locked }) => ({ ...model, locked }),
+    Save: ({ model }) => ({ ...model, status: `Saved ${model.name}` }),
+    Cancel: ({ model }) => ({ ...model, ...initial, active: model.active, status: "Cancelled" })
+  },
+  view: (h, m) => h.stack.prop("accessibilityGroup", true).prop("accessibilityLabel", "Contact details").children(
+    h.textField.prop("accessibilityIdentifier", "name").prop("accessibilityLabel", "Contact name")
+      .prop("accessibilityHelp", "Enter a name without spaces or exclamation marks.").prop("placeholder", "Contact name")
+      .prop("value", m.name).prop("focused", true).prop("tabOrder", 1).prop("readOnly", m.locked)
+      .prop("selection", initialNameSelection)
+      .on("edit", ({ value, composing }) => Message.Name({ value, composing }))
+      .on("focusChange", active => Message.Focus({ active })).on("selectionChange", range => Message.Selection(range))
+      .on("submit", Message.Save()),
+    h.searchField.prop("accessibilityIdentifier", "search").prop("accessibilityLabel", "Find a contact")
+      .prop("placeholder", "Find a contact").prop("tabOrder", 3).prop("value", m.search).prop("disabled", m.locked)
+      .on("edit", ({ value }) => Message.Search({ value })),
+    h.secureField.prop("accessibilityIdentifier", "code").prop("accessibilityLabel", "Access code")
+      .prop("placeholder", "Access code").prop("tabOrder", 2).prop("value", m.secret)
+      .on("edit", ({ value }) => Message.Secret({ value })),
+    h.textArea.prop("accessibilityIdentifier", "notes").prop("accessibilityLabel", "Notes")
+      .prop("placeholder", "Notes").prop("value", m.notes).prop("readOnly", m.locked)
+      .on("edit", ({ value }) => Message.Notes({ value })).on("submit", Message.Save()),
+    h.checkbox.prop("title", "Lock name, search and notes").prop("checked", m.locked)
+      .on("change", locked => Message.Lock({ locked })),
+    h.row.children(h.button.prop("title", "Save").on("press", Message.Save()),
+      h.button.prop("title", "Reset").prop("keyboardShortcut", { key: "escape" }).on("press", Message.Cancel())),
+    h.label.prop("accessibilityIdentifier", "status").prop("value", m.status),
+    h.label.prop("accessibilityIdentifier", "selection").prop("value", m.active ? `Name selection ${m.start}–${m.end}` : "Name not focused")
+  )
+})
+
+start(Form, {})

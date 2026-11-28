@@ -23,7 +23,8 @@ export interface Bridge extends Partial<DevToolsBridge> {
   __akInsert(parent: NativeNode, node: NativeNode, before: NativeNode | null): void
   __akRemove(node: NativeNode): void
   __akSet(node: NativeNode, key: string, value: string): void
-  __akListen(node: NativeNode, callback: ((payload?: boolean | number | string) => void) | null): void
+  __akListen(node: NativeNode, callback: ((payload?: unknown, event?: string) => void) | null): void
+  __akObserveFocus(node: NativeNode, enabled: boolean): void
 }
 
 export class AppKit extends Context.Service<AppKit, Bridge>()("effect-appkit/AppKit") {}
@@ -32,7 +33,7 @@ interface Control<Msg, Props, Events> extends View.ElementBuilder<Msg, never, Ev
   prop<K extends keyof Props & string>(key: K, value: Props[K]): this
 }
 interface Layout<Msg> extends View.ContainerBuilder<Msg, never, {}, NativeNode> {
-  prop(key: never, value: never): this
+  prop<K extends keyof LayoutProps>(key: K, value: LayoutProps[K]): this
 }
 const shortcutKeys = [
   "return", "escape", "space", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9",
@@ -44,7 +45,22 @@ export type KeyboardShortcut = {
   readonly key: typeof shortcutKeys[number]
   readonly modifiers?: readonly (typeof shortcutModifiers[number])[]
 }
-type FocusProps = { focused: boolean }
+type AccessibilityProps = { accessibilityLabel: string; accessibilityHelp: string; accessibilityIdentifier: string }
+type LayoutProps = AccessibilityProps & { accessibilityGroup: boolean }
+type FocusProps = AccessibilityProps & { focused: boolean; disabled: boolean; tabOrder: number }
+type FocusEvents = { focusChange: boolean }
+/** UTF-16 offsets, start inclusive and end exclusive (the same units as JS string.slice). */
+export type TextSelection = { readonly start: number; readonly end: number }
+export type TextEdit = { readonly value: string; readonly selection: TextSelection; readonly composing: boolean }
+type Input<Msg> = Control<Msg, FocusProps & {
+  value: string; placeholder: string; selection: TextSelection; readOnly: boolean
+}, FocusEvents & { edit: TextEdit; selectionChange: TextSelection; submit: string }>
+function isInput(tag: string): tag is "textField" | "searchField" | "secureField" | "textArea" {
+  return tag === "textField" || tag === "searchField" || tag === "secureField" || tag === "textArea"
+}
+function isFocusable(tag: string) {
+  return tag === "button" || tag === "checkbox" || tag === "slider" || isInput(tag)
+}
 type ButtonProps = FocusProps & { title: string; keyboardShortcut: KeyboardShortcut }
 
 function encodeShortcut(value: unknown): string {
@@ -64,10 +80,14 @@ function encodeShortcut(value: unknown): string {
 type Tags<Msg> = {
   readonly stack: Layout<Msg>
   readonly row: Layout<Msg>
-  readonly button: Control<Msg, ButtonProps, { press: undefined }>
-  readonly checkbox: Control<Msg, ButtonProps & { checked: boolean }, { change: boolean }>
-  readonly slider: Control<Msg, FocusProps & { value: number; accessibilityLabel: string }, { change: number }>
-  readonly label: Control<Msg, { value: string }, {}>
+  readonly button: Control<Msg, ButtonProps, FocusEvents & { press: undefined }>
+  readonly checkbox: Control<Msg, ButtonProps & { checked: boolean }, FocusEvents & { change: boolean }>
+  readonly slider: Control<Msg, FocusProps & { value: number }, FocusEvents & { change: number }>
+  readonly label: Control<Msg, AccessibilityProps & { value: string }, {}>
+  readonly textField: Input<Msg>
+  readonly searchField: Input<Msg>
+  readonly secureField: Input<Msg>
+  readonly textArea: Input<Msg>
 }
 export interface Elements extends View.Elements {
   readonly Tags: Tags<this["Msg"]>
@@ -78,6 +98,10 @@ export const vocabulary: View.Vocabulary<Elements> = {
   tags: {
     stack: new View.ContainerBuilder("stack"),
     row: new View.ContainerBuilder("row"),
+    textField: new View.ElementBuilder("textField"),
+    searchField: new View.ElementBuilder("searchField"),
+    secureField: new View.ElementBuilder("secureField"),
+    textArea: new View.ElementBuilder("textArea"),
     button: new View.ElementBuilder("button"),
     checkbox: new View.ElementBuilder("checkbox"),
     slider: new View.ElementBuilder("slider"),
@@ -122,7 +146,9 @@ type State = {
   children: NativeNode[]
   parent?: NativeNode
   listening: boolean
-  send?: (payload?: unknown) => void
+  observingFocus?: boolean
+  send?: (name: string, payload?: unknown) => void
+  textValue?: string
   wanted?: boolean | number
   actual?: boolean | number
 }
@@ -156,26 +182,38 @@ export function makeHost(bridge: Bridge): Renderer.Host<NativeNode> {
     s.actual = value
   }
   function updateListener(node: NativeNode, s: State) {
-    const listen = s.send !== undefined || s.wanted !== undefined
+    const listen = s.send !== undefined || s.wanted !== undefined || s.textValue !== undefined
     if (s.listening === listen) return
-    bridge.__akListen(node, !listen ? null : payload => {
+    bridge.__akListen(node, !listen ? null : (payload, event) => {
+      if (event !== undefined) {
+        try {
+          s.send?.(event, payload)
+        } finally {
+          if (event === "edit" && !(payload as TextEdit).composing && s.textValue !== undefined) {
+            queueMicrotask(() => {
+              if (s.listening && s.textValue !== undefined) bridge.__akSet(node, "value", s.textValue)
+            })
+          }
+        }
+        return
+      }
       if (isCustom(s.kind)) {
         if (typeof payload !== "string") throw new TypeError(`AppKit: expected a JSON event from <${s.kind}>`)
-        s.send?.(JSON.parse(payload))
+        s.send?.("event", JSON.parse(payload))
         return
       }
       if (s.kind === "button") {
         if (payload !== undefined) throw new TypeError("AppKit: button press takes no payload")
-        s.send?.()
+        s.send?.("press")
         return
       }
-      if (payload === undefined || typeof payload === "string" ||
+      if (typeof payload !== "number" && typeof payload !== "boolean" ||
         (s.kind === "checkbox" ? typeof payload !== "boolean" : !isNormalized(payload))) {
         throw new TypeError(`AppKit: invalid change payload on <${s.kind}>`)
       }
       s.actual = payload
       try {
-        s.send?.(payload)
+        s.send?.("change", payload)
       } finally {
         // Let the renderer's queued patch adopt the input before restoring a rejected edit.
         if (s.wanted !== undefined && s.wanted !== s.actual) queueMicrotask(() => {
@@ -189,6 +227,10 @@ export function makeHost(bridge: Bridge): Renderer.Host<NativeNode> {
   function clearListeners(node: NativeNode) {
     const s = state(node)
     delete s.send
+    if (s.observingFocus) {
+      bridge.__akObserveFocus(node, false)
+      delete s.observingFocus
+    }
     if (s.listening) {
       bridge.__akListen(node, null)
       s.listening = false
@@ -198,7 +240,7 @@ export function makeHost(bridge: Bridge): Renderer.Host<NativeNode> {
   return {
     elements: [vocabulary.name], controlled: new Set(["checked", "value"]), runsMounts: true,
     createElement(tag) {
-      if (!isCustom(tag) && tag !== "stack" && tag !== "row" && tag !== "button" && tag !== "checkbox" && tag !== "slider" && tag !== "label") {
+      if (!isCustom(tag) && !isInput(tag) && tag !== "stack" && tag !== "row" && tag !== "button" && tag !== "checkbox" && tag !== "slider" && tag !== "label") {
         throw new Error(`AppKit: unsupported element <${tag}>`)
       }
       return register(bridge.__akCreate(tag, ""), tag)
@@ -221,8 +263,34 @@ export function makeHost(bridge: Bridge): Renderer.Host<NativeNode> {
         bridge.__akSet(node, key, encodeShortcut(value))
         return
       }
-      if ((kind === "button" || kind === "checkbox" || kind === "slider") && key === "focused") {
-        if (value !== undefined && typeof value !== "boolean") throw new TypeError("AppKit: 'focused' must be a boolean")
+      if (isInput(kind) && key === "value") {
+        if (value === s.textValue) return
+        if (value === undefined) delete s.textValue
+        else if (typeof value === "string") s.textValue = value
+        else throw new TypeError("AppKit: field value must be a string")
+        bridge.__akSet(node, key, s.textValue ?? "")
+        updateListener(node, s)
+        return
+      }
+      if (isInput(kind) && key === "selection") {
+        if (value !== undefined && (value === null || typeof value !== "object" ||
+          !("start" in value) || typeof value.start !== "number" || !Number.isSafeInteger(value.start) || value.start < 0 ||
+          !("end" in value) || typeof value.end !== "number" || !Number.isSafeInteger(value.end) || value.end < value.start)) {
+          throw new TypeError("AppKit: selection requires ordered nonnegative UTF-16 offsets")
+        }
+        bridge.__akSet(node, key, value === undefined ? "" : JSON.stringify(value))
+        return
+      }
+      if (isFocusable(kind) && key === "tabOrder") {
+        if (value !== undefined && (typeof value !== "number" || !Number.isSafeInteger(value))) {
+          throw new TypeError("AppKit: tabOrder must be a safe integer")
+        }
+        bridge.__akSet(node, key, value === undefined ? "" : String(value))
+        return
+      }
+      if (isFocusable(kind) && (key === "focused" || key === "disabled") ||
+        isInput(kind) && key === "readOnly" || (kind === "stack" || kind === "row") && key === "accessibilityGroup") {
+        if (value !== undefined && typeof value !== "boolean") throw new TypeError(`AppKit: '${key}' must be a boolean`)
         bridge.__akSet(node, key, value ? "true" : "false")
         return
       }
@@ -239,7 +307,8 @@ export function makeHost(bridge: Bridge): Renderer.Host<NativeNode> {
         return
       }
       if (!((kind === "button" || kind === "checkbox") && key === "title" ||
-        kind === "label" && key === "value" || kind === "slider" && key === "accessibilityLabel")) {
+        kind === "label" && key === "value" || isInput(kind) && key === "placeholder" ||
+        !isCustom(kind) && (key === "accessibilityLabel" || key === "accessibilityHelp" || key === "accessibilityIdentifier"))) {
         throw new Error(`AppKit: unsupported property '${key}' on <${kind}>`)
       }
       if (value !== undefined && typeof value !== "string") {
@@ -280,13 +349,23 @@ export function makeHost(bridge: Bridge): Renderer.Host<NativeNode> {
       const event = isCustom(s.kind) ? "event" : s.kind === "button" ? "press" :
         s.kind === "checkbox" || s.kind === "slider" ? "change" : undefined
       for (const name in handlers) {
-        if (name !== event) throw new Error(`AppKit: unsupported '${name}' event on <${s.kind}>`)
+        if (name !== event && !(name === "focusChange" && isFocusable(s.kind)) &&
+          !(isInput(s.kind) && (name === "edit" || name === "selectionChange" || name === "submit"))) {
+          throw new Error(`AppKit: unsupported '${name}' event on <${s.kind}>`)
+        }
         if (options[name]?.preventDefault) throw new Error(`AppKit: ${s.kind} ${name} is not cancellable`)
       }
-      const handler = event === undefined ? undefined : handlers[event]
-      if (event !== undefined && handler !== undefined) s.send = payload => { dispatch(event, handler, payload) }
+      if (Object.keys(handlers).length) s.send = (name, payload) => {
+        const handler = handlers[name]
+        if (handler !== undefined) dispatch(name, handler, payload)
+      }
       else delete s.send
       updateListener(node, s)
+      const observe = handlers.focusChange !== undefined
+      if (observe !== !!s.observingFocus) {
+        s.observingFocus = observe
+        bridge.__akObserveFocus(node, observe)
+      }
     }
   }
 }
