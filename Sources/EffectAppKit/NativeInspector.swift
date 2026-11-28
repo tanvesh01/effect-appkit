@@ -14,13 +14,14 @@ final class NativeInspector: NSObject {
 
     init(live: NSView) { self.live = live }
 
-    func install(_ bind: (String, Any) -> Void, resolve: @escaping (JSValue) -> NSView?) {
+    func install(_ bind: (String, Any) -> Void, resolve: @escaping (JSValue) -> (view: NSView, semantic: NSView)?) {
         bind("__akDevToolsMatch", { [weak self] (node: JSValue, key: String, value: String) -> Bool in
-            guard let live = self?.live, let view = resolve(node), view.isDescendant(of: live),
-                  !view.isHiddenOrHasHiddenAncestor else { return false }
+            guard let live = self?.live, let target = resolve(node), target.view.isDescendant(of: live),
+                  !target.view.isHiddenOrHasHiddenAncestor else { return false }
+            let view = target.semantic
             switch key {
             case "tag": return true // The JS renderer already matched its actual element tag.
-            case "id": return view.accessibilityIdentifier() == value || view.identifier?.rawValue == value
+            case "id": return view.accessibilityIdentifier() == value || target.view.accessibilityIdentifier() == value || target.view.identifier?.rawValue == value
             case "label": return view.accessibilityLabel() == value || (view as? NSButton)?.title == value
             case "text":
                 if let button = view as? NSButton { return button.title == value }
@@ -32,7 +33,7 @@ final class NativeInspector: NSObject {
         bind("__akDevToolsPreview", { [weak self] (node: JSValue, seq: Int) -> Bool in
             guard let self else { return false }
             if node.isNull { return self.show(nil, seq: seq) }
-            guard let view = resolve(node) else { return false }
+            guard let view = resolve(node)?.view else { return false }
             return self.show(view, seq: seq)
         } as @convention(block) (JSValue, Int) -> Bool)
         bind("__akDevToolsObserve", { [weak self] (pick: JSValue, resume: JSValue) in
@@ -48,7 +49,7 @@ final class NativeInspector: NSObject {
                       let hit = content.hitTest(content.superview?.convert(event.locationInWindow, from: nil) ?? event.locationInWindow),
                       hit === live || hit.isDescendant(of: live) else { return event }
                 let contains: @convention(block) (JSValue) -> Bool = { node in
-                    guard let view = resolve(node) else { return false }
+                    guard let view = resolve(node)?.view else { return false }
                     return view === hit || hit.isDescendant(of: view)
                 }
                 return self.onPick?.call(withArguments: [contains])?.toBool() == true ? nil : event

@@ -399,7 +399,10 @@ public final class EffectAppKitView: NSView {
         devTools?.install(bind)
         if devTools?.dispatch == true {
             let inspector = NativeInspector(live: root)
-            inspector.install(bind) { ($0.toObject() as? NativeNode)?.view }
+            inspector.install(bind) { value in
+                guard let node = value.toObject() as? NativeNode, let view = node.view else { return nil }
+                return (view, node.focusView ?? view)
+            }
             self.inspector = inspector
         }
 #endif

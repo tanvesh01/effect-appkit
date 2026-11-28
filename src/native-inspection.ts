@@ -32,8 +32,9 @@ export function liveRoot(root: object): LiveRoot | undefined {
     ? root as LiveRoot : undefined
 }
 
-type Kind = "stack" | "row" | "label" | "text" | "button" | "checkbox" | "slider"
-type Display = { kind: Kind; value?: string; checked?: boolean; children?: Display[] }
+type Kind = "stack" | "row" | "grid" | "split" | "scroll" | "material" | "label" | "text" | "button" | "checkbox" | "slider"
+type Display = { kind: Kind; value?: string; checked?: boolean; children?: Display[]; layout?: Record<string, string | number> }
+const layoutKeys = ["alignment", "padding", "spacing", "columns", "material", "axis"] as const
 export type Match = { tag: string; instance: number; path: string; component: string }
 export interface InspectionBridge {
   __akDevToolsMatch(node: NativeNode, key: string, value: string): boolean
@@ -63,6 +64,8 @@ export function findNative(root: LiveRoot, bridge: InspectionBridge, selector: s
   const matches: (Match & { index: number })[] = []
   let total = 0
   visit(root.instance.rendered, (rec, owner, tag) => {
+    // A field does not become a searchable label when disabled or read-only.
+    if (key === "text" && tag !== "button" && tag !== "checkbox" && tag !== "menuButton" && tag !== "label" && tag !== "text") return true
     if ((key !== "tag" || value === "*" || value === tag) && bridge.__akDevToolsMatch(rec.node!, key, value)) {
       const id = root.numberOf(owner)
       if (id !== undefined && total++ < 20) matches.push({ index: total - 1, tag, instance: id, path: owner.path, component: owner.component.definition.name })
@@ -103,10 +106,17 @@ export function visualHistory(bridge: Bridge & InspectionBridge) {
       const kind = rec.v.tag ?? "text", props = rec.v.props
       let display: Display
       switch (kind) {
-        case "row": case "stack": {
+        case "desktop": case "row": case "stack": case "grid": case "split": case "scroll": case "material": {
           const children: Display[] = []
           for (const kid of rec.kids ?? []) displays(kid, children)
-          display = { kind, children }
+          // Never instantiate a second workspace controller: its menus and toolbar
+          // belong to the live window. Only project its in-surface content.
+          if (kind === "desktop") skipped.add(rec.inst.path)
+          display = { kind: kind === "desktop" ? "stack" : kind, children }
+          for (const key of layoutKeys) {
+            const value = props?.[key]
+            if (typeof value === "number" || typeof value === "string" && value.length <= 32) (display.layout ??= {})[key] = value
+          }
           break
         }
         case "button": case "checkbox": display = { kind, value: String(props?.title ?? ""), checked: props?.checked === true }; break
@@ -133,6 +143,7 @@ export function visualHistory(bridge: Bridge & InspectionBridge) {
     const node = bridge.__akCreate(item.kind, item.value ?? "")
     if (item.kind === "slider") bridge.__akSet(node, "value", item.value ?? "0")
     if (item.kind === "checkbox") bridge.__akSet(node, "checked", String(item.checked))
+    if (item.layout) for (const [key, value] of Object.entries(item.layout)) bridge.__akSet(node, key, JSON.stringify(value))
     for (const child of item.children ?? []) bridge.__akInsert(node, draw(child), null)
     return node
   }

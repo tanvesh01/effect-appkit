@@ -1,5 +1,6 @@
 import AppKit
 import EffectAppKit
+import EffectAppKitTesting
 import XCTest
 
 final class EffectAppKitTests: XCTestCase {
@@ -96,6 +97,8 @@ final class EffectAppKitTests: XCTestCase {
         meterWindow.contentView = panel
         meterWindow.makeKeyAndOrderFront(nil)
         defer { panel.close(); meterWindow.orderOut(nil) }
+        let driver = NativeTestDriver(root: panel)
+        try driver.insertText("native-test-edit", into: .init(role: .textField, id: "meter-code"))
         let pick = try await lines.next()
         XCTAssertEqual(pick, "pick")
         guard pick == "pick" else { return }
@@ -115,6 +118,8 @@ final class EffectAppKitTests: XCTestCase {
         XCTAssertTrue(meter.isHiddenOrHasHiddenAncestor)
         XCTAssertEqual(meter.title, "Units: 7", "live tree must continue rendering while its historical copy is visible")
         XCTAssertNotNil(find(NSButton.self, in: panel) { $0.title == "Units: 0" && !$0.isHiddenOrHasHiddenAncestor })
+        XCTAssertNotNil(find(NSGridView.self, in: panel) { !$0.isHiddenOrHasHiddenAncestor })
+        XCTAssertEqual(meterWindow.title, "Live meter")
         let resume = try XCTUnwrap(find(NSButton.self, in: panel) { $0.title == "Resume live view" })
         resume.performClick(nil)
         XCTAssertFalse(meter.isHiddenOrHasHiddenAncestor)
