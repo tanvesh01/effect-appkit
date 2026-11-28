@@ -5,11 +5,11 @@ import XCTest
 
 @MainActor
 final class ControlledTextTests: XCTestCase {
-    private func withFields(_ test: (NativeTestDriver) async throws -> Void) async throws {
+    private func withFields(scriptPrefix: String = "", _ test: (NativeTestDriver) async throws -> Void) async throws {
         _ = NSApplication.shared
         let script = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().appendingPathComponent("dist/controlled-text.js")
-        let surface = try EffectAppKitView(script: String(contentsOf: script, encoding: .utf8))
+        let surface = try EffectAppKitView(script: scriptPrefix + "\n" + String(contentsOf: script, encoding: .utf8))
         let window = NSWindow(contentRect: NSRect(x: 20, y: 20, width: 480, height: 600),
                               styleMask: [.titled], backing: .buffered, defer: false)
         window.contentView = surface
@@ -63,6 +63,24 @@ final class ControlledTextTests: XCTestCase {
             self.insert("X", in: draft)
             try await self.eventually("Insertion reached the model") { model.stringValue == "abXcdef" }
             try await self.expect(draft, "abXcdef", 3, 3)
+        }
+    }
+
+    func testRapidTypingBeforeReconciliationKeepsBothCharactersAndCaret() async throws {
+        // JavaScriptCore can drain microtasks after each native callback. Deliver them on
+        // the next main-loop turn so both native edits precede the model round trip.
+        try await withFields(scriptPrefix: "globalThis.queueMicrotask = fn => setTimeout(fn, 0);") { driver in
+            let draft = try self.editor(driver, "draft")
+            let model = try XCTUnwrap(driver.find(.init(id: "modelDraft")) as? NSTextField)
+            self.insert("effect", in: draft)
+            try await self.eventually("Seed reached the model") { model.stringValue == "effect" }
+            draft.setSelectedRange(NSRange(location: 1, length: 0))
+            self.insert("X", in: draft)
+            self.insert("Y", in: draft)
+            XCTAssertEqual(model.stringValue, "effect", "Both edits must precede reconciliation")
+            XCTAssertEqual(draft.string, "eXYffect")
+            try await self.eventually("Both edits reached the model") { model.stringValue == "eXYffect" }
+            try await self.expect(draft, "eXYffect", 3, 3)
         }
     }
 
