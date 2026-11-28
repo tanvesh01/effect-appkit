@@ -135,3 +135,11 @@ Launch the app and click **Count: 0**: the same native button should now read **
 ## Inspect or drive a development build
 
 The [Effect UI DevTools guide](./devtools.mdx) covers the Xcode scheme setting, sandbox entitlement, timeline, and optional MCP dispatch. Start with read-only inspection; you do not need to change `start(...)` or add instrumentation to your components.
+
+## Live embedding (unreleased)
+
+Use the matching Swift and TypeScript code from this branch. `try surface.updateProps(next)` takes a complete `Encodable` value; `updateProps(json:)` takes UTF-8 JSON `Data`. The running `start` root decodes against its props schema before calling `Root.setProps`. Invalid input throws without changing the root. Neither a valid update nor a window move reinitializes the component. SwiftUI can supply `EffectAppKitSurface(script: script, registrations: registrations, props: jsonData)`; unchanged bytes are skipped, and `nil` means “do not send a props update.” Like a mount error, a SwiftUI decoding error replaces the content with an error label.
+
+`mount(bridge, root, props, options)` returns the scoped upstream root; `start(root, props, options)` owns its scope and returns cleanup. Both forward `key`, `onEmit`, `fallback`, `query` and `head` to the pinned `Renderer.mount`. Props may be an Effect (including asynchronous initialization); scoped `mount` can receive caller-supplied services, while `start` provides only the framework environment. `start` begins immediately. A props update before initialization completes is applied to the root after mount (latest update wins); closing the surface interrupts pending work. An asynchronous mount failure is logged, not thrown retroactively by the Swift initializer.
+
+`Head.title(...)` supplies the containing window’s title, including after attachment or movement to another window. Removing the title or closing restores the prior title if the surface still owns the displayed value. Give just one root in a window this responsibility: pass `{ head: false }` to embedded panels. `$.viewTransition()` runs the flush once with a short native crossfade; Reduce Motion and unattached surfaces skip animation, not the update. Transition type strings do not select CSS animations.

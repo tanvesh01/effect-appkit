@@ -1,11 +1,12 @@
 import AppKit
 import SwiftUI
 
-/// An app-owned leaf type. Reuse the same registration instance across SwiftUI body evaluations.
+/// An app-owned leaf or container. Reuse registration instances across SwiftUI body evaluations.
 @MainActor
 public final class NativeViewRegistration {
     public let name: String
-    let mount: (Data, @escaping @MainActor (String) -> Void) throws -> MountedNativeView
+    let isContainer: Bool
+    let mount: (Data, NSStackView?, @escaping @MainActor (String) -> Void) throws -> MountedNativeView
 
     public convenience init<Props: Decodable, Event: Encodable, V: NSView>(
         name: String,
@@ -13,7 +14,21 @@ public final class NativeViewRegistration {
         update: @escaping @MainActor (V, Props) -> Void,
         dismantle: @escaping @MainActor (V) -> Void = { _ in }
     ) {
-        self.init(name: name, make: make, updateWithEmitter: { view, props, _ in update(view, props) }, dismantle: dismantle)
+        self.init(name: name, isContainer: false, make: { props, _, emit in make(props, emit) },
+                  updateWithEmitter: { view, props, _ in update(view, props) }, dismantle: dismantle)
+    }
+
+    /// Install `children` in the returned native shell; only the renderer manages its arranged subviews.
+    public convenience init<Props: Decodable, Event: Encodable, V: NSView>(
+        container name: String,
+        make: @escaping @MainActor (Props, NSStackView, @escaping @MainActor (Event) -> Void) -> V,
+        update: @escaping @MainActor (V, Props) -> Void,
+        dismantle: @escaping @MainActor (V) -> Void = { _ in }
+    ) {
+        self.init(name: name, isContainer: true, make: { props, children, emit in
+            // Container registrations always allocate their slot at node creation, before props arrive.
+            make(props, children!, emit)
+        }, updateWithEmitter: { view, props, _ in update(view, props) }, dismantle: dismantle)
     }
 
     /// Hosts SwiftUI content in one NSHostingView, replacing its root value on prop changes.
@@ -21,25 +36,27 @@ public final class NativeViewRegistration {
         name: String,
         @ViewBuilder content: @escaping @MainActor (Props, @escaping @MainActor (Event) -> Void) -> Content
     ) {
-        self.init(name: name, make: { props, emit in NSHostingView(rootView: content(props, emit)) },
+        self.init(name: name, isContainer: false, make: { props, _, emit in NSHostingView(rootView: content(props, emit)) },
                   updateWithEmitter: { view, props, emit in view.rootView = content(props, emit) }, dismantle: { _ in })
     }
 
     private init<Props: Decodable, Event: Encodable, V: NSView>(
         name: String,
-        make: @escaping @MainActor (Props, @escaping @MainActor (Event) -> Void) -> V,
+        isContainer: Bool,
+        make: @escaping @MainActor (Props, NSStackView?, @escaping @MainActor (Event) -> Void) -> V,
         updateWithEmitter: @escaping @MainActor (V, Props, @escaping @MainActor (Event) -> Void) -> Void,
         dismantle: @escaping @MainActor (V) -> Void
     ) {
         self.name = name
-        mount = { data, send in
+        self.isContainer = isContainer
+        mount = { data, children, send in
             let decoder = JSONDecoder()
             let encoder = JSONEncoder()
             let emit: @MainActor (Event) -> Void = { event in
                 do { send(String(decoding: try encoder.encode(event), as: UTF8.self)) }
                 catch { NSLog("EffectAppKit: cannot encode event for custom:%@: %@", name, String(describing: error)) }
             }
-            let view = make(try decoder.decode(Props.self, from: data), emit)
+            let view = make(try decoder.decode(Props.self, from: data), children, emit)
             return MountedNativeView(view: view, update: { data in
                 updateWithEmitter(view, try decoder.decode(Props.self, from: data), emit)
             }, dismantle: { dismantle(view) })
