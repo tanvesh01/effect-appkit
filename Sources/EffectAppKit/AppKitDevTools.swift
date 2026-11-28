@@ -5,16 +5,20 @@ import JavaScriptCore
 /// Transport for one surface. JavaScript owns the upstream protocol; it cannot choose a URL.
 @MainActor
 final class AppKitDevTools {
-    private let dispatch: Bool
+    let dispatch: Bool
     private let port: UInt16
     private var session: URLSession?
     private var log: Channel?
     private var control: Channel?
     private var onControl: JSValue?
-    private var onControlOpen: JSValue?
+    private var onOpen: JSValue?
+    private var onLoss: JSValue?
+    private var generation = 0
+    private var retry: Task<Void, Never>?
+    private var delayMilliseconds = 200
+    private var warned = false
 
-    init?() {
-        let env = ProcessInfo.processInfo.environment
+    init?(environment env: [String: String] = ProcessInfo.processInfo.environment) {
         switch env["EFFECT_APPKIT_DEVTOOLS"] {
         case "inspect": dispatch = false
         case "dispatch": dispatch = true
@@ -25,23 +29,34 @@ final class AppKitDevTools {
     }
 
     func install(_ bind: (String, Any) -> Void) {
+        bind("__akDevToolsVersion", 2)
         bind("__akDevToolsDispatch", dispatch)
-        bind("__akDevToolsConnect", { [weak self] (receive: JSValue, opened: JSValue) in
-            self?.connect(receive: receive, opened: opened)
-        } as @convention(block) (JSValue, JSValue) -> Void)
-        bind("__akDevToolsSend", { [weak self] (name: String, text: String) in
-            guard let self else { return }
+        bind("__akDevToolsConnect", { [weak self] (receive: JSValue, opened: JSValue, lost: JSValue) in
+            self?.connect(receive: receive, opened: opened, lost: lost)
+        } as @convention(block) (JSValue, JSValue, JSValue) -> Void)
+        bind("__akDevToolsSend", { [weak self] (name: String, text: String, generation: Int) in
+            guard let self, self.generation == generation, self.ready else { return }
             switch name {
             case "log": self.enqueue(text, on: self.log)
             case "control": self.enqueue(text, on: self.control)
             default: break
             }
-        } as @convention(block) (String, String) -> Void)
+        } as @convention(block) (String, String, Int) -> Void)
         bind("__akDevToolsClose", { [weak self] in self?.close() } as @convention(block) () -> Void)
     }
 
-    private func connect(receive: JSValue, opened: JSValue) {
+    private var ready: Bool { log?.open == true && (!dispatch || control?.open == true) }
+
+    private func connect(receive: JSValue, opened: JSValue, lost: JSValue) {
         close()
+        onControl = dispatch ? receive : nil
+        onOpen = opened
+        onLoss = lost
+        openPair()
+    }
+
+    private func openPair() {
+        generation += 1
         let config = URLSessionConfiguration.ephemeral
         config.connectionProxyDictionary = [:] // Never use the system's HTTP/SOCKS proxy.
         config.httpCookieStorage = nil
@@ -58,28 +73,38 @@ final class AppKitDevTools {
             return Channel(task)
         }
         log = open("log")
-        if dispatch {
-            onControl = receive
-            onControlOpen = opened
-            control = open("control")
-        }
+        if dispatch { control = open("control") }
     }
 
     func close() {
+        retry?.cancel()
+        retry = nil
+        onControl = nil
+        onOpen = nil
+        onLoss = nil
+        delayMilliseconds = 200
+        warned = false
+        discardPair()
+    }
+
+    private func discardPair() {
         log = nil
         control = nil
-        onControl = nil
-        onControlOpen = nil
         session?.invalidateAndCancel()
         session = nil
     }
 
-    deinit { session?.invalidateAndCancel() }
+    deinit {
+        retry?.cancel()
+        session?.invalidateAndCancel()
+    }
 
     private final class Channel {
         static let byteLimit = 1024 * 1024
         let task: URLSessionWebSocketTask
         var pending: [String] = []
+        // Includes the batch currently being written.
+        var frames = 0
         var bytes = 0
         var open = false
         var writing = false
@@ -95,8 +120,10 @@ final class AppKitDevTools {
     private func enqueue(_ text: String, on channel: Channel?) {
         guard let channel else { return }
         let bytes = text.utf8.count
-        // Disconnect rather than silently create holes in the timeline. The app keeps running.
-        guard channel.pending.count < 1024, bytes <= Channel.byteLimit - channel.bytes else { return close() }
+        guard channel.frames < 1024, bytes <= Channel.byteLimit - channel.bytes else {
+            return lost("send queue limit reached")
+        }
+        channel.frames += 1
         channel.bytes += bytes
         channel.pending.append(text)
         flush(channel)
@@ -106,16 +133,19 @@ final class AppKitDevTools {
         guard channel.open, !channel.writing, !channel.pending.isEmpty else { return }
         channel.writing = true
         Task { @MainActor [weak self, weak channel] in
-            // At most one bounded batch in flight and one accumulating per socket.
+            // Swapping avoids shifting the array for every send and keeps writes ordered.
             var batch: [String] = []
             while let channel, !channel.pending.isEmpty {
                 swap(&batch, &channel.pending)
-                channel.bytes = 0
+                let batchBytes = channel.bytes
                 do {
                     for text in batch {
                         guard self?.channel(for: channel.task) === channel else { return }
                         try await channel.task.send(.string(text))
                     }
+                    // Account for the entire retained batch until its storage is cleared.
+                    channel.frames -= batch.count
+                    channel.bytes -= batchBytes
                 } catch {
                     self?.ended(channel.task)
                     return
@@ -129,34 +159,57 @@ final class AppKitDevTools {
     private func opened(_ task: URLSessionWebSocketTask) {
         guard let channel = channel(for: task) else { return }
         channel.open = true
-        flush(channel)
-        if channel === control {
-            let opened = onControlOpen
-            onControlOpen = nil
-            opened?.call(withArguments: [])
-        }
+        guard ready, let log else { return }
+        delayMilliseconds = 200
+        if warned { NSLog("EffectAppKit DevTools: reconnected (generation %d); sending retained log history", generation) }
+        warned = false
+        readFrames(log.task)
+        if let control { readFrames(control.task) }
+        // JS sends a fresh log Hello and control State before live traffic for this pair.
+        onOpen?.call(withArguments: [generation])
+    }
+
+    private func readFrames(_ task: URLSessionWebSocketTask) {
         Task { @MainActor [weak self] in
             do {
                 while self?.channel(for: task) != nil {
                     let frame = try await task.receive()
                     guard let self, self.channel(for: task) != nil else { return }
                     // /log is write-only. Only the separately opted-in control socket can call JS.
-                    guard self.control?.task === task else { return self.close() }
+                    guard self.control?.task === task else { return self.lost("unexpected /log input") }
                     let text: String?
                     switch frame {
                     case .string(let value): text = value
                     case .data(let data): text = String(data: data, encoding: .utf8)
                     @unknown default: text = nil
                     }
-                    guard let text else { return self.close() }
-                    self.onControl?.call(withArguments: [text])
+                    guard let text else { return self.lost("invalid /control text") }
+                    self.onControl?.call(withArguments: [text, self.generation])
                 }
             } catch { self?.ended(task) }
         }
     }
 
     private func ended(_ task: URLSessionTask) {
-        if channel(for: task) != nil { close() }
+        if channel(for: task) != nil { lost("socket disconnected") }
+    }
+
+    private func lost(_ reason: String) {
+        let outstanding = (log?.frames ?? 0) + (control?.frames ?? 0)
+        discardPair() // Invalidate both channels and their outstanding sends before notifying JS.
+        if !warned {
+            NSLog("EffectAppKit DevTools: %@ (%d outstanding frame(s)); retrying", reason, outstanding)
+            warned = true
+        }
+        let delay = delayMilliseconds
+        delayMilliseconds = min(delay * 2, 10_000)
+        retry = Task { @MainActor [weak self] in
+            do { try await Task.sleep(for: .milliseconds(delay)) } catch { return }
+            guard let self, !Task.isCancelled else { return }
+            self.retry = nil
+            self.openPair()
+        }
+        onLoss?.call(withArguments: [generation])
     }
 
     // URLSession retains its delegate until invalidation. Keep the surface and its JSValues out

@@ -8,13 +8,16 @@
   "packageManager": "bun@1.3.14",
   "exports": {
     ".": "./src/appkit.ts",
+    "./testing": "./src/testing.ts",
     "./runtime": "./src/runtime.js"
   },
-  "files": ["src/appkit.ts", "src/devtools.ts", "src/workspace.ts", "src/runtime.js"],
+  "files": ["src/appkit.ts", "src/devtools.ts", "src/native-inspection.ts", "src/workspace.ts", "src/testing.ts", "src/runtime.js"],
   "scripts": {
     "check": "tsc --noEmit",
     "devtools": "effect-ui-devtools",
-    "test": "bun run check && bun run bundle:counter && bun run bundle:presets && bun run bundle:form && bun run bundle:workspace && bun run bundle:desktop && bun run bundle:renderer && swift test",
+    "test": "bun run check && bun run bundle:counter && bun run bundle:presets && bun run bundle:form && bun run bundle:workspace && bun run bundle:desktop && bun run bundle:renderer && bun run bundle:inspector && bun run bundle:native-test && swift test",
+    "bundle:native-test": "mkdir -p dist && bun Tests/counter.native.ts > dist/counter.native.json",
+    "bundle:inspector": "bun build Tests/inspector.ts --target=browser --format=iife --conditions=production --minify --outfile=dist/inspector.js",
     "bundle:form": "bun build src/form.ts --target=browser --format=iife --conditions=production --minify --outfile=dist/form.js",
     "demo:form": "bun run bundle:form && swift run EffectCounter dist/form.js",
     "bundle:renderer": "bun build Tests/renderer.ts --target=browser --format=iife --conditions=production --minify --outfile=dist/renderer.js",

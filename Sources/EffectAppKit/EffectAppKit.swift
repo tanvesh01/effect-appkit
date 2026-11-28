@@ -172,6 +172,7 @@ public final class EffectAppKitView: NSView {
     private var timers: [Int: (source: DispatchSourceTimer, callback: JSValue)] = [:]
 #if DEBUG
     private var devTools = AppKitDevTools()
+    private var inspector: NativeInspector?
 #endif
 
     public init(script: String, registrations: [NativeViewRegistration] = []) throws {
@@ -256,6 +257,8 @@ public final class EffectAppKitView: NSView {
             unmount.call(withArguments: [])
         }
 #if DEBUG
+        inspector?.close()
+        inspector = nil
         devTools?.close()
         devTools = nil
 #endif
@@ -394,6 +397,14 @@ public final class EffectAppKitView: NSView {
         }
 #if DEBUG
         devTools?.install(bind)
+        if devTools?.dispatch == true {
+            let inspector = NativeInspector(live: root)
+            inspector.install(bind) { value in
+                guard let node = value.toObject() as? NativeNode, let view = node.view else { return nil }
+                return (view, node.focusView ?? view)
+            }
+            self.inspector = inspector
+        }
 #endif
         bind("__akRoot", NativeNode(root))
         navigation.focusChange = { [weak self] view, focused in

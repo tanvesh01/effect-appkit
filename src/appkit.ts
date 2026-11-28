@@ -468,11 +468,16 @@ export function mount<Name extends string, Props, Model, Msg, Events, R, RF = ne
   props: NoInfer<Props> | Effect.Effect<NoInfer<Props>, never, RP>,
   options?: MountOptions<Events, RF>
 ) {
-  const mounted = Renderer.mount(root, props, bridge.__akRoot, options).pipe(
-    Effect.provideService(Renderer.Renderer, { host: makeHost(bridge) }),
-    Effect.provideService(AppKit, bridge)
-  )
-  return hasDevTools(bridge) ? withDevTools(bridge, root.message, mounted) : mounted
+  const run = (didCommit?: () => void) => {
+    const host = makeHost(bridge)
+    return Renderer.mount(root, props, bridge.__akRoot, options).pipe(
+      Effect.provideService(Renderer.Renderer, { host: didCommit ? {
+        ...host, commit() { host.commit?.(); didCommit() }
+      } : host }),
+      Effect.provideService(AppKit, bridge)
+    )
+  }
+  return hasDevTools(bridge) ? withDevTools(bridge, run) : run()
 }
 
 /**

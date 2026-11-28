@@ -6,12 +6,14 @@ let package = Package(
     platforms: [.macOS(.v14)],
     products: [
         .library(name: "EffectAppKit", targets: ["EffectAppKit"]),
+        .library(name: "EffectAppKitTesting", targets: ["EffectAppKitTesting"]),
         .executable(name: "EffectCounter", targets: ["EffectCounter"])
     ],
     targets: [
         .target(name: "EffectAppKit"),
+        .target(name: "EffectAppKitTesting"),
         .target(name: "KestrelExample", dependencies: ["EffectAppKit"], path: "examples/kestrel/Native"),
         .executableTarget(name: "EffectCounter", dependencies: ["EffectAppKit", "KestrelExample"]),
-        .testTarget(name: "EffectAppKitTests", dependencies: ["EffectAppKit"])
+        .testTarget(name: "EffectAppKitTests", dependencies: ["EffectAppKit", "EffectAppKitTesting"])
     ]
 )
