@@ -512,11 +512,17 @@ public final class EffectAppKitView: NSView {
                 guard let before, before.parent === parent, before.view != nil else { return bridgeError("Invalid insertion reference") }
                 if before === node { return }
             }
-            node.detachFromContainer()
-            view.removeFromSuperview()
+            let sameStack = node.parent === parent && container is NSStackView
+            if sameStack, let stack = container as? NSStackView {
+                // Change the arrangement without removing the view from its window's responder chain.
+                stack.removeArrangedSubview(view)
+            } else {
+                node.detachFromContainer()
+                view.removeFromSuperview()
+            }
             do { try WorkspaceLayout.insert(view, into: container, before: before?.view) }
             catch { return bridgeError(error.localizedDescription) }
-            if node.fillsSurface, let self, container === self.root {
+            if !sameStack, node.fillsSurface, let self, container === self.root {
                 NSLayoutConstraint.activate([view.widthAnchor.constraint(equalTo: self.widthAnchor),
                                              view.heightAnchor.constraint(equalTo: self.heightAnchor)])
             }
