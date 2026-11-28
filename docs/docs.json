@@ -3,6 +3,7 @@
   "name": "Effect AppKit",
   "description": "A developer’s guide to rendering Effect UI components as real macOS controls.",
   "favicon": "/favicon.svg",
+  "logo": "/favicon.svg",
   "colors": { "primary": "#5b7cff" },
   "appearance": { "default": "dark" },
   "icons": { "library": "lucide" },
