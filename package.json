@@ -14,7 +14,9 @@
   "scripts": {
     "check": "tsc --noEmit",
     "devtools": "effect-ui-devtools",
-    "test": "bun run check && bun run bundle:counter && bun run bundle:presets && bun run bundle:workspace && bun run bundle:renderer && swift test",
+    "test": "bun run check && bun run bundle:counter && bun run bundle:presets && bun run bundle:form && bun run bundle:workspace && bun run bundle:renderer && swift test",
+    "bundle:form": "bun build src/form.ts --target=browser --format=iife --conditions=production --minify --outfile=dist/form.js",
+    "demo:form": "bun run bundle:form && swift run EffectCounter dist/form.js",
     "bundle:renderer": "bun build Tests/renderer.ts --target=browser --format=iife --conditions=production --minify --outfile=dist/renderer.js",
     "bundle:workspace": "bun build examples/kestrel/workspace.ts --target=browser --format=iife --conditions=production --minify --outfile=dist/workspace.js",
     "demo:workspace": "bun run bundle:workspace && swift run EffectCounter dist/workspace.js",
