@@ -2,7 +2,7 @@
 
 Write a component in TypeScript using [Effect UI](https://github.com/Effect-TS/ui). Run its model, updates, and effects in JavaScriptCore and render its view with actual macOS controls. SwiftUI can embed the same AppKit surface. No web view, React Native, or Node process runs in the app.
 
-[![Weather Desk: a native city search form and three-day forecast](docs/public/images/weather-desk.png)](docs/docs/examples/weather-desk.mdx)
+[![Kestrel Workspace: a native three-pane task workspace](docs/public/images/kestrel-workspace.png)](docs/docs/examples/kestrel-workspace.mdx)
 
 ## Documentation website
 
@@ -27,6 +27,8 @@ swift run EffectCounter dist/counter.js
 ```
 
 Drag the slider to set a step from 1 to 10. Select **Count down** to subtract instead of add, then click the count button. All three controls send messages to the TypeScript [`Counter`](src/counter.ts); AppKit displays the resulting model.
+
+For a full-window, offline example, run `bun run demo:workspace`. [Kestrel Workspace](docs/docs/examples/kestrel-workspace.mdx) pairs a SwiftUI sidebar, task queue, and document reader with one Effect UI model. The native controls use Liquid Glass when available; changes reset when you quit.
 
 For a complete form and live network-backed view, try [Weather Desk](docs/docs/examples/weather-desk.mdx):
 

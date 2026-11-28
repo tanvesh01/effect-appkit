@@ -152,6 +152,37 @@ final class EffectAppKitTests: XCTestCase {
     }
 
     @MainActor
+    func testWorkspaceAddsToSelectedDocumentAndKeepsTaskStateAcrossNavigation() async throws {
+        struct Event: Encodable { let action, value: String }
+        struct TaskValue: Decodable { let id, documentID, title: String; let done: Bool }
+        struct Props: Decodable { let documentID: String; let tasks: [TaskValue] }
+        var send: (@MainActor (Event) -> Void)?
+        var current: Props?
+        let registration = NativeViewRegistration(name: "KestrelWorkspace", make: { (props: Props, emit: @escaping @MainActor (Event) -> Void) -> NSView in
+            current = props
+            send = emit
+            return NSView()
+        }, update: { _, props in current = props })
+        _ = NSApplication.shared
+        let view = try EffectAppKitView(script: exampleScript("workspace"), registrations: [registration])
+        defer { view.close() }
+        let emit = try XCTUnwrap(send)
+        emit(Event(action: "section", value: "Inbox"))
+        try await waitFor { current?.documentID == "trailhead" }
+        emit(Event(action: "add", value: "  Confirm trail signs  "))
+        try await waitFor { current?.tasks.contains { $0.documentID == "trailhead" && $0.title == "Confirm trail signs" } == true }
+        let task = try XCTUnwrap(current?.tasks.first { $0.title == "Confirm trail signs" })
+        emit(Event(action: "toggle", value: task.id))
+        emit(Event(action: "section", value: "Pinned"))
+        try await waitFor { current?.documentID == "launch" && current?.tasks.first { $0.id == task.id }?.done == true }
+        emit(Event(action: "archive", value: "trailhead"))
+        emit(Event(action: "section", value: "Inbox"))
+        try await waitFor { current?.documentID == "" }
+        emit(Event(action: "section", value: "Archive"))
+        try await waitFor { current?.documentID == "trailhead" }
+    }
+
+    @MainActor
     func testUnregisteredCustomViewNamesTheMissingRegistration() throws {
         _ = NSApplication.shared
         let script = try exampleScript("presets")

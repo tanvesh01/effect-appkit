@@ -1,0 +1,45 @@
+---
+$schema: https://holocron.so/frontmatter.json
+title: "Kestrel Workspace: a native glass task app"
+sidebarTitle: "Kestrel Workspace"
+description: "Build a three-pane Mac workspace with SwiftUI materials, a document reader, and one offline Effect UI model."
+icon: "lucide:panels-top-left"
+---
+
+Open the **Kestrel 3.0 Launch Plan**. Its checklist appears twice: once among the other projects in the task queue and once inside the document. Check a task in either place. Both views update because they read the same task, not because one checkbox tells the other what to draw.
+
+<Frame caption="Six tasks checked and then unchecked in the running app. During window capture macOS replaces the traffic lights with its sharing indicator; the poster shows the ordinary window.">
+  <video controls playsInline preload="none" width="100%" poster="/images/kestrel-workspace.png" aria-label="Kestrel Workspace task completion and reversal in the document and queue" src="/images/kestrel-workspace.mp4" />
+</Frame>
+
+## Run it offline
+
+From the repository root on a Mac with Bun and Xcode:
+
+```sh
+bun install --frozen-lockfile --ignore-scripts
+bun run demo:workspace
+```
+
+Dependencies need to be installed once. The running app uses no account, API, database, or network connection. Its sample dates are labels, not dates relative to your clock. Quit and relaunch to reset the workspace.
+
+- Select **Today** to see “Lock captions with Lena.” Return to **All** to see both projects.
+- Select **New Task** with the launch plan open, enter a title, and submit. The task appears in the queue and in the plan.
+- Open **Travel** in the sidebar to browse the Japan and Dolomites notes. Search for a document or a task to narrow the queue without losing your place in the reader.
+- Complete the six launch tasks. The dotted progress ring fills like a pie, then becomes a checkmark. The list offers **Archive** instead of moving your work automatically. Uncheck a task to dismiss the offer.
+
+## Follow one click across the bridge
+
+The [TypeScript component](https://github.com/tanvesh01/effect-appkit/blob/main/src/workspace.ts) starts with bundled documents and tasks. It renders a single custom view. When you check the rollback task, Swift sends:
+
+```json
+{ "action": "toggle", "value": "rollback" }
+```
+
+Effect UI updates the task with that ID. The adapter decodes the new props into the existing native view. SwiftUI reads the same `done` field in the queue and in the reader. There is no second Swift task store to keep in sync.
+
+## Where the glass comes from
+
+The adapter has no glass theme switch. The [workspace shell](https://github.com/tanvesh01/effect-appkit/blob/main/Sources/EffectCounter/Workspace.swift) and [content panes](https://github.com/tanvesh01/effect-appkit/blob/main/Sources/EffectCounter/WorkspacePanes.swift) are ordinary SwiftUI, mounted using the public [custom-view API](../guides/custom-views.mdx). The window keeps its real macOS traffic lights. Glass is reserved for floating controls; the document uses system text colors on a separate reading surface.
+
+Build with the macOS 26 SDK or later and run on macOS 26 or later for native Liquid Glass. Earlier supported systems use a material fallback. The visual design belongs to this example, not to every app using the library.

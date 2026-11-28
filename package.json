@@ -14,7 +14,9 @@
   "files": ["src"],
   "scripts": {
     "check": "tsc --noEmit",
-    "test": "bun run check && bun run bundle:counter && bun run bundle:presets && bun run bundle:weather && swift test",
+    "test": "bun run check && bun run bundle:counter && bun run bundle:presets && bun run bundle:weather && bun run bundle:workspace && swift test",
+    "bundle:workspace": "bun build src/workspace.ts --target=browser --format=iife --conditions=production --minify --outfile=dist/workspace.js",
+    "demo:workspace": "bun run bundle:workspace && swift run EffectCounter dist/workspace.js",
     "bundle:weather": "bun build src/weather.ts --target=browser --format=iife --conditions=production --minify --outfile=dist/weather.js",
     "bundle:presets": "bun build src/presets.ts --target=browser --format=iife --conditions=production --minify --outfile=dist/presets.js",
     "bundle:counter": "bun build src/counter.ts --target=browser --format=iife --conditions=production --minify --outfile=dist/counter.js"
