@@ -70,3 +70,9 @@ AppKit still owns Tab navigation. For an editable text field, focus observation,
 ## What isn’t a control
 
 There is no generic HTML tag, attribute, CSS, or browser event layer. Unsupported elements, properties, and event names are errors. The built-ins do not include editable text fields, menus, or navigation. For an app-owned AppKit or SwiftUI control, [register a native leaf](../guides/custom-views.mdx) instead of inventing an `h` tag.
+
+## Native attributes and ref Commands (unreleased)
+
+`.attr("data-testid", id)` sets the AppKit view’s `identifier`, `.attr("accessibilityIdentifier", id)` sets its accessibility identifier, and `.attr("toolTip", text)` sets its native tooltip. This includes attributes forwarded by a part and attributes on registered views. Omit the attribute (or pass `undefined`) to clear it. These are three independent fields. Other attributes, including `style`, `class`, arbitrary `aria-*` and `data-*`, are renderer errors. Unrecognized events and `preventDefault: true` or `"always"` on target/action events also fail at bind time and can reach the component’s fallback. Omitting `preventDefault` or passing `false` is supported. Native actions do not bubble or expose a cancellable DOM event.
+
+Declare `const editor = ref("editor")` once and attach `.ref(editor)` to an element. `Command.map(Measure.make({ ref: editor }), rect => Message.Measured({ rect }))` delivers its attached view’s bounding box in **surface-local AppKit points**, with the origin at the lower left. `null` means the ref was absent or detached. `Focus`, `Blur` and `ScrollIntoView` use the same `{ ref }` argument; they report a boolean, not a synthetic event. Focus/blur require the view to take/own first responder, and reveal requires an enclosing `NSScrollView`. Lookup is instance-local and waits for the issuing update’s commit. A custom `Command.make` can also require the installed `AppKit` Effect service directly.

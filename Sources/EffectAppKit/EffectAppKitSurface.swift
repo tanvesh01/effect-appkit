@@ -6,16 +6,19 @@ import SwiftUI
 public struct EffectAppKitSurface: NSViewRepresentable {
     private let script: String
     private let registrations: [NativeViewRegistration]
+    private let props: Data?
 
-    public init(script: String, registrations: [NativeViewRegistration] = []) {
+    public init(script: String, registrations: [NativeViewRegistration] = [], props: Data? = nil) {
         self.script = script
         self.registrations = registrations
+        self.props = props
     }
 
     @MainActor
     public final class Coordinator {
         fileprivate var script: String?
         fileprivate var registrations: [NativeViewRegistration] = []
+        fileprivate var props: Data?
     }
 
     public func makeCoordinator() -> Coordinator { Coordinator() }
@@ -27,20 +30,30 @@ public struct EffectAppKitSurface: NSViewRepresentable {
     }
 
     public func updateNSView(_ container: NSView, context: Context) {
-        if let previous = context.coordinator.script, previous.utf8.elementsEqual(script.utf8),
-           context.coordinator.registrations.elementsEqual(registrations, by: { $0 === $1 }) { return }
-        Self.dismantleNSView(container, coordinator: context.coordinator)
-        context.coordinator.script = script
-        context.coordinator.registrations = registrations
-
+        let sameRoot = context.coordinator.script?.utf8.elementsEqual(script.utf8) == true &&
+            context.coordinator.registrations.elementsEqual(registrations, by: { $0 === $1 })
+        if sameRoot && context.coordinator.props == props { return }
         let content: NSView
         do {
-            content = try EffectAppKitView(script: script, registrations: registrations)
+            if sameRoot, let surface = container.subviews.first as? EffectAppKitView {
+                if let props { try surface.updateProps(json: props) }
+                context.coordinator.props = props
+                return
+            }
+            Self.dismantleNSView(container, coordinator: context.coordinator)
+            let surface = try EffectAppKitView(script: script, registrations: registrations)
+            do { if let props { try surface.updateProps(json: props) } }
+            catch { surface.close(); throw error }
+            content = surface
         } catch {
+            Self.dismantleNSView(container, coordinator: context.coordinator)
             let label = NSTextField(wrappingLabelWithString: "EffectAppKit: \(error.localizedDescription)")
             label.isSelectable = true
             content = label
         }
+        context.coordinator.script = script
+        context.coordinator.registrations = registrations
+        context.coordinator.props = props
         content.translatesAutoresizingMaskIntoConstraints = false
         container.addSubview(content)
         NSLayoutConstraint.activate([
@@ -57,5 +70,6 @@ public struct EffectAppKitSurface: NSViewRepresentable {
         content?.removeFromSuperview()
         coordinator.script = nil
         coordinator.registrations = []
+        coordinator.props = nil
     }
 }
