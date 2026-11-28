@@ -17,7 +17,7 @@ export function hasDevTools(bridge: Partial<DevToolsBridge>): bridge is DevTools
     typeof bridge.__akDevToolsClose === "function" && typeof bridge.__akDevToolsDispatch === "boolean"
 }
 
-// @effect/ui-devtools 82a1750 keeps its /control schemas private. Implement only
+// @effect/ui-devtools keeps its /control schemas private. Implement only
 // the requests a native Renderer.Root can actually serve; never claim DOM support.
 const Envelope = Schema.Struct({ id: Schema.Number, request: Schema.Unknown })
 const decodeEnvelope = Schema.decodeUnknownOption(Schema.fromJsonString(Envelope))
