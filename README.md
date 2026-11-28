@@ -124,7 +124,7 @@ In the unreleased source, TypeScript can request focus on buttons, checkboxes an
 
 There is no DOM, HTML/CSS mapping, or general browser environment. Unsupported elements and properties are errors, not inert views. The unreleased [workspace vocabulary](docs/docs/reference/workspace.mdx) adds native layout, collections, navigation, menus and input regions; this is not a full SwiftUI vocabulary.
 
-The host interface upstream is experimental. This project pins [`@effect/ui` at `82a1750`](https://github.com/Effect-TS/ui/tree/82a1750ad26e2b18e321b9c8a56aea552f54197a); update it together with the lockfile and rerun the native tests.
+The released `0.1.x` adapter uses the preview in the install command above. This development checkout pins the UI runtime, kit, and inspector together at [`dec1ca9`](https://github.com/Effect-TS/ui/tree/dec1ca9f98b9ab7687cd962bf70e488607239fa3). Keep their lockfile entries in sync and exercise native rendering and MCP dispatch before upgrading.
 
 ## License
 

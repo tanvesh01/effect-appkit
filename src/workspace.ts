@@ -12,7 +12,7 @@ export type InputModifiers = { shift: boolean; command: boolean; option: boolean
 export type PointerInput = InputModifiers & { phase: "down" | "up" | "move" | "drag"; x: number; y: number; button: number; clicks: number }
 export type KeyInput = InputModifiers & { phase: "down" | "up"; characters: string; code: number; repeat: boolean }
 
-type Sized = { size: ViewSize }
+type Sized = { size: ViewSize; accessibilityLabel: string; accessibilityHelp: string; accessibilityIdentifier: string }
 type Rows = { rows: readonly CollectionRow[]; selection: string | null }
 type Columns = { columns: readonly { id: string; title: string; width?: number }[] }
 type Actions = { action: string }

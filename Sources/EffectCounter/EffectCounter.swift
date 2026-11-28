@@ -47,7 +47,7 @@ private enum EffectCounter {
             app.setActivationPolicy(.regular)
             let screen = NSScreen.main?.visibleFrame.size ?? NSSize(width: 1280, height: 780)
             let size = (isWorkspace || example == "desktop") ? NSSize(width: min(1440, screen.width - 24), height: min(810, screen.height - 24)) :
-                NSSize(width: 360, height: 180)
+                NSSize(width: 360, height: example == "form" ? 380 : 180)
             var mask: NSWindow.StyleMask = [.titled, .closable, .resizable, .miniaturizable]
             if isWorkspace { mask.insert(.fullSizeContentView) }
             let window = NSWindow(contentRect: NSRect(origin: .zero, size: size),

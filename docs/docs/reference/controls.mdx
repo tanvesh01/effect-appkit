@@ -17,6 +17,10 @@ Inside a component’s `view(h, model)`, use `h` to describe native elements. `.
 | `h.button`   | `NSButton`                                               | `title: string`; [keyboard properties](#keyboard-shortcuts-and-focus) | `press` — no payload |
 | `h.checkbox` | Checkbox-style `NSButton`                                | `title: string`, `checked: boolean`; [keyboard properties](#keyboard-shortcuts-and-focus) | `change` — the new `boolean` state |
 | `h.slider`   | Continuous `NSSlider`                                    | `value: number` in `[0, 1]`, `accessibilityLabel: string`; [`focused`](#keyboard-shortcuts-and-focus) | `change` — the new position in `[0, 1]` |
+| `h.textField` | `NSTextField` | [Text properties](#editable-forms) | `edit`, `selectionChange`, `submit`, `focusChange` |
+| `h.searchField` | `NSSearchField` | Same | Same |
+| `h.secureField` | `NSSecureTextField` | Same | Same |
+| `h.textArea` | Scrolling, plain `NSTextView` | Same | Same |
 
 ## Place views and text
 
@@ -65,8 +69,31 @@ h.button.prop("title", "Save")
 
 `focused` on a button, checkbox or slider requests first responder when it becomes `true`, including on initial mount. A user can then move focus without an unrelated render taking it back. Changing it to `false` or removing the property cancels the request and releases focus only if that control owns it. To request focus again, transition from `false` to `true`. It is a request, not a report of which control is currently focused.
 
-AppKit still owns Tab navigation. For an editable text field, focus observation, or shortcuts inside a [custom SwiftUI view](../guides/custom-views.mdx), use the native APIs in that view. The travel notebook’s New Task field is an example of this, not a built-in TypeScript text field.
+All interactive built-ins accept `focused`, report `.on("focusChange", focused => ...)` when first-responder ownership changes, and accept `disabled`. A field's window-owned editor counts as focus on that field. Unranked controls follow native Tab and Shift-Tab navigation and macOS Keyboard Navigation preferences. To change the order of particular controls within a surface, give each a distinct integer `tabOrder`: AppKit visits their existing key-view slots in ascending rank. Other controls keep their slots.
+
+## Editable forms
+
+Run `bun run demo:form` for the [complete TS-only example](https://github.com/tanvesh01/effect-appkit/blob/main/src/form.ts). Tab from Name to Access code, Shift-Tab back; enter a name, press Return to save, and Escape to reset. Locking the form leaves the name and notes selectable but read-only and disables search.
+
+```ts
+h.textField.prop("value", model.name).prop("placeholder", "Contact name")
+  .prop("accessibilityIdentifier", "name").prop("accessibilityLabel", "Contact name")
+  .on("edit", ({ value, selection, composing }) => Message.Name({ value, composing }))
+  .on("submit", Message.Save())
+```
+
+`edit` carries `{ value: string, selection: { start, end }, composing: boolean }`. Offsets are UTF-16, the units of `String.slice`, with an exclusive end. `.on("selectionChange", ...)` reports the same range when the user moves the caret or selects text. Set `selection` to request a range; it is clamped to the text length and waits for an editor if necessary. Do not bind a new selection on each redraw unless you intend to move it.
+
+If `value` is present, accept an edit by returning the new string in your model. Leaving the model unchanged restores the previous value and selection. Avoid final validation while `composing` is true: marked text belongs to the system input method. The host leaves it alone and reconciles after the final unmarked edit. `readOnly` prevents typing but allows selection and copy where the native control permits it; `disabled` removes interaction. `placeholder` is a hint, not a replacement for a label. `submit` carries the current string on Return in single-line fields; Return inserts a newline in `textArea`, and ⌘Return submits it. Secure entry uses Apple's password field, not a masking transform: the actual string is delivered to your TS handler. Do not log it or enable model inspection for production secrets.
+
+Controls, labels and stacks accept `accessibilityLabel`, `accessibilityHelp`, and `accessibilityIdentifier`. An identifier is for automation, not spoken guidance. `accessibilityGroup: true` on `stack` or `row` exposes an AX group containing its native children. Give it a descriptive label; don't replace the native role on an input. For a VoiceOver check, start VoiceOver, navigate to the Contact details group, interact with it, and verify the named text field, search field, secure text field and notes are reachable and announce their native roles. Automated tests inspect AppKit accessibility values, not synthesized speech.
 
 ## What isn’t a control
 
 There is no generic HTML tag, attribute, CSS, or browser event layer. Unsupported elements, properties, and event names are errors. For menus, navigation and desktop layouts, see [native workspace views](./workspace.mdx). For an app-owned AppKit or SwiftUI control, [register a native leaf](../guides/custom-views.mdx).
+
+## Native attributes and ref Commands (unreleased)
+
+`.attr("data-testid", id)` sets the AppKit view’s `identifier`, `.attr("accessibilityIdentifier", id)` sets its accessibility identifier, and `.attr("toolTip", text)` sets its native tooltip. This includes attributes forwarded by a part and attributes on registered views. Omit the attribute (or pass `undefined`) to clear it. These are three independent fields. Other attributes, including `style`, `class`, arbitrary `aria-*` and `data-*`, are renderer errors. Unrecognized events and `preventDefault: true` or `"always"` on target/action events also fail at bind time and can reach the component’s fallback. Omitting `preventDefault` or passing `false` is supported. Native actions do not bubble or expose a cancellable DOM event.
+
+Declare `const editor = ref("editor")` once and attach `.ref(editor)` to an element. `Command.map(Measure.make({ ref: editor }), rect => Message.Measured({ rect }))` delivers its attached view’s bounding box in **surface-local AppKit points**, with the origin at the lower left. `null` means the ref was absent or detached. `Focus`, `Blur` and `ScrollIntoView` use the same `{ ref }` argument; they report a boolean, not a synthetic event. Focus/blur require the view to take/own first responder, and reveal requires an enclosing `NSScrollView`. Lookup is instance-local and waits for the issuing update’s commit. A custom `Command.make` can also require the installed `AppKit` Effect service directly.
