@@ -18,8 +18,8 @@
         "icon": "book-open",
         "groups": [
           { "group": "Getting started", "icon": "sparkles", "pages": ["index", "docs/quickstart"] },
-          { "group": "Examples", "icon": "app-window", "pages": ["docs/examples/kestrel-workspace", "docs/examples/weather-desk"] },
-          { "group": "Integration", "icon": "layers", "pages": ["docs/guides/embedding", "docs/guides/custom-views"] },
+          { "group": "Examples", "icon": "app-window", "pages": ["docs/examples/kestrel-workspace"] },
+          { "group": "Integration", "icon": "layers", "pages": ["docs/guides/embedding", "docs/guides/custom-views", "docs/guides/devtools"] },
           { "group": "Reference", "icon": "braces", "pages": ["docs/reference/controls"] }
         ]
       }

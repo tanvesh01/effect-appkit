@@ -1,15 +1,15 @@
 ---
 $schema: https://holocron.so/frontmatter.json
-title: "Kestrel Workspace: a native glass task app"
+title: "Kestrel Workspace: a European travel notebook"
 sidebarTitle: "Kestrel Workspace"
-description: "Build a three-pane Mac workspace with SwiftUI materials, a document reader, and one offline Effect UI model."
+description: "Plan a trip from Naples to the Alps with a native checklist, destination notes, and one offline Effect UI model."
 icon: "lucide:panels-top-left"
 ---
 
-Open the **Kestrel 3.0 Launch Plan**. Its checklist appears twice: once among the other projects in the task queue and once inside the document. Check a task in either place. Both views update because they read the same task, not because one checkbox tells the other what to draw.
+Open **From Naples to the Alps**. Its checklist appears twice: in the task queue beside **Postcards from Naples**, and inside the itinerary. Reserve the Courmayeur bunk in either place and both views update from the same task.
 
-<Frame caption="Six tasks checked and then unchecked in the running app. During window capture macOS replaces the traffic lights with its sharing indicator; the poster shows the ordinary window.">
-  <video controls playsInline preload="none" width="100%" poster="/images/kestrel-workspace.png" aria-label="Kestrel Workspace task completion and reversal in the document and queue" src="/images/kestrel-workspace.mp4" />
+<Frame caption="The trip checklist, recorded in Cap: filter the queue, tick off the bookings, then add a final packing reminder. The itinerary stays open through the switch from dark to light.">
+  <video controls playsInline preload="none" width="100%" poster="/images/kestrel-workspace.png" aria-label="From Naples to the Alps: filters, bookings, and packing in dark and light mode" src="/images/kestrel-workspace.mp4" />
 </Frame>
 
 ## Run it offline
@@ -25,23 +25,62 @@ Dependencies need to be installed once. The running app uses no account, API, da
 
 The window follows macOS appearance. Choose **View → Appearance → Light** or **Dark** to preview either look without changing your Mac’s settings; **System** resumes automatic switching.
 
-- Select **Today** to see “Lock captions with Lena.” Return to **All** to see both projects.
-- Select **New Task** with the launch plan open, enter a title, and submit. The task appears in the queue and in the plan.
-- Open **Travel** in the sidebar to browse the Japan and Dolomites notes. Search for a document or a task to narrow the queue without losing your place in the reader.
-- Complete the six launch tasks. The dotted progress ring fills like a pie, then becomes a checkmark. The list offers **Archive** instead of moving your work automatically. Uncheck a task to dismiss the offer.
+- Select **Today** to see “Paste the ferry ticket into my journal.” Return to **All** to see both checklists.
+- Select **New Task** with the itinerary open and add “Pack the hut slippers.” It appears in both the queue and the itinerary.
+- Select **Naples** for a first-person journal entry, **Turin** for a market morning, or **Mont Blanc** for the planned walking stages.
+- Complete the six trip tasks. The progress ring becomes a checkmark and the list offers **Archive**. Uncheck a task to dismiss the offer.
+
+## Test the running app with an agent
+
+Close the standalone demo first. From the repository root, run the following in **separate terminals**. Use the project's dev dependencies and Node (CI uses Node 24).
+
+```sh
+# Terminal 1: serve the local timeline and HTTP MCP endpoint
+bun run devtools --dispatch
+```
+
+```sh
+# Terminal 2: explicitly enable dispatch on this debug instance
+EFFECT_APPKIT_DEVTOOLS=dispatch bun run demo:workspace
+```
+
+Point your agent’s HTTP MCP client at `http://127.0.0.1:4774/mcp`. Ask it to find the connected, controllable `WorkspaceDemo` session, inspect the `Interact` schema on `/WorkspaceDemo`, and read the task whose ID is `hut`. Dispatch this message, read `get_state` to verify `done` flipped, then toggle again to restore the original state:
+
+```json
+{ "_tag": "Interact", "action": "toggle", "value": "hut" }
+```
+
+You can run the exact round trip without configuring an agent:
+
+```sh
+# Terminal 3: connect to the existing session, not a mock
+node examples/kestrel/check-workspace.mjs
+```
+
+The agent can drive model-backed actions while the debug session is connected. It cannot drive native-only menus, grant itself access, or record the screen through this bridge. For read-only mode and port configuration, see [Effect UI DevTools](../guides/devtools.mdx).
 
 ## Follow one click across the bridge
 
-The [TypeScript component](https://github.com/tanvesh01/effect-appkit/blob/main/src/workspace.ts) starts with bundled documents and tasks. It renders a single custom view. When you check the rollback task, Swift sends:
+The component in `examples/kestrel/workspace.ts` starts with bundled notes and tasks. It renders a single custom view. When you check the Courmayeur booking, Swift sends:
 
 ```json
-{ "action": "toggle", "value": "rollback" }
+{ "action": "toggle", "value": "hut" }
 ```
 
 Effect UI updates the task with that ID. The adapter decodes the new props into the existing native view. SwiftUI reads the same `done` field in the queue and in the reader. There is no second Swift task store to keep in sync.
 
 ## Where the glass comes from
 
-The adapter has no glass theme switch. The [workspace shell](https://github.com/tanvesh01/effect-appkit/blob/main/Sources/EffectCounter/Workspace.swift) and [content panes](https://github.com/tanvesh01/effect-appkit/blob/main/Sources/EffectCounter/WorkspacePanes.swift) are ordinary SwiftUI, mounted using the public [custom-view API](../guides/custom-views.mdx). The window keeps its real macOS traffic lights. Glass is reserved for floating controls; the document uses system text colors on a separate reading surface.
+The workspace shell (`examples/kestrel/Native/Workspace.swift`) and content panes (`WorkspacePanes.swift`) are ordinary SwiftUI, mounted using the public [custom-view API](../guides/custom-views.mdx). The window keeps its real macOS traffic lights. Glass is reserved for floating controls; the document uses system text colors on a separate reading surface.
 
 Build with the macOS 26 SDK or later and run on macOS 26 or later for native Liquid Glass. Earlier supported systems use a material fallback. The visual design belongs to this example, not to every app using the library.
+
+## Export the GIF with Cap
+
+The [full-resolution MP4](/images/kestrel-workspace.mp4) is the source for the [animated preview](/images/kestrel-workspace.gif). With Cap Desktop installed on macOS, run this from the repository root:
+
+```sh
+sh examples/kestrel/export-gif.sh
+```
+
+The script references the existing MP4 in a temporary Cap project and exports it locally at 12 fps. It keeps the original dark-to-light transition and zooms; there is no need to re-record the app. Cap records and exports the media. DevTools is what changes the running model.

@@ -1,5 +1,6 @@
 import AppKit
 import EffectAppKit
+import KestrelExample
 
 @MainActor
 private final class Delegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
@@ -39,22 +40,20 @@ private enum EffectCounter {
             let url = URL(fileURLWithPath: CommandLine.arguments[1])
             let example = url.deletingPathExtension().lastPathComponent
             let isWorkspace = example == "workspace"
-            let isWeather = example == "weather"
             let surface = try EffectAppKitView(script: String(contentsOf: url, encoding: .utf8),
-                                               registrations: [presetPicker, weatherSearch, weatherReport, workspaceRegistration])
+                                               registrations: [presetPicker, workspaceRegistration])
             let delegate = Delegate(surface: surface)
             app.delegate = delegate
             app.setActivationPolicy(.regular)
             let screen = NSScreen.main?.visibleFrame.size ?? NSSize(width: 1280, height: 780)
             let size = isWorkspace ? NSSize(width: min(1440, screen.width - 24), height: min(810, screen.height - 24)) :
-                isWeather ? NSSize(width: 560, height: 590) : NSSize(width: 360, height: 180)
+                NSSize(width: 360, height: 180)
             var mask: NSWindow.StyleMask = [.titled, .closable, .resizable, .miniaturizable]
             if isWorkspace { mask.insert(.fullSizeContentView) }
             let window = NSWindow(contentRect: NSRect(origin: .zero, size: size),
                                   styleMask: mask, backing: .buffered, defer: false)
             window.isReleasedWhenClosed = false
-            if isWeather { window.contentMinSize = NSSize(width: 520, height: 550) }
-            window.title = isWorkspace ? "Kestrel Workspace" : isWeather ? "Weather Desk" : "Effect \(example.capitalized)"
+            window.title = isWorkspace ? "Kestrel Workspace" : "Effect \(example.capitalized)"
             if isWorkspace {
                 window.titleVisibility = .hidden
                 window.isOpaque = false

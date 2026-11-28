@@ -1,61 +1,28 @@
 ---
 $schema: https://holocron.so/frontmatter.json
-title: "Native macOS controls with Effect UI"
+title: "Effect AppKit"
 sidebarTitle: "Overview"
-description: "See how an Effect UI component drives native macOS controls, run the counter, and add an AppKit or SwiftUI view of your own."
-prompt: |
-  Introduce the renderer using @/README.md, @/src/counter.ts, and @/src/presets.ts.
-  Show how a native button updates the model and when to register a custom view.
+description: "Run Kestrel, a native SwiftUI travel notebook driven by Effect UI. Inspect its model and test the running app through DevTools."
 icon: "lucide:home"
 ---
 
-Effect AppKit renders TypeScript components as **real macOS controls**. The component’s model and update function run in JavaScriptCore. AppKit draws the interface and sends user input back as messages. There’s no web view or second copy of the model in Swift.
+Build a native Mac interface with SwiftUI or AppKit and let an Effect UI component own its state. **Kestrel Workspace** is a working example: the travel itinerary and task queue share one checklist.
 
-## Try Kestrel Workspace
+<Frame caption="Kestrel Workspace · From Naples to the Alps">
+  <img src="/images/kestrel-workspace.png" alt="Kestrel Workspace in dark mode with a rose-tinted sidebar, booking queue, and the open Alps itinerary." />
+</Frame>
 
-[![Kestrel Workspace with a translucent sidebar, a task queue, and an open launch plan](/images/kestrel-workspace.png)](./docs/examples/kestrel-workspace.mdx)
+[Run the example or watch the recording](./docs/examples/kestrel-workspace.mdx) · [See the animated GIF](/images/kestrel-workspace.gif)
 
-The [workspace walkthrough](./docs/examples/kestrel-workspace.mdx) shows a full window built with the same adapter as the counter. Check a task in the launch plan and watch it update in the queue. All content ships with the example; no account or weather API needed.
+## Run the notebook
 
-## Run the counter
-
-From the local package directory, build the example and open its native window:
+From the repository root, on a Mac with Bun and Xcode:
 
 ```sh
 bun install --frozen-lockfile --ignore-scripts
-bun run bundle:counter
-swift run EffectCounter dist/counter.js
+bun run demo:workspace
 ```
 
-<Frame caption="The counter runs in a native Mac window. Drag the slider to change the step, then click the count button.">
-  <img src="/images/counter.png" alt="Effect Counter showing Count: 6, a Count down checkbox, and a slider set to step 4." width="360" />
-</Frame>
+To test the running notebook with an agent, [enable Effect UI DevTools](./docs/examples/kestrel-workspace.mdx#test-the-running-app-with-an-agent). The agent can read the live model, toggle a booking, and verify the result without simulating clicks.
 
-Clicking the button sends a `Count` message. The TypeScript update reads the step and direction, calculates the next count, and the renderer changes the **existing button’s title**. Follow the [quickstart](./docs/quickstart.mdx) to try both directions.
-
-## Bring your own view
-
-If a built-in control doesn’t fit, register an AppKit or SwiftUI view on the surface. The **preset picker** uses SwiftUI to draw the segmented control. TypeScript sends it the selected step and receives an event when the selection changes.
-
-<Frame caption="A SwiftUI picker alongside built-in AppKit controls. Hiding and showing the picker preserves the step in the TypeScript model.">
-  <img src="/images/presets.png" alt="Effect Presets with step choices 1, 5, and 10 above the count button." width="360" />
-</Frame>
-
-## Try a complete app
-
-<Card title="Weather Desk: build a native search form" icon="cloud-sun" href="/docs/examples/weather-desk" arrow>
-  Submit a city and temperature unit, fetch a live forecast, and handle empty input, failed searches, and retries.
-</Card>
-
-## Explore the guides
-
-<Columns cols={2}>
-  <Card title="Embed in a Mac app" icon="panels-top-left" href="/docs/guides/embedding" arrow>
-    Load a trusted bundle in an AppKit window or a SwiftUI scene.
-  </Card>
-  <Card title="Register a custom view" icon="blocks" href="/docs/guides/custom-views" arrow>
-    Build the picker and connect its props and events.
-  </Card>
-</Columns>
-
-For the supported elements, properties, and events, see the [control reference](./docs/reference/controls.mdx).
+For your own app, start with the [counter quickstart](./docs/quickstart.mdx), then [embed a bundle](./docs/guides/embedding.mdx) or [register a native view](./docs/guides/custom-views.mdx).

@@ -262,7 +262,6 @@ struct WorkspaceReader: View {
     }
 
     private func article(_ document: WorkspaceDocument, tasks: [WorkspaceTask]) -> some View {
-        let launchPlan = document.id == "launch"
         return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 9) {
                 CompletionRing(fraction: completion(document.id, in: tasks),
@@ -272,7 +271,7 @@ struct WorkspaceReader: View {
             .accessibilityAddTraits(.isHeader)
 
             if !tasks.isEmpty {
-                Text(launchPlan ? "Before" : "Checklist")
+                Text(document.nextStop.isEmpty ? "Checklist" : "Before we go")
                     .font(.system(size: textSize + 3, weight: .semibold))
                     .accessibilityAddTraits(.isHeader).padding(.top, 40).padding(.bottom, 7)
                     .id("checklist")
@@ -289,26 +288,17 @@ struct WorkspaceReader: View {
 
             if !document.lead.isEmpty || !document.body.isEmpty {
                 VStack(alignment: .leading, spacing: 20) {
-                    if launchPlan { heading("The one sentence").padding(.bottom, 8) }
+                    if !document.nextStop.isEmpty { heading("The route").padding(.bottom, 8) }
                     if !document.lead.isEmpty { Text(document.lead).fontWeight(.bold) }
                     if !document.body.isEmpty { Text(document.body) }
                 }
                 .padding(.top, tasks.isEmpty ? 36 : 56)
             }
 
-            if !document.launch.isEmpty {
+            if !document.nextStop.isEmpty {
                 VStack(alignment: .leading, spacing: 24) {
-                    if launchPlan {
-                        heading("What we're launching").padding(.bottom, 4)
-                        Text("In the order we'll talk about them:")
-                        HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            Text("1.").foregroundStyle(.secondary)
-                            launchItem(document.launch)
-                        }
-                        .padding(.leading, 5)
-                    } else {
-                        Text(document.launch)
-                    }
+                    heading("First stop").padding(.bottom, 4)
+                    Text(document.nextStop)
                 }
                 .padding(.top, 32)
             }
@@ -321,10 +311,6 @@ struct WorkspaceReader: View {
         Text(title).font(.system(size: textSize + 7, weight: .bold)).tracking(-0.45).accessibilityAddTraits(.isHeader)
     }
 
-    private func launchItem(_ item: String) -> Text {
-        guard let dash = item.range(of: " — ") else { return Text(item) }
-        return Text(String(item[..<dash.lowerBound])).bold() + Text(String(item[dash.lowerBound...]))
-    }
 }
 
 private struct WorkspaceTaskRow: View {

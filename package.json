@@ -14,10 +14,10 @@
   "files": ["src"],
   "scripts": {
     "check": "tsc --noEmit",
-    "test": "bun run check && bun run bundle:counter && bun run bundle:presets && bun run bundle:weather && bun run bundle:workspace && swift test",
-    "bundle:workspace": "bun build src/workspace.ts --target=browser --format=iife --conditions=production --minify --outfile=dist/workspace.js",
+    "devtools": "effect-ui-devtools",
+    "test": "bun run check && bun run bundle:counter && bun run bundle:presets && bun run bundle:workspace && swift test",
+    "bundle:workspace": "bun build examples/kestrel/workspace.ts --target=browser --format=iife --conditions=production --minify --outfile=dist/workspace.js",
     "demo:workspace": "bun run bundle:workspace && swift run EffectCounter dist/workspace.js",
-    "bundle:weather": "bun build src/weather.ts --target=browser --format=iife --conditions=production --minify --outfile=dist/weather.js",
     "bundle:presets": "bun build src/presets.ts --target=browser --format=iife --conditions=production --minify --outfile=dist/presets.js",
     "bundle:counter": "bun build src/counter.ts --target=browser --format=iife --conditions=production --minify --outfile=dist/counter.js"
   },
@@ -25,10 +25,17 @@
     "@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@82a1750",
     "text-encoding-utf-8": "1.0.2"
   },
+  "overrides": {
+    "@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@82a1750",
+    "@effect/ui-kit": "https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@82a1750"
+  },
   "peerDependencies": {
     "effect": "^4.1.7"
   },
   "devDependencies": {
+    "@effect/platform-node": "4.1.7",
+    "@effect/ui-devtools": "https://pkg.pr.new/Effect-TS/ui/@effect/ui-devtools@82a1750",
+    "@effect/ui-kit": "https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@82a1750",
     "effect": "4.1.7",
     "typescript": "7.0.2"
   }

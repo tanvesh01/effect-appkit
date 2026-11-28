@@ -11,7 +11,7 @@ struct WorkspaceDocument: Decodable, Identifiable {
     let id, title, space: String
     let tags: [String]
     let pinned, archived: Bool
-    let lead, body, launch: String
+    let lead, body, nextStop: String
 }
 
 struct WorkspaceProps: Decodable {
@@ -27,7 +27,6 @@ struct WorkspaceProps: Decodable {
         switch section {
         case "Tasks": return tasks.contains { $0.documentID == doc.id }
         case "Pinned": return doc.pinned
-        case "Travel": return ["Travel", "Japan", "Dolomites"].contains(doc.space)
         default: return doc.space == section || doc.tags.contains(section)
         }
     }
@@ -62,7 +61,7 @@ private struct WorkspaceEvent: Encodable { let action, value: String }
     }
 }
 
-@MainActor let workspaceRegistration = NativeViewRegistration(name: "KestrelWorkspace", make: {
+@MainActor package let workspaceRegistration = NativeViewRegistration(name: "KestrelWorkspace", make: {
     (props: WorkspaceProps, emit: @escaping @MainActor (WorkspaceEvent) -> Void) -> WindowCanvas in
     let view = WindowCanvas(rootView: Workspace(props: props, send: { emit(WorkspaceEvent(action: $0, value: $1)) }))
     view.sizingOptions = []
@@ -121,8 +120,8 @@ private struct Workspace: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField("Search workspace…", text: Binding(get: { props.query }, set: { send("query", $0) }))
-                    .textFieldStyle(.plain).accessibilityLabel("Search workspace")
+                TextField("Search trip notes…", text: Binding(get: { props.query }, set: { send("query", $0) }))
+                    .textFieldStyle(.plain).accessibilityLabel("Search trip notes")
                 if !props.query.isEmpty {
                     Button { send("query", "") } label: { Image(systemName: "xmark.circle.fill") }
                         .buttonStyle(.plain).accessibilityLabel("Clear search")
@@ -151,7 +150,7 @@ private struct Workspace: View {
                     row("Tasks", "checklist", .primary)
                     row("Pinned", "pin", .secondary)
                     row("Archive", "archivebox", .secondary)
-                    heading("Spaces")
+                    heading("Travel notebook")
                     ForEach(spaces, id: \.0) { item in row(item.0, item.1, item.2) }
                     heading("Tags")
                     ForEach(Array(Set(props.documents.flatMap(\.tags))).sorted(), id: \.self) { tag in row(tag, "tag", .secondary) }
@@ -161,9 +160,9 @@ private struct Workspace: View {
     }
 
     private var spaces: [(String, String, Color)] {
-        [("Kestrel", "flask", .green), ("Journal", "book.closed", .purple), ("Ideas", "lightbulb", .orange),
-         ("Reading", "book", .teal), ("Recipes", "carrot", .orange), ("Travel", "suitcase", .mint),
-         ("Japan", "globe.asia.australia", .pink), ("Dolomites", "mountain.2", .blue), ("Health", "leaf", .green)]
+        [("Itineraries", "map", .green), ("Naples", "sun.max", .orange), ("Cinque Terre", "water.waves", .teal),
+         ("Turin", "tram", .purple), ("Mont Blanc", "mountain.2", .mint), ("Milan", "building.columns", .pink),
+         ("Zermatt", "snowflake", .blue)]
     }
 
     private func heading(_ label: String) -> some View {
@@ -178,7 +177,6 @@ private struct Workspace: View {
         return Button { send("section", name) } label: {
             HStack(spacing: 7) {
                 Image(systemName: icon).foregroundStyle(tint).frame(width: 16)
-                    .padding(.leading, name == "Japan" || name == "Dolomites" ? 16 : 0)
                 Text(name).lineLimit(1)
                 Spacer()
                 if count > 0 && !["Inbox", "Pinned", "Archive"].contains(name) {

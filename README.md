@@ -2,11 +2,11 @@
 
 Write a component in TypeScript using [Effect UI](https://github.com/Effect-TS/ui). Run its model, updates, and effects in JavaScriptCore and render its view with actual macOS controls. SwiftUI can embed the same AppKit surface. No web view, React Native, or Node process runs in the app.
 
-[![Kestrel Workspace: a native three-pane task workspace](docs/public/images/kestrel-workspace.png)](docs/docs/examples/kestrel-workspace.mdx)
+[![Kestrel Workspace: the trip checklist updating in a native Mac window](docs/public/images/kestrel-workspace.gif)](docs/docs/examples/kestrel-workspace.mdx)
 
 ## Documentation website
 
-The [Holocron site](docs/) includes a quickstart, an embedding guide, a custom-view walkthrough, and the control reference. Its dependencies are isolated from the native library.
+The [Holocron site](docs/) includes a [quickstart](docs/docs/quickstart.mdx), runnable examples, embedding and custom-view guides, an [Effect UI DevTools walkthrough](docs/docs/guides/devtools.mdx), and a [control reference](docs/docs/reference/controls.mdx). Its dependencies are isolated from the native library.
 
 ```sh
 cd docs
@@ -22,22 +22,34 @@ From this directory on a Mac with Xcode and Bun installed:
 
 ```sh
 bun install --frozen-lockfile --ignore-scripts
-bun run bundle:counter
-swift run EffectCounter dist/counter.js
+bun run demo:workspace
 ```
 
-Drag the slider to set a step from 1 to 10. Select **Count down** to subtract instead of add, then click the count button. All three controls send messages to the TypeScript [`Counter`](src/counter.ts); AppKit displays the resulting model.
+[Kestrel Workspace](examples/kestrel/) opens **From Naples to the Alps**, a travel notebook with a checklist shared by the queue and the reader. Changes reset when you quit. Watch the [original Cap recording](docs/public/images/kestrel-workspace.mp4) or follow the [native workspace walkthrough](docs/docs/examples/kestrel-workspace.mdx).
 
-For a full-window, offline example, run `bun run demo:workspace`. [Kestrel Workspace](docs/docs/examples/kestrel-workspace.mdx) pairs a SwiftUI sidebar, task queue, and document reader with one Effect UI model. The native controls use Liquid Glass when available; changes reset when you quit.
-
-For a complete form and live network-backed view, try [Weather Desk](docs/docs/examples/weather-desk.mdx):
-
-```sh
-bun run bundle:weather
-swift run EffectCounter dist/weather.js
-```
+For the smaller built-in controls example, follow the [counter quickstart](docs/docs/quickstart.mdx).
 
 `bun run test` type-checks TypeScript, builds the example bundles, and runs the native Swift package tests. The GitHub Actions workflow runs that same command on macOS. SwiftPM itself does not fetch JavaScript tooling or bundle TypeScript.
+
+## Drive a debug app from an agent
+
+Start the pinned Effect UI DevTools server first (Node and the repo’s dev dependencies are required). In separate terminals:
+
+```sh
+# 1. Start the local MCP server, explicitly allowing dispatch.
+bun run devtools --dispatch
+```
+
+```sh
+# 2. Launch a debug build with control enabled.
+EFFECT_APPKIT_DEVTOOLS=dispatch bun run demo:workspace
+```
+
+Connect an HTTP MCP client to `http://127.0.0.1:4774/mcp`. Ask it to **find the `WorkspaceDemo` root, toggle the Courmayeur booking, verify the task’s `done` field changed, then restore it**. Or run `node examples/kestrel/check-workspace.mjs` against the running demo. No Accessibility permission or simulated clicks are needed.
+
+For read-only inspection, omit `--dispatch` and launch with `EFFECT_APPKIT_DEVTOOLS=inspect`. The timeline is also available at `http://127.0.0.1:4774`. To change ports, pass `--port N` to the server and `EFFECT_APPKIT_DEVTOOLS_PORT=N` to the app. Relaunch the app if the connection drops.
+
+DevTools is off by default and the native connection is compiled out of release builds. The server has no authentication: use it only on a trusted machine. Dispatch runs real updates and effects. State and logs cover Effect UI components; dispatch targets the mounted root only. Swift-local state, browser picking/time travel, and video capture are not part of this bridge.
 
 ## Use in another app
 

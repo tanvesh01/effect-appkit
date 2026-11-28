@@ -10,7 +10,8 @@ let package = Package(
     ],
     targets: [
         .target(name: "EffectAppKit"),
-        .executableTarget(name: "EffectCounter", dependencies: ["EffectAppKit"]),
+        .target(name: "KestrelExample", dependencies: ["EffectAppKit"], path: "examples/kestrel/Native"),
+        .executableTarget(name: "EffectCounter", dependencies: ["EffectAppKit", "KestrelExample"]),
         .testTarget(name: "EffectAppKitTests", dependencies: ["EffectAppKit"])
     ]
 )

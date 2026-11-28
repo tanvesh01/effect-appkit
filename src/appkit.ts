@@ -6,6 +6,7 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Scope from "effect/Scope"
+import { type DevToolsBridge, hasDevTools, withDevTools } from "./devtools.js"
 
 /** JavaScriptCore exports native objects, not indexes into a node registry. */
 export interface NativeNode { readonly _nativeNode: unique symbol }
@@ -16,7 +17,7 @@ function isCustom(tag: string): tag is CustomKind {
   return tag.startsWith("custom:")
 }
 
-export interface Bridge {
+export interface Bridge extends Partial<DevToolsBridge> {
   readonly __akRoot: NativeNode
   __akCreate(kind: Kind, value: string): NativeNode
   __akInsert(parent: NativeNode, node: NativeNode, before: NativeNode | null): void
@@ -260,10 +261,11 @@ export function mount<Name extends string, Props, Model, Msg, Events, R>(
   root: Component.Members<Name, Props, Model, Msg, Events, R, Elements, any>,
   props: NoInfer<Props>
 ) {
-  return Renderer.mount(root, props, bridge.__akRoot).pipe(
+  const mounted = Renderer.mount(root, props, bridge.__akRoot).pipe(
     Effect.provideService(Renderer.Renderer, { host: makeHost(bridge) }),
     Effect.provideService(AppKit, bridge)
   )
+  return hasDevTools(bridge) ? withDevTools(bridge, root.message, mounted) : mounted
 }
 
 /**

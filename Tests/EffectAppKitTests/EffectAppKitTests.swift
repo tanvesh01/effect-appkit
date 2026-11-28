@@ -53,6 +53,54 @@ final class EffectAppKitTests: XCTestCase {
         return try String(contentsOf: bundle, encoding: .utf8)
     }
 
+    #if DEBUG
+    @MainActor
+    func testDevToolsDispatchUpdatesTheNativeWindow() async throws {
+        _ = NSApplication.shared
+        let script = try exampleScript("counter")
+        let agent = Process()
+        agent.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+        let tests = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        agent.arguments = ["node", tests.appendingPathComponent("devtools-counter.mjs").path]
+        let output = Pipe()
+        agent.standardOutput = output
+        try agent.run()
+        defer { if agent.isRunning { agent.terminate() } }
+        var lines = output.fileHandleForReading.bytes.lines.makeAsyncIterator()
+        let ready = try await lines.next()
+        let port = try XCTUnwrap(ready.flatMap(UInt16.init), "MCP server failed to start")
+        // Mount synchronously on the main actor: no other surface can read these temporary settings.
+        func mount(_ mode: String) throws -> EffectAppKitView {
+            let keys = ["EFFECT_APPKIT_DEVTOOLS": mode, "EFFECT_APPKIT_DEVTOOLS_PORT": String(port)]
+            let environment = ProcessInfo.processInfo.environment
+            for (key, value) in keys { setenv(key, value, 1) }
+            defer {
+                for key in keys.keys {
+                    if let old = environment[key] { setenv(key, old, 1) } else { unsetenv(key) }
+                }
+            }
+            return try EffectAppKitView(script: script)
+        }
+        let inspect = try mount("inspect")
+        defer { inspect.close() }
+        let drive = try mount("dispatch")
+        defer { drive.close() }
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 360, height: 180),
+                              styleMask: [.titled], backing: .buffered, defer: false)
+        window.contentView = drive
+        window.orderFront(nil)
+        defer { window.orderOut(nil) }
+        let finished = try await lines.next()
+        XCTAssertEqual(finished, "close", "MCP client exited before dispatch completed")
+        XCTAssertNotNil(find(NSButton.self, in: drive) { $0.title == "Count: -10" })
+        XCTAssertNotNil(find(NSButton.self, in: inspect) { $0.title == "Count: 0" })
+        drive.close()
+        inspect.close()
+        while agent.isRunning { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertEqual(agent.terminationStatus, 0, "MCP inspection or dispatch failed")
+    }
+    #endif
+
     @MainActor
     func testCheckboxAndSliderControlTheNextCount() async throws {
         _ = NSApplication.shared
@@ -122,36 +170,6 @@ final class EffectAppKitTests: XCTestCase {
     }
 
     @MainActor
-    func testWeatherSearchCanRetryWithoutChangingCityOrUnits() async throws {
-        struct Draft: Decodable { let initialCity: String }
-        struct Search: Encodable { let city: String; let fahrenheit: Bool }
-        struct Request: Decodable, Equatable { let city: String; let fahrenheit: Bool; let request: Int }
-        var submit: (@MainActor (Search) -> Void)?
-        var current: Request?
-        let search = NativeViewRegistration(name: "WeatherSearch", make: { (draft: Draft, emit: @escaping @MainActor (Search) -> Void) -> NSTextField in
-            submit = emit
-            return NSTextField(string: draft.initialCity)
-        }, update: { _, _ in })
-        let report = NativeViewRegistration(name: "WeatherReport", make: { (request: Request, _: @escaping @MainActor (String) -> Void) -> NSTextField in
-            current = request
-            return NSTextField(labelWithString: request.city)
-        }, update: { field, request in
-            current = request
-            field.stringValue = request.city
-        })
-        _ = NSApplication.shared
-        let view = try EffectAppKitView(script: exampleScript("weather"), registrations: [search, report])
-        defer { view.close() }
-        let send = try XCTUnwrap(submit)
-        let retry = Search(city: "  Tokyo  ", fahrenheit: true)
-        send(Search(city: "   ", fahrenheit: false))
-        send(retry)
-        try await waitFor { current == Request(city: "Tokyo", fahrenheit: true, request: 1) }
-        send(retry)
-        try await waitFor { current == Request(city: "Tokyo", fahrenheit: true, request: 2) }
-    }
-
-    @MainActor
     func testWorkspaceAddsToSelectedDocumentAndKeepsTaskStateAcrossNavigation() async throws {
         struct Event: Encodable { let action, value: String }
         struct TaskValue: Decodable { let id, documentID, title: String; let done: Bool }
@@ -168,18 +186,18 @@ final class EffectAppKitTests: XCTestCase {
         defer { view.close() }
         let emit = try XCTUnwrap(send)
         emit(Event(action: "section", value: "Inbox"))
-        try await waitFor { current?.documentID == "trailhead" }
+        try await waitFor { current?.documentID == "hut-reply" }
         emit(Event(action: "add", value: "  Confirm trail signs  "))
-        try await waitFor { current?.tasks.contains { $0.documentID == "trailhead" && $0.title == "Confirm trail signs" } == true }
+        try await waitFor { current?.tasks.contains { $0.documentID == "hut-reply" && $0.title == "Confirm trail signs" } == true }
         let task = try XCTUnwrap(current?.tasks.first { $0.title == "Confirm trail signs" })
         emit(Event(action: "toggle", value: task.id))
         emit(Event(action: "section", value: "Pinned"))
-        try await waitFor { current?.documentID == "launch" && current?.tasks.first { $0.id == task.id }?.done == true }
-        emit(Event(action: "archive", value: "trailhead"))
+        try await waitFor { current?.documentID == "alpine-trip" && current?.tasks.first { $0.id == task.id }?.done == true }
+        emit(Event(action: "archive", value: "hut-reply"))
         emit(Event(action: "section", value: "Inbox"))
         try await waitFor { current?.documentID == "" }
         emit(Event(action: "section", value: "Archive"))
-        try await waitFor { current?.documentID == "trailhead" }
+        try await waitFor { current?.documentID == "hut-reply" }
     }
 
     @MainActor

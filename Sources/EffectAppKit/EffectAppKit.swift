@@ -70,6 +70,9 @@ public final class EffectAppKitView: NSView {
     private var customNodes: Set<NativeNode> = []
     private var nextTimer = 0
     private var timers: [Int: (source: DispatchSourceTimer, callback: JSValue)] = [:]
+#if DEBUG
+    private var devTools = AppKitDevTools()
+#endif
 
     public init(script: String, registrations: [NativeViewRegistration] = []) throws {
         var byName: [String: NativeViewRegistration] = [:]
@@ -111,6 +114,10 @@ public final class EffectAppKitView: NSView {
         if let unmount = context.objectForKeyedSubscript("__akUnmount"), !unmount.isUndefined, !unmount.isNull {
             unmount.call(withArguments: [])
         }
+#if DEBUG
+        devTools?.close()
+        devTools = nil
+#endif
         for timer in timers.values { timer.source.cancel() }
         timers.removeAll()
         for case let control as NSControl in listeners.keys {
@@ -200,6 +207,9 @@ public final class EffectAppKitView: NSView {
         func bind(_ key: String, _ value: Any) {
             context.setObject(value, forKeyedSubscript: key as NSString)
         }
+#if DEBUG
+        devTools?.install(bind)
+#endif
         bind("__akRoot", NativeNode(root))
         bind("__akCreate", { [weak self] (kind: String, value: String) -> NSObject? in
             if kind.hasPrefix("custom:") {
