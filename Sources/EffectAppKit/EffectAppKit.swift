@@ -29,6 +29,40 @@ private final class FocusSlider: NSSlider, FocusControl {
     }
 }
 
+private final class ChoicePicker: NSPopUpButton, FocusControl {
+    private struct Option: Decodable { let value: String; let title: String }
+    weak var focusSurface: EffectAppKitView?
+    override var acceptsFirstResponder: Bool { focusSurface?.requestingResponder === self || super.acceptsFirstResponder }
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        focusSurface?.applyPendingFocus(to: self)
+    }
+
+    func setOptions(_ json: String) {
+        do {
+            let options = try JSONDecoder().decode([Option].self, from: Data(json.utf8))
+            var values = Set<String>()
+            guard options.allSatisfy({ values.insert($0.value).inserted }) else { return bridgeError("Picker option values must be unique") }
+            let previous = selectedItem?.representedObject as? String
+            removeAllItems()
+            for option in options {
+                let item = NSMenuItem(title: option.title, action: nil, keyEquivalent: "")
+                item.representedObject = option.value
+                menu?.addItem(item)
+            }
+            if !options.isEmpty {
+                let index = previous.map { indexOfItem(withRepresentedObject: $0) } ?? -1
+                selectItem(at: max(0, index))
+            }
+        } catch { bridgeError("Expected picker options with string value and title: \(error)") }
+    }
+
+    func selectValue(_ value: String) {
+        let index = indexOfItem(withRepresentedObject: value)
+        if index != indexOfSelectedItem { selectItem(at: index) }
+    }
+}
+
 private struct KeyboardShortcut: Decodable {
     let key: String
     let modifiers: [String]?
@@ -291,7 +325,9 @@ public final class EffectAppKitView: NSView {
     }
 
     @objc private func changed(_ sender: NSControl) {
-        if let checkbox = sender as? NSButton {
+        if let picker = sender as? ChoicePicker {
+            if let value = picker.selectedItem?.representedObject as? String { listeners[sender]?.call(withArguments: [value]) }
+        } else if let checkbox = sender as? NSButton {
             listeners[sender]?.call(withArguments: [checkbox.state == .on])
         } else if let slider = sender as? NSSlider {
             listeners[sender]?.call(withArguments: [slider.doubleValue])
@@ -454,6 +490,7 @@ public final class EffectAppKitView: NSView {
                 if !checkbox { button.bezelStyle = .push }
                 button.title = value
                 return NativeNode(button, isCheckbox: checkbox)
+            case "picker": return NativeNode(ChoicePicker(frame: .zero, pullsDown: false))
             case "slider":
                 let slider = FocusSlider(frame: .zero)
                 slider.minValue = 0
@@ -586,6 +623,10 @@ public final class EffectAppKitView: NSView {
                 guard let checked = Bool(value) else { return bridgeError("Expected a boolean checkbox state") }
                 let state: NSControl.StateValue = checked ? .on : .off
                 if button.state != state { button.state = state }
+            } else if let picker = node.view as? ChoicePicker, key == "options" {
+                picker.setOptions(value)
+            } else if let picker = node.view as? ChoicePicker, key == "value" {
+                picker.selectValue(value)
             } else if let slider = node.view as? NSSlider, key == "value" {
                 guard let number = Double(value), (0.0...1.0).contains(number) else {
                     return bridgeError("Expected a slider value from 0 to 1")
@@ -619,7 +660,7 @@ public final class EffectAppKitView: NSView {
                 return
             }
             guard let control = node.view as? NSControl, control is NSButton || control is NSSlider else {
-                return bridgeError("Only buttons, checkboxes, and sliders support events")
+                return bridgeError("Only buttons, checkboxes, sliders, and pickers support target/action events")
             }
             if callback.isNull || callback.isUndefined {
                 self.listeners.removeValue(forKey: control)
@@ -628,7 +669,7 @@ public final class EffectAppKitView: NSView {
             } else {
                 self.listeners[control] = callback
                 control.target = self
-                control.action = node.isCheckbox || control is NSSlider ? #selector(EffectAppKitView.changed(_:)) : #selector(EffectAppKitView.pressed(_:))
+                control.action = node.isCheckbox || control is NSSlider || control is ChoicePicker ? #selector(EffectAppKitView.changed(_:)) : #selector(EffectAppKitView.pressed(_:))
             }
         } as @convention(block) (NativeNode, JSValue) -> Void)
         bind("__akWorkspaceEvents", { [weak self] (node: NativeNode, names: String, callback: JSValue) in

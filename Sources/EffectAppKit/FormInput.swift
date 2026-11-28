@@ -32,6 +32,8 @@ final class FormInput: NSObject, NSTextFieldDelegate, NSTextViewDelegate, NSSear
     var send: ((String, Any) -> Void)?
     private var modelValue = ""
     private var modelSelection = NSRange(location: 0, length: 0)
+    // If the model later accepts an edit that we rolled back, restore its post-edit range.
+    private var rejectedEdit: (value: String, range: NSRange)?
     private var requestedSelection: NSRange?
     private var applying = false
     private var markedValue: String?
@@ -94,6 +96,34 @@ final class FormInput: NSObject, NSTextFieldDelegate, NSTextViewDelegate, NSSear
         select(range, in: text)
     }
 
+    /// NSTextView and Effect UI both index selection endpoints in UTF-16 code units.
+    private func mappedSelection(_ selection: NSRange, from old: String, to new: String) -> NSRange {
+        let source = old.utf16, target = new.utf16
+        let oldCount = source.count, newCount = target.count
+        if selection.length == 0 && selection.location == oldCount {
+            return NSRange(location: newCount, length: 0)
+        }
+        var prefix = 0
+        for (a, b) in zip(source, target) {
+            guard a == b else { break }
+            prefix += 1
+        }
+        if NSMaxRange(selection) <= prefix { return selection }
+        let limit = min(oldCount, newCount) - prefix
+        var suffix = 0
+        for (a, b) in zip(source.reversed(), target.reversed()) {
+            guard suffix < limit, a == b else { break }
+            suffix += 1
+        }
+        func offset(_ i: Int) -> Int {
+            if i <= prefix { return i }
+            let trailing = oldCount - i
+            return trailing <= suffix ? newCount - trailing : min(i, newCount - suffix)
+        }
+        let start = offset(selection.location)
+        return NSRange(location: start, length: offset(NSMaxRange(selection)) - start)
+    }
+
     func set(_ key: String, _ value: String) -> Bool {
         switch key {
         case "value":
@@ -107,8 +137,31 @@ final class FormInput: NSObject, NSTextFieldDelegate, NSTextViewDelegate, NSSear
                 if let after = editor?.selectedRange(), before != after { send?("selectionChange", rangePayload(after)) }
             }
             if let text = editor {
-                if !text.string.utf16.elementsEqual(value.utf16) {
-                    let range = value.utf16.elementsEqual(modelValue.utf16) ? modelSelection : text.selectedRange()
+                let shown = text.string
+                if !shown.utf16.elementsEqual(value.utf16) {
+                    let range: NSRange
+                    if text.window?.firstResponder !== text {
+                        range = NSRange(location: value.utf16.count, length: 0)
+                        rejectedEdit = nil
+                    } else if value.utf16.elementsEqual(modelValue.utf16) {
+                        let live = text.selectedRange()
+                        rejectedEdit = (shown, live)
+                        // A replacement leaves the caret after the inserted text;
+                        // a forward delete leaves it at the start. A text service
+                        // can instead edit elsewhere without using our selection.
+                        let replacementEnd = NSMaxRange(modelSelection) + shown.utf16.count - value.utf16.count
+                        if live.length == 0 && (live.location == replacementEnd || live.location == modelSelection.location) {
+                            range = modelSelection
+                        } else {
+                            range = mappedSelection(live, from: shown, to: value)
+                        }
+                    } else if let edit = rejectedEdit, edit.value.utf16.elementsEqual(value.utf16) {
+                        range = edit.range
+                        rejectedEdit = nil
+                    } else {
+                        range = mappedSelection(text.selectedRange(), from: shown, to: value)
+                        rejectedEdit = nil
+                    }
                     text.string = value
                     select(range, in: text)
                 } else { modelSelection = text.selectedRange() }
@@ -141,6 +194,7 @@ final class FormInput: NSObject, NSTextFieldDelegate, NSTextViewDelegate, NSSear
 
     private func edited() {
         guard !applying else { return }
+        rejectedEdit = nil
         let text = editor
         let marked = text?.hasMarkedText() == true
         if !marked { applyRequestedSelection() }
@@ -167,6 +221,8 @@ final class FormInput: NSObject, NSTextFieldDelegate, NSTextViewDelegate, NSSear
 
     func controlTextDidChange(_ obj: Notification) { edited() }
     func textDidChange(_ notification: Notification) { edited() }
+    func controlTextDidEndEditing(_ obj: Notification) { rejectedEdit = nil }
+    func textDidEndEditing(_ notification: Notification) { rejectedEdit = nil }
     func controlTextDidBeginEditing(_ obj: Notification) { applyRequestedSelection() }
     func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
         if commandSelector == #selector(NSResponder.insertNewline(_:)), !textView.hasMarkedText() {
