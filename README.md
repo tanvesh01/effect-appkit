@@ -2,7 +2,7 @@
 
 Write a component in TypeScript using [Effect UI](https://github.com/Effect-TS/ui). Run its model, updates, and effects in JavaScriptCore and render its view with actual macOS controls. SwiftUI can embed the same AppKit surface. No web view, React Native, or Node process runs in the app.
 
-[![Kestrel Workspace: the trip checklist updating in a native Mac window](docs/public/images/kestrel-workspace.gif)](docs/docs/examples/kestrel-workspace.mdx)
+[![Travel Notebook Example: the trip checklist updating in a native Mac window](docs/public/images/kestrel-workspace.gif)](docs/docs/examples/kestrel-workspace.mdx)
 
 ## Install in your macOS app
 
@@ -19,7 +19,7 @@ Next: [bundle your component and mount it in AppKit or SwiftUI](https://tanvesh0
 
 ## Documentation website
 
-The [documentation website](https://tanvesh01.github.io/effect-appkit/) includes a [quickstart](docs/docs/quickstart.mdx), the Kestrel example, embedding and custom-view guides, an [Effect UI DevTools walkthrough](docs/docs/guides/devtools.mdx), and a [control reference](docs/docs/reference/controls.mdx). To run the Holocron site locally:
+The [documentation website](https://tanvesh01.github.io/effect-appkit/) includes a [quickstart](docs/docs/quickstart.mdx), the travel notebook example, embedding and custom-view guides, an [Effect UI DevTools walkthrough](docs/docs/guides/devtools.mdx), and a [control reference](docs/docs/reference/controls.mdx). To run the Holocron site locally:
 
 ```sh
 cd docs
@@ -38,7 +38,7 @@ bun install --frozen-lockfile --ignore-scripts
 bun run demo:workspace
 ```
 
-[Kestrel Workspace](examples/kestrel/) opens **From Naples to the Alps**, a travel notebook with a checklist shared by the queue and the reader. Changes reset when you quit. Watch the [original Cap recording](docs/public/images/kestrel-workspace.mp4) or follow the [native workspace walkthrough](docs/docs/examples/kestrel-workspace.mdx).
+[Travel Notebook Example](examples/kestrel/) opens **From Naples to the Alps**, a travel notebook with a checklist shared by the queue and the reader. Changes reset when you quit. Watch the [original Cap recording](docs/public/images/kestrel-workspace.mp4) or follow the [walkthrough](docs/docs/examples/kestrel-workspace.mdx).
 
 For the smaller built-in controls example, follow the [counter quickstart](docs/docs/quickstart.mdx).
 

@@ -53,7 +53,7 @@ private enum EffectCounter {
             let window = NSWindow(contentRect: NSRect(origin: .zero, size: size),
                                   styleMask: mask, backing: .buffered, defer: false)
             window.isReleasedWhenClosed = false
-            window.title = isWorkspace ? "Kestrel Workspace" : "Effect \(example.capitalized)"
+            window.title = isWorkspace ? "Travel Notebook Example" : "Effect \(example.capitalized)"
             if isWorkspace {
                 window.titleVisibility = .hidden
                 window.isOpaque = false
@@ -67,8 +67,8 @@ private enum EffectCounter {
                 window.contentMinSize = NSSize(width: 930, height: 540)
                 let menu = NSMenu()
                 let application = NSMenu()
-                application.addItem(withTitle: "Quit Kestrel Workspace", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
-                menu.addItem(withTitle: "Kestrel Workspace", action: nil, keyEquivalent: "").submenu = application
+                application.addItem(withTitle: "Quit \(window.title)", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+                menu.addItem(withTitle: window.title, action: nil, keyEquivalent: "").submenu = application
                 let edit = NSMenu(title: "Edit")
                 for (label, action, key) in [("Cut", "cut:", "x"), ("Copy", "copy:", "c"), ("Paste", "paste:", "v"), ("Select All", "selectAll:", "a")] {
                     edit.addItem(withTitle: label, action: Selector(action), keyEquivalent: key)

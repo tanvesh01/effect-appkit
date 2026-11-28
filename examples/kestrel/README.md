@@ -1,4 +1,4 @@
-# Kestrel Workspace
+# Travel Notebook Example
 
 A native travel notebook with a shared checklist. [`workspace.ts`](workspace.ts) owns the trip data and handles messages; [`Native/`](Native/) renders the same model in the queue and the itinerary. The example uses the library’s public custom-view API.
 

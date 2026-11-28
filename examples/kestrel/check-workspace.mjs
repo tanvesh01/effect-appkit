@@ -1,4 +1,4 @@
-// Run against a freshly launched, dispatch-enabled Kestrel demo. No mouse or keyboard input.
+// Run against a freshly launched, dispatch-enabled travel notebook. No mouse or keyboard input.
 import assert from "node:assert/strict"
 import * as NodeHttpClient from "@effect/platform-node/NodeHttpClient"
 import { Effect } from "effect"
@@ -19,7 +19,7 @@ await Effect.runPromise(Effect.gen(function*() {
     return result.structuredContent.result
   })
   const sessions = (yield* call("list_sessions", {})).filter(s => s.app === "WorkspaceDemo" && s.connected && s.controllable)
-  assert.equal(sessions.length, 1, "Launch exactly one dispatch-enabled Kestrel against this server")
+  assert.equal(sessions.length, 1, "Launch exactly one dispatch-enabled Travel Notebook Example against this server")
   const session = sessions[0].session
   const root = (yield* call("list_instances", { session })).find(i => i.path === "/WorkspaceDemo")
   assert.ok(root, "WorkspaceDemo root not found")

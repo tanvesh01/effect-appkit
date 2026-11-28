@@ -8,7 +8,7 @@ icon: "lucide:activity"
 
 This integration connects the native renderer to **`@effect/ui-devtools`**, the inspector for Effect UI component messages and models. It is not a general-purpose Effect fiber debugger or a SwiftUI view inspector. Start in read-only mode; you don’t need an MCP client to see the timeline.
 
-For the app featured on the homepage, [test Kestrel Workspace with an agent](../examples/kestrel-workspace.mdx#test-the-running-app-with-an-agent). The smaller counter below isolates the same protocol in three messages.
+For the app featured on the homepage, [test the travel notebook with an agent](../examples/kestrel-workspace.mdx#test-the-running-app-with-an-agent). The smaller counter below isolates the same protocol in three messages.
 
 ## Watch one update
 
@@ -64,4 +64,4 @@ Connect your client using **HTTP MCP** at `http://127.0.0.1:4774/mcp` (the URL w
 - **Empty timeline:** Start the server first, then launch the app. The bridge is off by default, compiled out of release builds, and does not reconnect automatically. Relaunch the debug app if the server restarted or the connection dropped.
 - **Wrong port:** Start the server with `--port 4880`, set `EFFECT_APPKIT_DEVTOOLS_PORT=4880` alongside the app’s mode, and update the timeline and MCP URLs to match. The native client connects only to `127.0.0.1`.
 - **State visible, dispatch unavailable:** Inspection is working. Check for `--dispatch` on the server **and** `EFFECT_APPKIT_DEVTOOLS=dispatch` on the app. Schema requests and dispatch target the mounted root only.
-- **A native edit isn’t in the timeline:** DevTools sees the Effect UI model, not Swift-local state. In Kestrel, typing in the **New Task** popover edits a SwiftUI draft; submitting the task sends `Interact` to the model. DOM picking, time travel, and recording the window are not provided by the native bridge.
+- **A native edit isn’t in the timeline:** DevTools sees the Effect UI model, not Swift-local state. In the travel notebook, typing in the **New Task** popover edits a SwiftUI draft; submitting the task sends `Interact` to the model. DOM picking, time travel, and recording the window are not provided by the native bridge.
