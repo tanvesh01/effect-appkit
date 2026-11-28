@@ -4,6 +4,69 @@ import JavaScriptCore
 // The empty export is deliberate: JS can hold a node but cannot call AppKit APIs on it.
 @objc private protocol EffectAppKitNodeExport: JSExport {}
 
+// Respect the user's normal key-view loop; only an explicit request bypasses
+// the system preference that otherwise keeps some controls out of keyboard focus.
+@MainActor
+private protocol FocusControl: NSControl {
+    var focusSurface: EffectAppKitView? { get set }
+}
+
+private final class FocusButton: NSButton, FocusControl {
+    weak var focusSurface: EffectAppKitView?
+    override var acceptsFirstResponder: Bool { focusSurface?.requestingResponder === self || super.acceptsFirstResponder }
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        focusSurface?.applyPendingFocus(to: self)
+    }
+}
+
+private final class FocusSlider: NSSlider, FocusControl {
+    weak var focusSurface: EffectAppKitView?
+    override var acceptsFirstResponder: Bool { focusSurface?.requestingResponder === self || super.acceptsFirstResponder }
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        focusSurface?.applyPendingFocus(to: self)
+    }
+}
+
+private struct KeyboardShortcut: Decodable {
+    let key: String
+    let modifiers: [String]?
+
+    @MainActor
+    static func set(_ json: String, on button: NSButton) {
+        var equivalent = ""
+        var mask: NSEvent.ModifierFlags = []
+        if !json.isEmpty {
+            guard let shortcut = try? JSONDecoder().decode(Self.self, from: Data(json.utf8)) else {
+                return bridgeError("Expected an AppKit keyboard shortcut")
+            }
+            switch shortcut.key {
+            case "return": equivalent = "\r"
+            case "escape": equivalent = "\u{1b}"
+            case "space": equivalent = " "
+            default:
+                guard shortcut.key.utf8.count == 1, let byte = shortcut.key.utf8.first,
+                      (97...122).contains(byte) || (48...57).contains(byte) else {
+                    return bridgeError("Invalid AppKit keyboard shortcut key: \(shortcut.key)")
+                }
+                equivalent = shortcut.key
+            }
+            for modifier in shortcut.modifiers ?? [] {
+                switch modifier {
+                case "command": mask.insert(.command)
+                case "option": mask.insert(.option)
+                case "control": mask.insert(.control)
+                case "shift": mask.insert(.shift)
+                default: return bridgeError("Invalid AppKit keyboard shortcut modifier: \(modifier)")
+                }
+            }
+        }
+        if button.keyEquivalent != equivalent { button.keyEquivalent = equivalent }
+        if button.keyEquivalentModifierMask != mask { button.keyEquivalentModifierMask = mask }
+    }
+}
+
 @MainActor
 private final class NativeNode: NSObject, EffectAppKitNodeExport {
     private let builtin: NSView?
@@ -14,6 +77,7 @@ private final class NativeNode: NSObject, EffectAppKitNodeExport {
     var parent: NativeNode?
     var view: NSView? { builtin ?? mounted?.view }
     let isCheckbox: Bool
+    var wantsFocus = false
 
     init(_ view: NSView, isCheckbox: Bool = false) {
         self.builtin = view
@@ -68,6 +132,8 @@ public final class EffectAppKitView: NSView {
     // Keep callbacks on the surface, never on an object exported into their JSContext.
     private var listeners: [NSObject: JSValue] = [:]
     private var customNodes: Set<NativeNode> = []
+    private var pendingFocus: NativeNode?
+    fileprivate var requestingResponder: NSControl?
     private var nextTimer = 0
     private var timers: [Int: (source: DispatchSourceTimer, callback: JSValue)] = [:]
 #if DEBUG
@@ -111,6 +177,8 @@ public final class EffectAppKitView: NSView {
     public func close() {
         guard let context else { return }
         self.context = nil // Consume ownership before calling back into JavaScript.
+        pendingFocus = nil
+        resignFocus(in: root)
         if let unmount = context.objectForKeyedSubscript("__akUnmount"), !unmount.isUndefined, !unmount.isNull {
             unmount.call(withArguments: [])
         }
@@ -155,7 +223,43 @@ public final class EffectAppKitView: NSView {
         mounted?.view.removeFromSuperview()
     }
 
+    private func setFocus(_ focused: Bool, on node: NativeNode, control: FocusControl) {
+        guard context != nil else { return }
+        if focused {
+            guard !node.wantsFocus else { return }
+            node.wantsFocus = true
+            pendingFocus = node // The latest request supersedes any still waiting for attachment.
+            control.focusSurface = self
+            applyPendingFocus(to: control)
+        } else {
+            node.wantsFocus = false
+            if pendingFocus === node { pendingFocus = nil }
+            if let window = control.window, control.isDescendant(of: self), window.firstResponder === control {
+                window.makeFirstResponder(nil)
+            }
+        }
+    }
+
+    fileprivate func applyPendingFocus(to control: NSControl) {
+        guard pendingFocus?.view === control, let window = control.window, control.isDescendant(of: self) else { return }
+        pendingFocus = nil // Consume before calling AppKit, which can reenter the bridge.
+        requestingResponder = control
+        defer { requestingResponder = nil }
+        window.makeFirstResponder(control)
+    }
+
+    private func resignFocus(in subtree: NSView) {
+        guard let window = subtree.window, subtree.isDescendant(of: self),
+              let responder = window.firstResponder as? FocusControl,
+              responder === subtree || responder.isDescendant(of: subtree) else { return }
+        window.makeFirstResponder(nil)
+    }
+
     private func remove(_ node: NativeNode) {
+        if let pendingFocus, pendingFocus === node || pendingFocus.descends(from: node) {
+            self.pendingFocus = nil
+        }
+        if let view = node.view { resignFocus(in: view) }
         node.parent = nil
         if node.registration != nil {
             if customNodes.remove(node) != nil { dismantle(node) }
@@ -225,10 +329,18 @@ public final class EffectAppKitView: NSView {
             switch kind {
             case "root", "stack": return NativeNode(NativeNode.stack())
             case "row": return NativeNode(NativeNode.stack(.horizontal))
-            case "button": return NativeNode(NSButton(title: value, target: nil, action: nil))
-            case "checkbox": return NativeNode(NSButton(checkboxWithTitle: value, target: nil, action: nil), isCheckbox: true)
+            case "button", "checkbox":
+                let button = FocusButton(frame: .zero)
+                let checkbox = kind == "checkbox"
+                button.setButtonType(checkbox ? .switch : .momentaryPushIn)
+                if !checkbox { button.bezelStyle = .push }
+                button.title = value
+                return NativeNode(button, isCheckbox: checkbox)
             case "slider":
-                let slider = NSSlider(value: 0, minValue: 0, maxValue: 1, target: nil, action: nil)
+                let slider = FocusSlider(frame: .zero)
+                slider.minValue = 0
+                slider.maxValue = 1
+                slider.doubleValue = 0
                 slider.isContinuous = true
                 slider.widthAnchor.constraint(greaterThanOrEqualToConstant: 160).isActive = true
                 return NativeNode(slider)
@@ -263,7 +375,12 @@ public final class EffectAppKitView: NSView {
                 self?.setCustomProps(value, node: node, registration: registration)
                 return
             }
-            if let button = node.view as? NSButton, key == "title" {
+            if key == "focused", let control = node.view as? FocusControl {
+                guard let focused = Bool(value) else { return bridgeError("Expected a boolean focus request") }
+                self?.setFocus(focused, on: node, control: control)
+            } else if key == "keyboardShortcut", let button = node.view as? NSButton {
+                KeyboardShortcut.set(value, on: button)
+            } else if let button = node.view as? NSButton, key == "title" {
                 if button.title != value { button.title = value }
             } else if node.isCheckbox, let button = node.view as? NSButton, key == "checked" {
                 guard let checked = Bool(value) else { return bridgeError("Expected a boolean checkbox state") }

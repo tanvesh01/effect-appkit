@@ -34,12 +34,39 @@ interface Control<Msg, Props, Events> extends View.ElementBuilder<Msg, never, Ev
 interface Layout<Msg> extends View.ContainerBuilder<Msg, never, {}, NativeNode> {
   prop(key: never, value: never): this
 }
+const shortcutKeys = [
+  "return", "escape", "space", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9",
+  "a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m",
+  "n", "o", "p", "q", "r", "s", "t", "u", "v", "w", "x", "y", "z"
+] as const
+const shortcutModifiers = ["command", "option", "control", "shift"] as const
+export type KeyboardShortcut = {
+  readonly key: typeof shortcutKeys[number]
+  readonly modifiers?: readonly (typeof shortcutModifiers[number])[]
+}
+type FocusProps = { focused: boolean }
+type ButtonProps = FocusProps & { title: string; keyboardShortcut: KeyboardShortcut }
+
+function encodeShortcut(value: unknown): string {
+  if (value === undefined) return ""
+  if (value === null || typeof value !== "object" || !("key" in value) ||
+      !shortcutKeys.some(key => key === value.key)) {
+    throw new TypeError("AppKit: shortcut key must be a lowercase letter, digit, return, escape, or space")
+  }
+  const modifiers = "modifiers" in value ? value.modifiers : undefined
+  if (modifiers !== undefined && (!Array.isArray(modifiers) ||
+      !modifiers.every(m => shortcutModifiers.some(valid => valid === m)))) {
+    throw new TypeError("AppKit: shortcut modifiers must be command, option, control, or shift")
+  }
+  return JSON.stringify({ key: value.key, modifiers: modifiers ?? [] })
+}
+
 type Tags<Msg> = {
   readonly stack: Layout<Msg>
   readonly row: Layout<Msg>
-  readonly button: Control<Msg, { title: string }, { press: undefined }>
-  readonly checkbox: Control<Msg, { title: string; checked: boolean }, { change: boolean }>
-  readonly slider: Control<Msg, { value: number; accessibilityLabel: string }, { change: number }>
+  readonly button: Control<Msg, ButtonProps, { press: undefined }>
+  readonly checkbox: Control<Msg, ButtonProps & { checked: boolean }, { change: boolean }>
+  readonly slider: Control<Msg, FocusProps & { value: number; accessibilityLabel: string }, { change: number }>
   readonly label: Control<Msg, { value: string }, {}>
 }
 export interface Elements extends View.Elements {
@@ -188,6 +215,15 @@ export function makeHost(bridge: Bridge): Renderer.Host<NativeNode> {
       const s = state(node), { kind } = s
       if (isCustom(kind) && key === "props") {
         bridge.__akSet(node, key, encodeProps(kind, value))
+        return
+      }
+      if ((kind === "button" || kind === "checkbox") && key === "keyboardShortcut") {
+        bridge.__akSet(node, key, encodeShortcut(value))
+        return
+      }
+      if ((kind === "button" || kind === "checkbox" || kind === "slider") && key === "focused") {
+        if (value !== undefined && typeof value !== "boolean") throw new TypeError("AppKit: 'focused' must be a boolean")
+        bridge.__akSet(node, key, value ? "true" : "false")
         return
       }
       if ((kind === "checkbox" && key === "checked") || (kind === "slider" && key === "value")) {

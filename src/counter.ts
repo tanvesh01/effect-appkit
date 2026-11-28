@@ -9,6 +9,8 @@ const Message = UiSchema.TaggedEnum({
   ChangeDirection: { down: Schema.Boolean }
 })
 
+const incrementShortcut = { key: "i", modifiers: ["command"] } as const
+
 export const Counter = component({
   name: "Counter",
   model: Schema.Struct({ count: Schema.Number, step: Schema.Number, down: Schema.Boolean }),
@@ -23,7 +25,9 @@ export const Counter = component({
   view: (h, model) => h.stack.children(
     h.label.prop("value", "Native Effect counter"),
     h.row.children(
-      h.button.prop("title", `Count: ${model.count}`).on("press", Message.Count()),
+      h.button.prop("title", `Count: ${model.count}`)
+        .prop("keyboardShortcut", incrementShortcut).prop("focused", true)
+        .on("press", Message.Count()),
       h.checkbox.prop("title", "Count down").prop("checked", model.down)
         .on("change", down => Message.ChangeDirection({ down }))
     ),

@@ -124,6 +124,107 @@ final class EffectAppKitTests: XCTestCase {
         XCTAssertEqual(down.state, .on)
     }
 
+    // Attach to a window that already has a first responder. AppKit's initial
+    // key-view selection must not be mistaken for a declarative focus request.
+    @MainActor
+    private func keyboardWindow(containing view: EffectAppKitView) throws -> (NSWindow, NSTextView) {
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 360, height: 180),
+                              styleMask: [.titled], backing: .buffered, defer: false)
+        let content = try XCTUnwrap(window.contentView)
+        let previous = NSTextView(frame: NSRect(x: 0, y: 0, width: 40, height: 20))
+        previous.isRichText = false
+        content.addSubview(previous)
+        window.orderFront(nil)
+        XCTAssertTrue(window.makeFirstResponder(previous))
+        view.frame = content.bounds
+        content.addSubview(view)
+        content.layoutSubtreeIfNeeded()
+        return (window, previous)
+    }
+
+    @MainActor
+    private func keyDown(_ characters: String, code: UInt16, modifiers: NSEvent.ModifierFlags,
+                         in window: NSWindow) throws -> NSEvent {
+        try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: modifiers,
+                                       timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                                       context: nil, characters: characters, charactersIgnoringModifiers: characters,
+                                       isARepeat: false, keyCode: code))
+    }
+
+    @MainActor
+    func testKeyboardShortcutUpdatesBundledCounterWithoutTakingFocusBack() async throws {
+        _ = NSApplication.shared
+        let view = try EffectAppKitView(script: exampleScript("counter"))
+        defer { view.close() }
+        let count = try XCTUnwrap(find(NSButton.self, in: view) { $0.title == "Count: 0" })
+        let (window, previous) = try keyboardWindow(containing: view)
+        defer { window.orderOut(nil) }
+        try await waitFor { window.firstResponder === count }
+        XCTAssertTrue(window.makeFirstResponder(previous))
+        XCTAssertTrue(window.firstResponder === previous)
+        let event = try keyDown("i", code: 34, modifiers: .command, in: window)
+        XCTAssertTrue(window.performKeyEquivalent(with: event))
+        try await waitFor { count.title == "Count: 1" }
+        XCTAssertTrue(window.firstResponder === previous)
+    }
+
+    @MainActor
+    func testKeyboardFocusCancellationAndResignationAreScopedToTheControl() async throws {
+        _ = NSApplication.shared
+        let view = try EffectAppKitView(script: """
+            const box = __akCreate('checkbox', 'Focus');
+            const slider = __akCreate('slider', '');
+            __akInsert(__akRoot, box, null);
+            __akInsert(__akRoot, slider, null);
+            __akSet(box, 'focused', 'true');
+            __akSet(box, 'focused', 'false');
+            __akListen(box, checked => __akSet(box, 'focused', String(checked)));
+            __akListen(slider, value => __akSet(slider, 'focused', String(value > 0)));
+            """)
+        defer { view.close() }
+        let box = try XCTUnwrap(find(NSButton.self, in: view))
+        let slider = try XCTUnwrap(find(NSSlider.self, in: view))
+        let (window, previous) = try keyboardWindow(containing: view)
+        defer { window.orderOut(nil) }
+        XCTAssertTrue(window.firstResponder === previous, "Cancelled request stole focus on attachment")
+        box.state = .on
+        box.sendAction(box.action, to: box.target)
+        try await waitFor { window.firstResponder === box }
+        slider.doubleValue = 1
+        slider.sendAction(slider.action, to: slider.target)
+        try await waitFor { window.firstResponder === slider }
+        box.state = .off
+        box.sendAction(box.action, to: box.target)
+        XCTAssertTrue(window.firstResponder === slider)
+        slider.doubleValue = 0
+        slider.sendAction(slider.action, to: slider.target)
+        try await waitFor { window.firstResponder !== slider }
+    }
+
+    @MainActor
+    func testKeyboardShortcutOnCheckboxCanBeReboundAndCleared() async throws {
+        _ = NSApplication.shared
+        let view = try EffectAppKitView(script: """
+            const box = __akCreate('checkbox', 'Toggle');
+            __akInsert(__akRoot, box, null);
+            __akSet(box, 'keyboardShortcut', JSON.stringify({key: '7', modifiers: []}));
+            __akListen(box, checked => __akSet(box, 'keyboardShortcut', checked
+                ? JSON.stringify({key: 'return', modifiers: ['option', 'control']}) : ''));
+            """)
+        defer { view.close() }
+        let box = try XCTUnwrap(find(NSButton.self, in: view))
+        let (window, _) = try keyboardWindow(containing: view)
+        defer { window.orderOut(nil) }
+        let seven = try keyDown("7", code: 26, modifiers: [], in: window)
+        XCTAssertTrue(window.performKeyEquivalent(with: seven))
+        try await waitFor { box.state == .on && box.keyEquivalent == "\r" }
+        XCTAssertFalse(box.performKeyEquivalent(with: seven))
+        let modifiedReturn = try keyDown("\r", code: 36, modifiers: [.option, .control], in: window)
+        XCTAssertTrue(window.performKeyEquivalent(with: modifiedReturn))
+        try await waitFor { box.state == .off && box.keyEquivalent.isEmpty }
+        XCTAssertFalse(box.performKeyEquivalent(with: modifiedReturn))
+    }
+
     @MainActor
     func testRegisteredAppKitViewUpdatesInPlaceAndReleasesItsEventSink() async throws {
         struct Props: Decodable { let selected: Int }

@@ -26,7 +26,7 @@ To run this example, clone the [repository](https://github.com/tanvesh01/effect-
     Bun turns `src/counter.ts` into one JavaScript file. SwiftPM builds the macOS executable, which reads that file and runs it in JavaScriptCore. The terminal command stays active while the window is open.
   </Step>
   <Step title="Change the count">
-    Click **Count: 0** once. It becomes **Count: 1**. Drag the slider all the way to the right until the label reads **Step: 10**. Check **Count down**, then click **Count: 1**. The button now reads **Count: -9**. Moving the slider or changing direction alone doesn’t change the count.
+    Click **Count: 0**, or press **⌘I** in the counter window. Both send `Count`; the title becomes **Count: 1**. Drag the slider to **Step: 10**, check **Count down**, then press **⌘I** again. The button now reads **Count: -9**. The shortcut is declared on `h.button` in TypeScript, not in a Swift menu.
   </Step>
 </Steps>
 
