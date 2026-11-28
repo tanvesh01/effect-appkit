@@ -139,11 +139,27 @@ final class RendererContractTests: XCTestCase {
 
     func testSwiftUIPropsChangeUpdatesExistingRoot() async throws {
         _ = NSApplication.shared
-        let source = try script()
-        func panel(_ tab: String) throws -> EffectAppKitSurface {
-            EffectAppKitSurface(script: source, props: try JSONEncoder().encode(["tab": tab]))
+        let source = try script() + """
+
+            ;__akServiceListen("updates", "observe", "null", (kind, json) => {
+              if (kind === "value") __akServiceCall("updates", "ack", json)
+            });
+            """
+        var installations = 0, cancellations = 0, acknowledgements: [String] = []
+        var sink: NativeAppService.Emit?
+        func grant() -> NativeAppService {
+            NativeAppService("updates") {
+                installations += 1
+                return .init(call: { _, value in
+                    acknowledgements.append(try XCTUnwrap(value as? String)); return NSNull()
+                }, listen: { _, _, emit in sink = emit; return { cancellations += 1 } })
+            }
         }
-        let host = NSHostingView(rootView: try panel("one"))
+        let firstGrant = grant()
+        func panel(_ tab: String, service: NativeAppService) throws -> EffectAppKitSurface {
+            EffectAppKitSurface(script: source, services: [service], props: try JSONEncoder().encode(["tab": tab]))
+        }
+        let host = NSHostingView(rootView: try panel("one", service: firstGrant))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 320, height: 240), styleMask: [.titled], backing: .buffered, defer: false)
         window.contentView = host
         window.orderFront(nil)
@@ -151,10 +167,18 @@ final class RendererContractTests: XCTestCase {
         try await waitFor { window.title == "Tab: one" }
         let surface = try XCTUnwrap(find(host) { (_: EffectAppKitView) in true })
         let button = try XCTUnwrap(find(surface) { (b: NSButton) in b.title == "Load module" })
-        host.rootView = try panel("two")
+        let originalSink = try XCTUnwrap(sink)
+        host.rootView = try panel("two", service: firstGrant)
         try await waitFor { window.title == "Tab: two" }
         XCTAssertTrue(button.window === window)
         XCTAssertTrue(find(host) { (_: EffectAppKitView) in true } === surface)
+        originalSink(.value("still listening"))
+        XCTAssertEqual(acknowledgements, ["still listening"])
+        XCTAssertEqual(installations, 1); XCTAssertEqual(cancellations, 0)
+        host.rootView = try panel("two", service: grant())
+        try await waitFor { installations == 2 && cancellations == 1 }
+        originalSink(.value("late")); sink?(.value("new grant"))
+        XCTAssertEqual(acknowledgements, ["still listening", "new grant"])
     }
 
     func testUnsupportedAttributesAndCancellationReachRootFallback() async throws {
