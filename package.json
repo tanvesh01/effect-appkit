@@ -10,13 +10,15 @@
     ".": "./src/appkit.ts",
     "./runtime": "./src/runtime.js"
   },
-  "files": ["src/appkit.ts", "src/devtools.ts", "src/runtime.js"],
+  "files": ["src/appkit.ts", "src/devtools.ts", "src/workspace.ts", "src/runtime.js"],
   "scripts": {
     "check": "tsc --noEmit",
     "devtools": "effect-ui-devtools",
-    "test": "bun run check && bun run bundle:counter && bun run bundle:presets && bun run bundle:workspace && swift test",
+    "test": "bun run check && bun run bundle:counter && bun run bundle:presets && bun run bundle:workspace && bun run bundle:desktop && swift test",
     "bundle:workspace": "bun build examples/kestrel/workspace.ts --target=browser --format=iife --conditions=production --minify --outfile=dist/workspace.js",
     "demo:workspace": "bun run bundle:workspace && swift run EffectCounter dist/workspace.js",
+    "bundle:desktop": "bun build examples/kestrel/desktop.ts --target=browser --format=iife --conditions=production --minify --outfile=dist/desktop.js",
+    "demo:desktop": "bun run bundle:desktop && swift run EffectCounter dist/desktop.js",
     "bundle:presets": "bun build src/presets.ts --target=browser --format=iife --conditions=production --minify --outfile=dist/presets.js",
     "bundle:counter": "bun build src/counter.ts --target=browser --format=iife --conditions=production --minify --outfile=dist/counter.js"
   },
