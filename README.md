@@ -133,6 +133,14 @@ For opt-in HTTP streaming, durable Query persistence, app activity/connectivity,
 
 Version 0.2.0 pins the UI runtime, kit, and inspector to [`dec1ca9`](https://github.com/Effect-TS/ui/tree/dec1ca9f98b9ab7687cd962bf70e488607239fa3). Keep their lockfile entries in sync and exercise native rendering and MCP dispatch before upgrading.
 
+## Releasing npm and SwiftPM together
+
+Merge a PR into `main` that increases the stable `version` in the root `package.json` and updates the exact install versions in this README and the [embedding guide](docs/docs/guides/embedding.mdx). The [release workflow](.github/workflows/release.yml) runs the macOS suite, publishes the npm tarball as `latest` with provenance, then creates the matching SwiftPM tag and GitHub Release at the tested commit. Ordinary merges do not release. No local `npm publish`, `git tag`, or npm token is needed.
+
+**One-time setup:** In [`effect-appkit` package settings](https://www.npmjs.com/package/effect-appkit/access), add a **Trusted Publisher → GitHub Actions**: owner `tanvesh01`, repository `effect-appkit`, workflow filename `release.yml`, environment `release`. Allow **direct `npm publish`**, not just staging. Restrict the `release` environment to `main` in GitHub's environment settings. Configure npm close to the first CI release: a new trust relationship [expires if unused for two days](https://docs.npmjs.com/trusted-publishers/#trusted-publisher-configuration-expiry).
+
+For a rehearsal, run `gh workflow run release.yml --ref main` (or **Actions → Release npm and SwiftPM → Run workflow**); manual runs default to **dry run**. For an intentional publish of a prepared version, use `gh workflow run release.yml --ref main -f publish=true`. If a release stops between npm and GitHub, **rerun the failed run at its original SHA**. The workflow checks the registry tarball before resuming and never moves an existing tag or overwrites a conflicting asset.
+
 ## License
 
 [MIT](LICENSE). Get the Swift library from the [GitHub release](https://github.com/tanvesh01/effect-appkit/releases/tag/0.2.0) and the TypeScript adapter from [npm](https://www.npmjs.com/package/effect-appkit).

@@ -1,0 +1,119 @@
+name: Release npm and SwiftPM
+
+on:
+  push:
+    branches: [main]
+    paths: [package.json]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the version already committed on main (unchecked = rehearsal)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  candidate:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: version
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          version=$(jq -er '.version' package.json)
+          if [[ -n "$BEFORE" ]]; then
+            previous=$(git show "$BEFORE:package.json" | jq -er '.version')
+            [[ "$version" != "$previous" ]] || exit 0
+          fi
+          [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || { echo 'Expected a stable SwiftPM version'; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  test:
+    needs: candidate
+    if: needs.candidate.outputs.version != ''
+    uses: ./.github/workflows/check.yml
+
+  pack:
+    needs: [candidate, test]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm pack --ignore-scripts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: npm-release
+          path: effect-appkit-${{ needs.candidate.outputs.version }}.tgz
+          if-no-files-found: error
+
+  publish:
+    needs: [candidate, pack]
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.publish)
+    runs-on: ubuntu-latest
+    environment: release
+    concurrency:
+      group: paired-release
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      id-token: write
+    env:
+      VERSION: ${{ needs.candidate.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: npm-release
+      - name: Publish matching npm and Swift packages
+        run: |
+          set -euo pipefail
+          # Do not reuse a version for a different commit, including on reruns.
+          if target=$(git rev-parse --verify --quiet "refs/tags/$VERSION^{commit}"); then
+            [[ "$target" == "$GITHUB_SHA" ]] || { echo 'Swift tag belongs to another commit'; exit 1; }
+          fi
+          file="effect-appkit-$VERSION.tgz"
+          registry=https://registry.npmjs.org
+          integrity="sha512-$(openssl dgst -sha512 -binary "$file" | openssl base64 -A)"
+          metadata=$(curl -fsSL "$registry/effect-appkit")
+          existing=$(jq -r --arg v "$VERSION" '.versions[$v].dist.integrity // empty' <<< "$metadata")
+          jq -e --arg v "$VERSION" 'def parts: split(".") | map(tonumber); ($v | parts) >= (.["dist-tags"].latest | parts)' <<< "$metadata" > /dev/null || { echo 'Refusing to move latest backwards'; exit 1; }
+          if [[ -z "$existing" ]]; then
+            npm publish "$file" --ignore-scripts --access public --tag latest --registry "$registry"
+          elif [[ "$existing" != "$integrity" ]]; then
+            echo 'npm already has different bytes for this version'; exit 1
+          fi
+          # Only tag Swift once the exact package is visible publicly as latest.
+          npm view --prefer-online --registry "$registry" effect-appkit@latest version dist.integrity --json | jq -e --arg v "$VERSION" --arg hash "$integrity" '.version == $v and .["dist.integrity"] == $hash'
+          if [[ -z "${target:-}" ]]; then
+            gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$VERSION" -f sha="$GITHUB_SHA" > /dev/null
+          fi
+          if release=$(gh release view "$VERSION" --json assets,isDraft); then
+            digest="sha256:$(sha256sum "$file" | cut -d' ' -f1)"
+            jq -e --arg f "$file" --arg d "$digest" '.isDraft == false and any(.assets[]; .name == $f and .digest == $d)' <<< "$release" || { echo 'Existing release is incomplete or contains a different asset; inspect it before retrying'; exit 1; }
+          else
+            gh release create "$VERSION" "$file" --verify-tag --latest --title "Effect AppKit $VERSION" --generate-notes
+          fi
