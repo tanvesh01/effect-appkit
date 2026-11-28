@@ -16,7 +16,7 @@ In Xcode, choose **File → Add Package Dependencies**, enter `https://github.co
 From the directory containing your app’s `package.json`, use Bun to install the [TypeScript adapter from npm](https://www.npmjs.com/package/effect-appkit) and the dependencies imported by the counter below:
 
 ```sh
-bun add --exact effect-appkit@0.1.0 effect@4.1.7 'https://pkg.pr.new/Effect-TS/ui/@effect/ui@82a1750'
+bun add --exact effect-appkit@0.1.1 effect@4.1.7 'https://pkg.pr.new/Effect-TS/ui/@effect/ui@82a1750'
 ```
 
 Commit the resulting `bun.lock`. Only `@effect/ui` comes from a [pinned upstream preview](https://github.com/Effect-TS/ui/tree/82a1750ad26e2b18e321b9c8a56aea552f54197a); fresh installs depend on that preview remaining available. No repository clone or npm login is required. People running your finished app don’t need Bun or npm.

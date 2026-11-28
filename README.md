@@ -10,7 +10,7 @@ Write a component in TypeScript using [Effect UI](https://github.com/Effect-TS/u
 2. **TypeScript (npm registry):** From the directory containing your app’s `package.json`, install the [adapter](https://www.npmjs.com/package/effect-appkit), Effect, and the Effect UI preview it supports:
 
    ```sh
-   bun add --exact effect-appkit@0.1.0 effect@4.1.7 'https://pkg.pr.new/Effect-TS/ui/@effect/ui@82a1750'
+   bun add --exact effect-appkit@0.1.1 effect@4.1.7 'https://pkg.pr.new/Effect-TS/ui/@effect/ui@82a1750'
    ```
 
 Commit `bun.lock`. Only `@effect/ui` comes from a preview URL. You don’t need to clone this repo or log in to npm. Bun builds the JavaScript that ships in your app; people running the app don’t install Bun or npm.
@@ -124,4 +124,4 @@ The host interface upstream is experimental. This project pins [`@effect/ui` at 
 
 ## License
 
-[MIT](LICENSE). The [GitHub release](https://github.com/tanvesh01/effect-appkit/releases/tag/0.1.0) contains the matching Swift tag and TypeScript package.
+[MIT](LICENSE). Get the Swift library from the [GitHub release](https://github.com/tanvesh01/effect-appkit/releases/tag/0.1.0) and the TypeScript adapter from [npm](https://www.npmjs.com/package/effect-appkit).
