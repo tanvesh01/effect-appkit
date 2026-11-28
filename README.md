@@ -118,6 +118,8 @@ Select **5**, then press **Count: 0** to add five. **Hide presets** removes the 
 | `h.checkbox.prop("title", text).prop("checked", bool).on("change", fn)` | Native checkbox; `fn` receives the new boolean state |
 | `h.slider.prop("accessibilityLabel", text).prop("value", n).on("change", fn)` | Continuous native slider; `n` and the event payload range from 0 to 1 |
 
+In the unreleased source, TypeScript can request focus on buttons, checkboxes and sliders, and declare native keyboard shortcuts on buttons and checkboxes. The [control reference](docs/docs/reference/controls.mdx#keyboard-shortcuts-and-focus) covers modifier keys, focus ownership and what stays in Swift. The published `0.1.x` packages do not expose these properties.
+
 There is no DOM, HTML/CSS mapping, network client, or general browser environment. Provide any other APIs your own effects need. Unsupported elements and properties are errors, not inert views. Use this for small native surfaces; text editing, outline views, menus, navigation, and a full SwiftUI vocabulary are not implemented.
 
 The host interface upstream is experimental. This project pins [`@effect/ui` at `82a1750`](https://github.com/Effect-TS/ui/tree/82a1750ad26e2b18e321b9c8a56aea552f54197a); update it together with the lockfile and rerun the native tests.

@@ -14,9 +14,9 @@ Inside a component’s `view(h, model)`, use `h` to describe native elements. `.
 | `h.stack`    | Vertical `NSStackView`, aligned to the leading edge      | None                                                      | None                                    |
 | `h.row`      | Horizontal `NSStackView`, aligned on the vertical center | None                                                      | None                                    |
 | `h.label`    | Read-only `NSTextField`                                  | `value: string`                                           | None                                    |
-| `h.button`   | `NSButton`                                               | `title: string`                                           | `press` — no payload                    |
-| `h.checkbox` | Checkbox-style `NSButton`                                | `title: string`, `checked: boolean`                       | `change` — the new `boolean` state      |
-| `h.slider`   | Continuous `NSSlider`                                    | `value: number` in `[0, 1]`, `accessibilityLabel: string` | `change` — the new position in `[0, 1]` |
+| `h.button`   | `NSButton`                                               | `title: string`; [keyboard properties](#keyboard-shortcuts-and-focus) | `press` — no payload |
+| `h.checkbox` | Checkbox-style `NSButton`                                | `title: string`, `checked: boolean`; [keyboard properties](#keyboard-shortcuts-and-focus) | `change` — the new `boolean` state |
+| `h.slider`   | Continuous `NSSlider`                                    | `value: number` in `[0, 1]`, `accessibilityLabel: string`; [`focused`](#keyboard-shortcuts-and-focus) | `change` — the new position in `[0, 1]` |
 
 ## Place views and text
 
@@ -49,6 +49,23 @@ h.slider
 In the `ChangeStep` update, `1 + Math.round(position * 9)` turns the incoming position back into a step. For example, `0` means step 1, and `1` means step 10. AppKit sends changes while the user drags, not just when they let go. Use a descriptive accessibility label even when a nearby text field displays the numeric value.
 
 Supplying `checked` on a checkbox or `value` on a slider makes that input **controlled**: the model determines the displayed state. If `update` ignores a change, the renderer restores the model’s value; keep the new input by returning the corresponding model change. A slider value outside `[0, 1]` is an error, not a request to clamp it.
+
+## Keyboard shortcuts and focus
+
+**Unreleased:** these properties require both the TypeScript adapter and the Swift host from this branch. They are not in npm `0.1.1` or Swift `0.1.0`.
+
+```ts
+h.button.prop("title", "Save")
+  .prop("keyboardShortcut", { key: "return" })
+  .prop("focused", model.editing)
+  .on("press", Message.Save())
+```
+
+`keyboardShortcut` on `h.button` and `h.checkbox` sets a native key equivalent for the window. It sends the same `press` or `change` message as a click. Use a lowercase letter, digit, `"return"`, `"escape"`, or `"space"`; optional `modifiers` are `"command"`, `"option"`, `"control"`, and `"shift"`. Omitted modifiers mean **none**. For example, `{ key: "i", modifiers: ["command"] }` is ⌘I. Omit the property to remove the shortcut. Avoid conflicts with the app’s menus and other controls; this is not a global hotkey.
+
+`focused` on a button, checkbox or slider requests first responder when it becomes `true`, including on initial mount. A user can then move focus without an unrelated render taking it back. Changing it to `false` or removing the property cancels the request and releases focus only if that control owns it. To request focus again, transition from `false` to `true`. It is a request, not a report of which control is currently focused.
+
+AppKit still owns Tab navigation. For an editable text field, focus observation, or shortcuts inside a [custom SwiftUI view](../guides/custom-views.mdx), use the native APIs in that view. The travel notebook’s New Task field is an example of this, not a built-in TypeScript text field.
 
 ## What isn’t a control
 
