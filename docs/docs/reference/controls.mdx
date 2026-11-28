@@ -17,6 +17,7 @@ Inside a component’s `view(h, model)`, use `h` to describe native elements. `.
 | `h.button`   | `NSButton`                                               | `title: string`; [keyboard properties](#keyboard-shortcuts-and-focus) | `press` — no payload |
 | `h.checkbox` | Checkbox-style `NSButton`                                | `title: string`, `checked: boolean`; [keyboard properties](#keyboard-shortcuts-and-focus) | `change` — the new `boolean` state |
 | `h.slider`   | Continuous `NSSlider`                                    | `value: number` in `[0, 1]`, `accessibilityLabel: string`; [`focused`](#keyboard-shortcuts-and-focus) | `change` — the new position in `[0, 1]` |
+| `h.picker` | Single-selection `NSPopUpButton` | `options: readonly { value: string; title: string }[]`, `value: string`; [focus properties](#keyboard-shortcuts-and-focus) | `change` — the selected option’s `value` |
 | `h.textField` | `NSTextField` | [Text properties](#editable-forms) | `edit`, `selectionChange`, `submit`, `focusChange` |
 | `h.searchField` | `NSSearchField` | Same | Same |
 | `h.secureField` | `NSSecureTextField` | Same | Same |
@@ -54,6 +55,19 @@ In the `ChangeStep` update, `1 + Math.round(position * 9)` turns the incoming po
 
 Supplying `checked` on a checkbox or `value` on a slider makes that input **controlled**: the model determines the displayed state. If `update` ignores a change, the renderer restores the model’s value; keep the new input by returning the corresponding model change. A slider value outside `[0, 1]` is an error, not a request to clamp it.
 
+## Choose one option
+
+```ts
+h.picker.prop("accessibilityLabel", "Priority")
+  .prop("options", [{ value: "low", title: "Low" }, { value: "high", title: "High" }])
+  .prop("value", model.priority)
+  .on("change", value => Message.Priority({ value }))
+```
+
+Each option needs a unique `value`; its `title` is the text AppKit displays. A model value with no matching option clears the selection. Omit `value` to let AppKit own the selection. For a controlled picker, checkbox, or text input, ignoring the event (including returning `undefined`) or omitting the handler restores the model value after the event, even when there is no render.
+
+There is no HTML `form.reset()` equivalent here: AppKit has no form element, default-value attributes, or reset event. Implement a Reset button or shortcut that sends a message setting your model’s values; the renderer updates the native controls from that model.
+
 ## Keyboard shortcuts and focus
 
 These properties require both the TypeScript adapter and the Swift host at version 0.2.0.
@@ -85,6 +99,8 @@ h.textField.prop("value", model.name).prop("placeholder", "Contact name")
 `edit` carries `{ value: string, selection: { start, end }, composing: boolean }`. Offsets are UTF-16, the units of `String.slice`, with an exclusive end. `.on("selectionChange", ...)` reports the same range when the user moves the caret or selects text. Set `selection` to request a range; it is clamped to the text length and waits for an editor if necessary. Do not bind a new selection on each redraw unless you intend to move it.
 
 If `value` is present, accept an edit by returning the new string in your model. Leaving the model unchanged restores the previous value and selection. Avoid final validation while `composing` is true: marked text belongs to the system input method. The host leaves it alone and reconciles after the final unmarked edit. `readOnly` prevents typing but allows selection and copy where the native control permits it; `disabled` removes interaction. `placeholder` is a hint, not a replacement for a label. `submit` carries the current string on Return in single-line fields; Return inserts a newline in `textArea`, and ⌘Return submits it.
+
+Starting with 0.2.1, when the model normalizes the edited string, the host maps both UTF-16 selection endpoints using the unchanged prefix and suffix. A rejected edit restores its original selection; if the model later accepts that same edit, the host restores the edit’s selection.
 
 **A secure field masks the display, not your application's messages or model.** Its handler receives the actual string. The example wraps it in `Redacted.make(value)` before creating the edit message, uses `Schema.RedactedFromValue(Schema.String)` in **both** the message and model schemas, and calls `Redacted.value` only to set the native field's `value`. The MessageLog wire encoder then replaces both occurrences with redaction markers. Never log the raw edit payload; redaction is not encryption or memory erasure.
 

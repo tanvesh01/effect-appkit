@@ -97,7 +97,7 @@ function isInput(tag: string): tag is "textField" | "searchField" | "secureField
   return tag === "textField" || tag === "searchField" || tag === "secureField" || tag === "textArea"
 }
 function isFocusable(tag: string) {
-  return tag === "button" || tag === "checkbox" || tag === "slider" || isInput(tag)
+  return tag === "button" || tag === "checkbox" || tag === "slider" || tag === "picker" || isInput(tag)
 }
 type ButtonProps = FocusProps & { title: string; keyboardShortcut: KeyboardShortcut }
 
@@ -122,6 +122,9 @@ type Tags<Msg> = WorkspaceTags<Msg> & {
   readonly button: SizedControl<Msg, ButtonProps, FocusEvents & { press: undefined }>
   readonly checkbox: SizedControl<Msg, ButtonProps & { checked: boolean }, FocusEvents & { change: boolean }>
   readonly slider: SizedControl<Msg, FocusProps & { value: number }, FocusEvents & { change: number }>
+  readonly picker: SizedControl<Msg, FocusProps & {
+    options: ReadonlyArray<{ readonly value: string; readonly title: string }>; value: string
+  }, FocusEvents & { change: string }>
   readonly label: SizedControl<Msg, AccessibilityProps & { value: string; textStyle: TextStyle }, {}>
   readonly textField: Input<Msg>
   readonly searchField: Input<Msg>
@@ -145,6 +148,7 @@ export const vocabulary: View.Vocabulary<Elements> = {
     button: new View.ElementBuilder("button"),
     checkbox: new View.ElementBuilder("checkbox"),
     slider: new View.ElementBuilder("slider"),
+    picker: new View.ElementBuilder("picker"),
     label: new View.ElementBuilder("label")
   },
   textParents: ["stack", "row"]
@@ -200,12 +204,17 @@ type State = {
   observingFocus?: boolean
   send?: (name: string, payload?: unknown) => void
   textValue?: string
-  wanted?: boolean | number
-  actual?: boolean | number
+  wanted?: ControlValue
+  actual?: ControlValue
 }
+type ControlValue = boolean | number | string
 
 function isNormalized(value: unknown): value is number {
   return typeof value === "number" && value >= 0 && value <= 1
+}
+
+function validControlValue(kind: Kind, value: unknown): value is ControlValue {
+  return kind === "checkbox" ? typeof value === "boolean" : kind === "picker" ? typeof value === "string" : isNormalized(value)
 }
 
 /** Build one host per native root; all hierarchy mutations go through it. */
@@ -230,7 +239,7 @@ export function makeHost(bridge: Bridge): Renderer.Host<NativeNode> {
     siblings.splice(siblings.indexOf(node), 1)
     delete s.parent
   }
-  function writeControl(node: NativeNode, s: State, value: boolean | number) {
+  function writeControl(node: NativeNode, s: State, value: ControlValue) {
     if (s.actual === value) return
     bridge.__akSet(node, s.kind === "checkbox" ? "checked" : "value", String(value))
     s.actual = value
@@ -261,8 +270,7 @@ export function makeHost(bridge: Bridge): Renderer.Host<NativeNode> {
         s.send?.("press")
         return
       }
-      if (typeof payload !== "number" && typeof payload !== "boolean" ||
-        (s.kind === "checkbox" ? typeof payload !== "boolean" : !isNormalized(payload))) {
+      if (!validControlValue(s.kind, payload)) {
         throw new TypeError(`AppKit: invalid change payload on <${s.kind}>`)
       }
       s.actual = payload
@@ -309,7 +317,7 @@ export function makeHost(bridge: Bridge): Renderer.Host<NativeNode> {
     unmounting: () => bridge.__akWindowTitle(null),
     viewTransition: update => bridge.__akTransition(update),
     createElement(tag) {
-      if (!workspaceTag(tag) && !isCustom(tag) && !isInput(tag) && tag !== "stack" && tag !== "row" && tag !== "button" && tag !== "checkbox" && tag !== "slider" && tag !== "label") {
+      if (!workspaceTag(tag) && !isCustom(tag) && !isInput(tag) && tag !== "stack" && tag !== "row" && tag !== "button" && tag !== "checkbox" && tag !== "slider" && tag !== "picker" && tag !== "label") {
         throw new Error(`AppKit: unsupported element <${tag}>`)
       }
       return register(bridge.__akCreate(tag, ""), tag)
@@ -378,15 +386,23 @@ export function makeHost(bridge: Bridge): Renderer.Host<NativeNode> {
         bridge.__akSet(node, key, value ? "true" : "false")
         return
       }
-      if ((kind === "checkbox" && key === "checked") || (kind === "slider" && key === "value")) {
+      if (kind === "picker" && key === "options") {
+        bridge.__akSet(node, key, value === undefined ? "[]" : encodeProps(kind, value))
+        // Rebuilding the menu can change the native selection even when value didn't change.
+        delete s.actual
+        if (s.wanted !== undefined) writeControl(node, s, s.wanted)
+        return
+      }
+      if (kind === "checkbox" && key === "checked" || (kind === "slider" || kind === "picker") && key === "value") {
         if (value === undefined) {
           delete s.wanted
-        } else if (kind === "checkbox" && typeof value === "boolean" || kind === "slider" && isNormalized(value)) {
+        } else if (validControlValue(kind, value)) {
           s.wanted = value
         } else {
-          throw new TypeError(`AppKit: '${key}' must be ${kind === "checkbox" ? "a boolean" : "a number in [0, 1]"}`)
+          throw new TypeError(`AppKit: '${key}' must be ${kind === "checkbox" ? "a boolean" : kind === "picker" ? "a string" : "a number in [0, 1]"}`)
         }
-        writeControl(node, s, s.wanted ?? (kind === "checkbox" ? false : 0))
+        if (s.wanted !== undefined) writeControl(node, s, s.wanted)
+        else if (kind !== "picker") writeControl(node, s, kind === "checkbox" ? false : 0)
         updateListener(node, s)
         return
       }
@@ -433,7 +449,7 @@ export function makeHost(bridge: Bridge): Renderer.Host<NativeNode> {
       const s = state(node)
       if (workspaceTag(s.kind)) return workspaceEvents(bridge, node, s.kind, s.workspace ??= {}, handlers, dispatch, options)
       const event = isCustom(s.kind) ? "event" : s.kind === "button" ? "press" :
-        s.kind === "checkbox" || s.kind === "slider" ? "change" : undefined
+        s.kind === "checkbox" || s.kind === "slider" || s.kind === "picker" ? "change" : undefined
       for (const name in handlers) {
         if (name !== event && !(name === "focusChange" && isFocusable(s.kind)) &&
           !(isInput(s.kind) && (name === "edit" || name === "selectionChange" || name === "submit"))) {
