@@ -1,6 +1,6 @@
 {
   "name": "effect-appkit",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Render Effect UI components as native AppKit controls on macOS.",
   "license": "MIT",
   "repository": { "type": "git", "url": "git+https://github.com/tanvesh01/effect-appkit.git" },
