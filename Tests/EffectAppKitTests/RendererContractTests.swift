@@ -24,6 +24,9 @@ final class RendererContractTests: XCTestCase {
 
     func testFocusedKeyedButtonMovesAndHandlesSpaceOnce() async throws {
         _ = NSApplication.shared
+        let policy = NSApp.activationPolicy()
+        NSApp.setActivationPolicy(.regular)
+        defer { NSApp.setActivationPolicy(policy) }
         let view = try EffectAppKitView(script: script("keyed-focus"))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 360, height: 160), styleMask: [.titled], backing: .buffered, defer: false)
         window.contentView = view
