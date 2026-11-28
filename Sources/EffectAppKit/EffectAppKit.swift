@@ -157,6 +157,7 @@ private func bridgeError(_ message: String) {
 public final class EffectAppKitView: NSView {
     private let root = NativeNode.stack()
     private var context: JSContext?
+    private let serviceBridge = NativeServiceBridge()
     private var lastException: String?
     // Keep callbacks on the surface, never on an object exported into their JSContext.
     private var listeners: [NSObject: JSValue] = [:]
@@ -175,7 +176,7 @@ public final class EffectAppKitView: NSView {
     private var inspector: NativeInspector?
 #endif
 
-    public init(script: String, registrations: [NativeViewRegistration] = []) throws {
+    public init(script: String, registrations: [NativeViewRegistration] = [], services: [NativeAppService] = []) throws {
         var byName: [String: NativeViewRegistration] = [:]
         for registration in registrations {
             guard !registration.name.isEmpty else { throw ScriptFailure(message: "Empty AppKit registration name") }
@@ -197,6 +198,8 @@ public final class EffectAppKitView: NSView {
             NSLog("EffectAppKit: %@", message)
         }
         installBridge(in: context, registrations: byName)
+        do { try serviceBridge.install(services, in: context) }
+        catch { close(); throw error }
         context.evaluateScript(Self.bootstrap)
         if lastException == nil { context.evaluateScript(script) }
         if let lastException {
@@ -256,6 +259,7 @@ public final class EffectAppKitView: NSView {
         if let unmount = context.objectForKeyedSubscript("__akUnmount"), !unmount.isUndefined, !unmount.isNull {
             unmount.call(withArguments: [])
         }
+        serviceBridge.close()
 #if DEBUG
         inspector?.close()
         inspector = nil

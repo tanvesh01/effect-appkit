@@ -40,7 +40,10 @@ bun run demo:workspace
 
 [Travel Notebook Example](examples/kestrel/) opens **From Naples to the Alps**, a travel notebook with a checklist shared by the queue and the reader. Changes reset when you quit. Watch the [original Cap recording](docs/public/images/kestrel-workspace.mp4) or follow the [walkthrough](docs/docs/examples/kestrel-workspace.mdx).
 
-On this branch, `bun run demo:desktop` opens a second rendering of the same notebook: a TypeScript-authored split workspace with native menus, toolbar, reusable collections, reader and checklist. It needs **no custom registrations**. See the [workspace API](docs/docs/reference/workspace.mdx) and [TypeScript entry](examples/kestrel/desktop.ts).
+This checkout also includes two **unreleased** demos:
+
+- `bun run demo:form` opens a [TypeScript-authored form](src/form.ts) with [native editing and focus](docs/docs/reference/controls.mdx#editable-forms).
+- `bun run demo:desktop` opens a second [rendering of the notebook](examples/kestrel/desktop.ts): a TypeScript-authored split workspace with native menus, toolbar, reusable collections, reader and checklist. It needs **no custom registrations**. See the [workspace API](docs/docs/reference/workspace.mdx).
 
 For the smaller built-in controls example, follow the [counter quickstart](docs/docs/quickstart.mdx).
 
@@ -88,7 +91,7 @@ In a SwiftUI view's `body`, use `EffectAppKitSurface(script: script)`. The wrapp
 
 ## Bring your own native view
 
-Custom views are **leaves**: Effect UI owns their placement and model, while Swift owns everything inside them. They are registered on a surface, not globally. No renderer fork is needed.
+In the released `0.1.x` packages, custom views are **leaves**: Effect UI owns their placement while Swift owns everything inside them. The unreleased checkout also supports [native container registrations](docs/docs/guides/custom-views.mdx#native-containers-and-kept-children-unreleased): Swift supplies the shell and `defineNativeContainer` places renderer-managed children in it. Both registration types are per surface, not global.
 
 Declare the name and the JSON types in TypeScript, then use the factory inside your component's `view`:
 
@@ -109,7 +112,9 @@ swift run EffectCounter dist/presets.js
 
 Select **5**, then press **Count: 0** to add five. **Hide presets** removes the native view; showing it again creates a fresh instance with the current model.
 
-## Supported views and limits
+## Released 0.1.x views and current limits
+
+The published adapter has six built-in views:
 
 | TypeScript view | Native behavior |
 | --- | --- |
@@ -123,6 +128,8 @@ Select **5**, then press **Count: 0** to add five. **Hide presets** removes the 
 In the unreleased source, TypeScript can request focus on buttons, checkboxes and sliders, and declare native keyboard shortcuts on buttons and checkboxes. The [control reference](docs/docs/reference/controls.mdx#keyboard-shortcuts-and-focus) covers modifier keys, focus ownership and what stays in Swift. The published `0.1.x` packages do not expose these properties.
 
 There is no DOM, HTML/CSS mapping, or general browser environment. Unsupported elements and properties are errors, not inert views. The unreleased [workspace vocabulary](docs/docs/reference/workspace.mdx) adds native layout, collections, navigation, menus and input regions; this is not a full SwiftUI vocabulary.
+
+For opt-in HTTP streaming, durable Query persistence, app activity/connectivity, deep links and Back/Forward history, see the unreleased [native application services guide](docs/docs/guides/services.mdx). These require a Swift grant and an Effect layer, not ambient network or filesystem access.
 
 The released `0.1.x` adapter uses the preview in the install command above. This development checkout pins the UI runtime, kit, and inspector together at [`dec1ca9`](https://github.com/Effect-TS/ui/tree/dec1ca9f98b9ab7687cd962bf70e488607239fa3). Keep their lockfile entries in sync and exercise native rendering and MCP dispatch before upgrading.
 
