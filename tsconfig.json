@@ -10,5 +10,5 @@
     "noEmit": true,
     "skipLibCheck": true
   },
-  "include": ["src", "examples/kestrel/workspace.ts", "Tests/renderer.ts", "Tests/inspector.ts", "Tests/counter.native.ts"]
+  "include": ["src", "examples/kestrel/*.ts", "Tests/renderer.ts", "Tests/inspector.ts", "Tests/counter.native.ts"]
 }

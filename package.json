@@ -11,11 +11,11 @@
     "./testing": "./src/testing.ts",
     "./runtime": "./src/runtime.js"
   },
-  "files": ["src/appkit.ts", "src/devtools.ts", "src/native-inspection.ts", "src/testing.ts", "src/runtime.js"],
+  "files": ["src/appkit.ts", "src/devtools.ts", "src/native-inspection.ts", "src/workspace.ts", "src/testing.ts", "src/runtime.js"],
   "scripts": {
     "check": "tsc --noEmit",
     "devtools": "effect-ui-devtools",
-    "test": "bun run check && bun run bundle:counter && bun run bundle:presets && bun run bundle:form && bun run bundle:workspace && bun run bundle:renderer && bun run bundle:inspector && bun run bundle:native-test && swift test",
+    "test": "bun run check && bun run bundle:counter && bun run bundle:presets && bun run bundle:form && bun run bundle:workspace && bun run bundle:desktop && bun run bundle:renderer && bun run bundle:inspector && bun run bundle:native-test && swift test",
     "bundle:native-test": "mkdir -p dist && bun Tests/counter.native.ts > dist/counter.native.json",
     "bundle:inspector": "bun build Tests/inspector.ts --target=browser --format=iife --conditions=production --minify --outfile=dist/inspector.js",
     "bundle:form": "bun build src/form.ts --target=browser --format=iife --conditions=production --minify --outfile=dist/form.js",
@@ -23,6 +23,8 @@
     "bundle:renderer": "bun build Tests/renderer.ts --target=browser --format=iife --conditions=production --minify --outfile=dist/renderer.js",
     "bundle:workspace": "bun build examples/kestrel/workspace.ts --target=browser --format=iife --conditions=production --minify --outfile=dist/workspace.js",
     "demo:workspace": "bun run bundle:workspace && swift run EffectCounter dist/workspace.js",
+    "bundle:desktop": "bun build examples/kestrel/desktop.ts --target=browser --format=iife --conditions=production --minify --outfile=dist/desktop.js",
+    "demo:desktop": "bun run bundle:desktop && swift run EffectCounter dist/desktop.js",
     "bundle:presets": "bun build src/presets.ts --target=browser --format=iife --conditions=production --minify --outfile=dist/presets.js",
     "bundle:counter": "bun build src/counter.ts --target=browser --format=iife --conditions=production --minify --outfile=dist/counter.js"
   },

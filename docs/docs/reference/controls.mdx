@@ -11,8 +11,8 @@ Inside a component’s `view(h, model)`, use `h` to describe native elements. `.
 
 | Element      | AppKit view                                              | Properties                                                | Events                                  |
 | ------------ | -------------------------------------------------------- | --------------------------------------------------------- | --------------------------------------- |
-| `h.stack`    | Vertical `NSStackView`, aligned to the leading edge      | None                                                      | None                                    |
-| `h.row`      | Horizontal `NSStackView`, aligned on the vertical center | None                                                      | None                                    |
+| `h.stack`    | Vertical `NSStackView`, aligned to the leading edge      | [Workspace layout properties](./workspace.mdx)             | None                                    |
+| `h.row`      | Horizontal `NSStackView`, aligned on the vertical center | [Workspace layout properties](./workspace.mdx)             | None                                    |
 | `h.label`    | Read-only `NSTextField`                                  | `value: string`                                           | None                                    |
 | `h.button`   | `NSButton`                                               | `title: string`; [keyboard properties](#keyboard-shortcuts-and-focus) | `press` — no payload |
 | `h.checkbox` | Checkbox-style `NSButton`                                | `title: string`, `checked: boolean`; [keyboard properties](#keyboard-shortcuts-and-focus) | `change` — the new `boolean` state |
@@ -24,7 +24,7 @@ Inside a component’s `view(h, model)`, use `h` to describe native elements. `.
 
 ## Place views and text
 
-Only `stack` and `row` accept children. Pass a string directly to either for a read-only text field, or use `h.label.prop("value", text)` explicitly. Both layouts place children in the order you supply them, with 8 points between neighbors.
+`stack` and `row` accept a string child directly, or use `h.label.prop("value", text)` explicitly. Both place children in the order you supply them, with 8 points between neighbors by default. Other native containers and layout knobs are in the [workspace reference](./workspace.mdx).
 
 ```ts
 view: (h, model) => h.stack.children(
@@ -90,7 +90,7 @@ Controls, labels and stacks accept `accessibilityLabel`, `accessibilityHelp`, an
 
 ## What isn’t a control
 
-There is no generic HTML tag, attribute, CSS, or browser event layer. Unsupported elements, properties, and event names are errors. For an app-owned AppKit or SwiftUI control, [register a native leaf](../guides/custom-views.mdx) instead of inventing an `h` tag.
+There is no generic HTML tag, attribute, CSS, or browser event layer. Unsupported elements, properties, and event names are errors. For menus, navigation and desktop layouts, see [native workspace views](./workspace.mdx). For an app-owned AppKit or SwiftUI control, [register a native leaf](../guides/custom-views.mdx).
 
 ## Native attributes and ref Commands (unreleased)
 

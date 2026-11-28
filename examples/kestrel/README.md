@@ -1,6 +1,6 @@
 # Travel Notebook Example
 
-A native travel notebook with a shared checklist. [`workspace.ts`](workspace.ts) owns the trip data and handles messages; [`Native/`](Native/) renders the same model in the queue and the itinerary. The example uses the library’s public custom-view API.
+A native travel notebook with a shared checklist. [`notebook.ts`](notebook.ts) owns the data and updates. [`desktop.ts`](desktop.ts) composes the split panes, library, reader and checklist in TypeScript using built-in views (`bun run demo:desktop`, no registrations). [`workspace.ts`](workspace.ts) and [`Native/`](Native/) remain the custom SwiftUI rendering shown in the recording.
 
 Run these commands from the **repository root** on macOS with Bun and Xcode:
 
