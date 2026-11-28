@@ -6,7 +6,7 @@ Write a component in TypeScript using [Effect UI](https://github.com/Effect-TS/u
 
 ## Documentation website
 
-The [Holocron site](docs/) includes a [quickstart](docs/docs/quickstart.mdx), runnable examples, embedding and custom-view guides, an [Effect UI DevTools walkthrough](docs/docs/guides/devtools.mdx), and a [control reference](docs/docs/reference/controls.mdx). Its dependencies are isolated from the native library.
+The [documentation website](https://tanvesh01.github.io/effect-appkit/) includes a [quickstart](docs/docs/quickstart.mdx), the Kestrel example, embedding and custom-view guides, an [Effect UI DevTools walkthrough](docs/docs/guides/devtools.mdx), and a [control reference](docs/docs/reference/controls.mdx). To run the Holocron site locally:
 
 ```sh
 cd docs
@@ -53,7 +53,13 @@ DevTools is off by default and the native connection is compiled out of release 
 
 ## Use in another app
 
-1. Add this folder as a **local Swift package** in Xcode and link the `EffectAppKit` library product. For TypeScript, add the same directory as a local package (`bun add /path/to/effect-appkit`) alongside `effect@4.1.7`. If importing `@effect/ui` directly, install the **same pinned snapshot** as `package.json`; the snapshot isn't a normal npm release.
+1. In Xcode, choose **File → Add Package Dependencies**, enter `https://github.com/tanvesh01/effect-appkit.git`, select the exact version `0.1.0`, and link **EffectAppKit** to a macOS 14+ target. For TypeScript, install the matching release tarball and Effect UI snapshot:
+
+   ```sh
+   bun add https://github.com/tanvesh01/effect-appkit/releases/download/0.1.0/effect-appkit-0.1.0.tgz effect@4.1.7 'https://pkg.pr.new/Effect-TS/ui/@effect/ui@82a1750'
+   ```
+
+   The adapter uses an upstream preview, not a stable npm release of `@effect/ui`. A fresh install depends on that preview remaining available. Commit your lockfile.
 2. At the top of your TypeScript entry, `import "effect-appkit/runtime"` **before importing Effect modules**. JavaScriptCore does not include the browser UTF-8 globals that Effect initializes at import time. Import `component` and `start` from `effect-appkit`, define your component, and call `start(MyComponent, props)`. See the counter for a complete entry.
 3. Build the entry with `bun build src/main.ts --target=browser --format=iife --conditions=production --minify --outfile=dist/main.js`. Add `dist/main.js` to your app target's **Copy Bundle Resources**. Bundle only code you trust. The host is not a sandbox for downloaded scripts.
 4. Load the script once, then choose a surface:
@@ -112,4 +118,4 @@ The host interface upstream is experimental. This project pins [`@effect/ui` at 
 
 ## License
 
-[MIT](LICENSE). The Swift and TypeScript sources are available in this repository; the JavaScript package is not published to npm.
+[MIT](LICENSE). The [GitHub release](https://github.com/tanvesh01/effect-appkit/releases/tag/0.1.0) contains the matching Swift tag and TypeScript package.

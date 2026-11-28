@@ -9,16 +9,16 @@ prompt: |
 
 Your app needs two things: the `EffectAppKit` Swift library and a bundled JavaScript entry that calls `start`. Swift owns the surface’s lifetime; TypeScript owns the component’s model, messages, and updates. Bun is a build tool, not a process your app needs to launch.
 
-## 1. Link both sides locally
+## 1. Install the matching Swift and TypeScript packages
 
-In Xcode, add your local `effect-appkit` directory as a **local package** and link its **EffectAppKit** library product to your macOS app target. Set the deployment target to macOS 14 or later.
+In Xcode, choose **File → Add Package Dependencies**, enter `https://github.com/tanvesh01/effect-appkit.git`, and select **Exact Version: 0.1.0**. Link **EffectAppKit** to your macOS app target. Set the deployment target to macOS 14 or later.
 
-In your app’s JavaScript `package.json`, merge the following into `dependencies`. This example assumes `effect-appkit` and your app directory are siblings; adjust the `file:` path if not.
+In your app’s `package.json`, pin the matching TypeScript adapter and the Effect UI preview it uses:
 
 ```json
 {
   "dependencies": {
-    "effect-appkit": "file:../effect-appkit",
+    "effect-appkit": "https://github.com/tanvesh01/effect-appkit/releases/download/0.1.0/effect-appkit-0.1.0.tgz",
     "effect": "4.1.7",
     "@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@82a1750"
   }
@@ -26,6 +26,8 @@ In your app’s JavaScript `package.json`, merge the following into `dependencie
 ```
 
 Run `bun install --ignore-scripts` in the app directory and keep the resulting lockfile. The entry below imports `@effect/ui` directly, so declare it directly. The renderer uses a pinned [Effect UI snapshot](https://github.com/Effect-TS/ui/tree/82a1750ad26e2b18e321b9c8a56aea552f54197a), not an interchangeable npm release. Match the package’s pinned versions when updating the app.
+
+Fresh installs need the upstream preview to remain available. For local development of the adapter itself, you can instead use a local Swift package and `"effect-appkit": "file:../effect-appkit"` from a sibling directory.
 
 ## 2. Build a self-mounting entry
 

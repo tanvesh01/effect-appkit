@@ -2,7 +2,6 @@
   "name": "effect-appkit",
   "version": "0.1.0",
   "description": "Render Effect UI components as native AppKit controls on macOS.",
-  "private": true,
   "license": "MIT",
   "repository": { "type": "git", "url": "git+https://github.com/tanvesh01/effect-appkit.git" },
   "type": "module",
@@ -11,7 +10,7 @@
     ".": "./src/appkit.ts",
     "./runtime": "./src/runtime.js"
   },
-  "files": ["src"],
+  "files": ["src/appkit.ts", "src/devtools.ts", "src/runtime.js"],
   "scripts": {
     "check": "tsc --noEmit",
     "devtools": "effect-ui-devtools",
