@@ -122,6 +122,36 @@ final class EffectAppKitTests: XCTestCase {
     }
 
     @MainActor
+    func testWeatherSearchCanRetryWithoutChangingCityOrUnits() async throws {
+        struct Draft: Decodable { let initialCity: String }
+        struct Search: Encodable { let city: String; let fahrenheit: Bool }
+        struct Request: Decodable, Equatable { let city: String; let fahrenheit: Bool; let request: Int }
+        var submit: (@MainActor (Search) -> Void)?
+        var current: Request?
+        let search = NativeViewRegistration(name: "WeatherSearch", make: { (draft: Draft, emit: @escaping @MainActor (Search) -> Void) -> NSTextField in
+            submit = emit
+            return NSTextField(string: draft.initialCity)
+        }, update: { _, _ in })
+        let report = NativeViewRegistration(name: "WeatherReport", make: { (request: Request, _: @escaping @MainActor (String) -> Void) -> NSTextField in
+            current = request
+            return NSTextField(labelWithString: request.city)
+        }, update: { field, request in
+            current = request
+            field.stringValue = request.city
+        })
+        _ = NSApplication.shared
+        let view = try EffectAppKitView(script: exampleScript("weather"), registrations: [search, report])
+        defer { view.close() }
+        let send = try XCTUnwrap(submit)
+        let retry = Search(city: "  Tokyo  ", fahrenheit: true)
+        send(Search(city: "   ", fahrenheit: false))
+        send(retry)
+        try await waitFor { current == Request(city: "Tokyo", fahrenheit: true, request: 1) }
+        send(retry)
+        try await waitFor { current == Request(city: "Tokyo", fahrenheit: true, request: 2) }
+    }
+
+    @MainActor
     func testUnregisteredCustomViewNamesTheMissingRegistration() throws {
         _ = NSApplication.shared
         let script = try exampleScript("presets")

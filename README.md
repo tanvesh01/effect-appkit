@@ -2,7 +2,7 @@
 
 Write a component in TypeScript using [Effect UI](https://github.com/Effect-TS/ui). Run its model, updates, and effects in JavaScriptCore and render its view with actual macOS controls. SwiftUI can embed the same AppKit surface. No web view, React Native, or Node process runs in the app.
 
-![Effect Counter demo with a native checkbox and step-size slider](examples/counter.png)
+[![Weather Desk: a native city search form and three-day forecast](docs/public/images/weather-desk.png)](docs/docs/examples/weather-desk.mdx)
 
 ## Documentation website
 
@@ -16,7 +16,7 @@ bun run dev
 
 To serve the production build locally, run `bun run build` followed by `bun run start`. Neither command publishes the site.
 
-## Run the example
+## Run the examples
 
 From this directory on a Mac with Xcode and Bun installed:
 
@@ -28,7 +28,14 @@ swift run EffectCounter dist/counter.js
 
 Drag the slider to set a step from 1 to 10. Select **Count down** to subtract instead of add, then click the count button. All three controls send messages to the TypeScript [`Counter`](src/counter.ts); AppKit displays the resulting model.
 
-`bun run test` type-checks TypeScript, builds both example bundles, and runs the native Swift package tests. The GitHub Actions workflow runs that same command on macOS. SwiftPM itself does not fetch JavaScript tooling or bundle TypeScript.
+For a complete form and live network-backed view, try [Weather Desk](docs/docs/examples/weather-desk.mdx):
+
+```sh
+bun run bundle:weather
+swift run EffectCounter dist/weather.js
+```
+
+`bun run test` type-checks TypeScript, builds the example bundles, and runs the native Swift package tests. The GitHub Actions workflow runs that same command on macOS. SwiftPM itself does not fetch JavaScript tooling or bundle TypeScript.
 
 ## Use in another app
 

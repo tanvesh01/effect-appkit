@@ -20,14 +20,18 @@ private enum EffectCounter {
         let app = NSApplication.shared
         do {
             let url = URL(fileURLWithPath: CommandLine.arguments[1])
-            let surface = try EffectAppKitView(script: String(contentsOf: url, encoding: .utf8), registrations: [presetPicker])
+            let isWeather = url.deletingPathExtension().lastPathComponent == "weather"
+            let surface = try EffectAppKitView(script: String(contentsOf: url, encoding: .utf8),
+                                               registrations: [presetPicker, weatherSearch, weatherReport])
             let delegate = Delegate(surface: surface)
             app.delegate = delegate
             app.setActivationPolicy(.regular)
-            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 360, height: 180),
+            let size = isWeather ? NSSize(width: 560, height: 590) : NSSize(width: 360, height: 180)
+            let window = NSWindow(contentRect: NSRect(origin: .zero, size: size),
                                   styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
             window.isReleasedWhenClosed = false
-            window.title = "Effect \(url.deletingPathExtension().lastPathComponent.capitalized)"
+            if isWeather { window.contentMinSize = NSSize(width: 520, height: 550) }
+            window.title = isWeather ? "Weather Desk" : "Effect \(url.deletingPathExtension().lastPathComponent.capitalized)"
             window.contentView = surface
             window.center()
             window.makeKeyAndOrderFront(nil)
