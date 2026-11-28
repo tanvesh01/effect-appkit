@@ -2,20 +2,22 @@ import "effect-appkit/runtime"
 import * as Command from "@effect/ui/Command"
 import * as UiSchema from "@effect/ui/UiSchema"
 import { Focus, component, ref, start } from "effect-appkit"
+import * as Redacted from "effect/Redacted"
 import * as Schema from "effect/Schema"
 
 const notes = ref("notes")
+const Secret = Schema.RedactedFromValue(Schema.String)
 const Message = UiSchema.TaggedEnum({
   Name: { value: Schema.String, composing: Schema.Boolean }, Search: { value: Schema.String },
-  Secret: { value: Schema.String }, Notes: { value: Schema.String },
+  Secret: { value: Secret }, Notes: { value: Schema.String },
   Focus: { active: Schema.Boolean }, Selection: { start: Schema.Int, end: Schema.Int },
   Lock: { locked: Schema.Boolean }, Save: {}, Cancel: {}, EditNotes: {}, NotesFocus: { ok: Schema.Boolean }
 })
-const initial = { name: "Ada", search: "", secret: "", notes: "", locked: false, active: false, start: 0, end: 0, status: "Ready" }
+const initial = { name: "Ada", search: "", secret: Redacted.make(""), notes: "", locked: false, active: false, start: 0, end: 0, status: "Ready" }
 const initialNameSelection = { start: 0, end: initial.name.length }
 const Form = component({
   name: "ContactForm",
-  model: Schema.Struct({ name: Schema.String, search: Schema.String, secret: Schema.String, notes: Schema.String,
+  model: Schema.Struct({ name: Schema.String, search: Schema.String, secret: Secret, notes: Schema.String,
     locked: Schema.Boolean, active: Schema.Boolean, start: Schema.Int, end: Schema.Int, status: Schema.String }),
   message: Message
 }).make({
@@ -46,8 +48,8 @@ const Form = component({
       .prop("placeholder", "Find a contact").prop("tabOrder", 3).prop("value", m.search).prop("disabled", m.locked)
       .on("edit", ({ value }) => Message.Search({ value })),
     h.secureField.prop("accessibilityIdentifier", "code").prop("accessibilityLabel", "Access code")
-      .prop("placeholder", "Access code").prop("tabOrder", 2).prop("value", m.secret)
-      .on("edit", ({ value }) => Message.Secret({ value })),
+      .prop("placeholder", "Access code").prop("tabOrder", 2).prop("value", Redacted.value(m.secret))
+      .on("edit", ({ value }) => Message.Secret({ value: Redacted.make(value) })),
     h.textArea.ref(notes).prop("accessibilityIdentifier", "notes").prop("accessibilityLabel", "Notes")
       .prop("placeholder", "Notes").prop("value", m.notes).prop("readOnly", m.locked)
       .on("edit", ({ value }) => Message.Notes({ value })).on("submit", Message.Save()),
