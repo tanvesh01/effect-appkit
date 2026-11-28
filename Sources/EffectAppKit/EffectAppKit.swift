@@ -71,6 +71,9 @@ private struct KeyboardShortcut: Decodable {
 private final class NativeNode: NSObject, EffectAppKitNodeExport {
     private let builtin: NSView?
     let registration: NativeViewRegistration?
+    let slot: NSStackView?
+    // Core applies attributes before props, which create the app-owned view.
+    private var initialAttributes: [String: String] = [:]
     var mounted: MountedNativeView?
     var isMounting = false
     // AppKit may temporarily detach arranged subviews. Keep the bridge's logical ancestry.
@@ -84,6 +87,7 @@ private final class NativeNode: NSObject, EffectAppKitNodeExport {
     init(_ view: NSView, isCheckbox: Bool = false) {
         self.builtin = view
         self.registration = nil
+        self.slot = nil
         self.isCheckbox = isCheckbox
         super.init()
         view.translatesAutoresizingMaskIntoConstraints = false
@@ -91,9 +95,25 @@ private final class NativeNode: NSObject, EffectAppKitNodeExport {
 
     init(_ registration: NativeViewRegistration) {
         self.registration = registration
+        self.slot = registration.isContainer ? Self.stack() : nil
         self.builtin = nil
         self.isCheckbox = false
         super.init()
+    }
+
+    func attribute(_ key: String, _ value: String?) {
+        guard let view else { initialAttributes[key] = value; return }
+        switch key {
+        case "data-testid": view.identifier = value.map { NSUserInterfaceItemIdentifier($0) }
+        case "accessibilityIdentifier": view.setAccessibilityIdentifier(value)
+        case "toolTip": view.toolTip = value
+        default: bridgeError("Unsupported native attribute: \(key)")
+        }
+    }
+
+    func applyInitialAttributes() {
+        for (key, value) in initialAttributes { attribute(key, value) }
+        initialAttributes.removeAll()
     }
 
     func descends(from ancestor: NativeNode) -> Bool {
@@ -137,6 +157,10 @@ public final class EffectAppKitView: NSView {
     private let navigation = FormNavigation()
     private var pendingFocus: NativeNode?
     fileprivate var requestingResponder: NSView?
+    private var headTitle: String?
+    private weak var titleWindow: NSWindow?
+    private var previousTitle: String?
+    private var appliedTitle: String?
     private var nextTimer = 0
     private var timers: [Int: (source: DispatchSourceTimer, callback: JSValue)] = [:]
 #if DEBUG
@@ -176,18 +200,48 @@ public final class EffectAppKitView: NSView {
     @available(*, unavailable)
     public required init?(coder: NSCoder) { fatalError("Use init(script:)") }
 
+    /// Replaces the live `start` root's complete props after decoding with its Effect schema.
+    public func updateProps<Props: Encodable>(_ props: Props) throws {
+        try updateProps(json: JSONEncoder().encode(props))
+    }
+
+    public func updateProps(json: Data) throws {
+        guard let context, let update = context.objectForKeyedSubscript("__akSetRootProps"), !update.isUndefined else {
+            throw ScriptFailure(message: "No running Effect AppKit root accepts props")
+        }
+        guard let text = String(data: json, encoding: .utf8) else { throw ScriptFailure(message: "Expected UTF-8 JSON props") }
+        lastException = nil
+        update.call(withArguments: [text])
+        if let lastException { throw ScriptFailure(message: lastException) }
+    }
+
     public override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
+        applyWindowTitle()
         navigation.attach(context == nil ? nil : self)
         if let pendingFocus { DispatchQueue.main.async { [weak self, weak pendingFocus] in
             if let control = pendingFocus?.focusView { self?.applyPendingFocus(to: control) }
         } }
     }
 
+    private func applyWindowTitle() {
+        if titleWindow !== window || headTitle == nil {
+            if let titleWindow, titleWindow.title == appliedTitle, let previousTitle { titleWindow.title = previousTitle }
+            titleWindow = nil
+            previousTitle = nil
+            appliedTitle = nil
+        }
+        guard let window, let headTitle else { return }
+        if titleWindow == nil { previousTitle = window.title; titleWindow = window }
+        if headTitle != appliedTitle { window.title = headTitle; appliedTitle = headTitle }
+    }
+
     /// Unmounts the component while its bridge still exists, then releases the runtime.
     public func close() {
         guard let context else { return }
         self.context = nil // Consume ownership before calling back into JavaScript.
+        headTitle = nil
+        applyWindowTitle()
         pendingFocus = nil
         navigation.attach(nil)
         resignFocus(in: root)
@@ -276,18 +330,12 @@ public final class EffectAppKitView: NSView {
         if let view = node.view { resignFocus(in: view) }
         navigation.invalidateOrder()
         node.parent = nil
-        if node.registration != nil {
-            if customNodes.remove(node) != nil { dismantle(node) }
-            return
-        }
-        guard let view = node.view else { return }
-        if view is NSStackView {
-            let descendants = customNodes.filter { $0.descends(from: node) }
-            // Invalidate the whole subtree before calling any app-owned dismantlers.
-            customNodes.subtract(descendants)
-            for child in descendants { dismantle(child) }
-        }
-        view.removeFromSuperview()
+        // Include nested registrations even when the shell isn't an NSStackView.
+        let removed = customNodes.filter { $0 === node || $0.descends(from: node) }
+        customNodes.subtract(removed)
+        let view = node.view
+        for child in removed { dismantle(child) }
+        view?.removeFromSuperview()
     }
 
     // Effect UI may catch a renderer exception before it reaches JSContext.exceptionHandler.
@@ -308,14 +356,19 @@ public final class EffectAppKitView: NSView {
                 guard !node.isMounting else { return bridgeError("Reentrant mount of custom:\(registration.name)") }
                 node.isMounting = true
                 defer { node.isMounting = false }
-                let mounted = try registration.mount(data) { [weak self, weak node] payload in
+                let mounted = try registration.mount(data, node.slot) { [weak self, weak node] payload in
                     guard let self, self.context != nil, let node, self.customNodes.contains(node) else { return }
                     self.listeners[node]?.call(withArguments: [payload])
                 }
                 // App code can close the surface while constructing its view.
                 guard customNodes.contains(node) else { mounted.dismantle(); return }
+                if let slot = node.slot, slot !== mounted.view && !slot.isDescendant(of: mounted.view) {
+                    mounted.dismantle()
+                    return registrationError("Container \(registration.name) must contain its renderer-managed stack")
+                }
                 mounted.view.translatesAutoresizingMaskIntoConstraints = false
                 node.mounted = mounted
+                node.applyInitialAttributes()
             }
         } catch {
             registrationError("Invalid props for custom:\(registration.name): \(error)")
@@ -338,9 +391,14 @@ public final class EffectAppKitView: NSView {
             if let view = node.focusView { self?.navigation.watch(view, enabled) }
         } as @convention(block) (NativeNode, Bool) -> Void)
         bind("__akCreate", { [weak self] (kind: String, value: String) -> NSObject? in
-            if kind.hasPrefix("custom:") {
-                guard let registration = registrations[String(kind.dropFirst("custom:".count))] else {
+            let container = kind.hasPrefix("container:")
+            if container || kind.hasPrefix("custom:") {
+                guard let registration = registrations[String(kind.dropFirst(container ? "container:".count : "custom:".count))] else {
                     self?.registrationError("Unregistered custom AppKit node: \(kind)")
+                    return nil
+                }
+                guard registration.isContainer == container else {
+                    self?.registrationError("Leaf/container registration mismatch: \(kind)")
                     return nil
                 }
                 guard let self else { return nil }
@@ -376,7 +434,7 @@ public final class EffectAppKitView: NSView {
             }
         } as @convention(block) (String, String) -> NSObject?)
         bind("__akInsert", { [weak self] (parent: NativeNode, node: NativeNode, anchor: JSValue) in
-            guard parent.registration == nil, let stack = parent.view as? NSStackView else { return bridgeError("Only a stack can contain children") }
+            guard let stack = parent.slot ?? (parent.registration == nil ? parent.view as? NSStackView : nil) else { return bridgeError("Node has no child slot") }
             guard let view = node.view else { return bridgeError("Custom AppKit node requires props before insertion") }
             guard node !== parent, !parent.descends(from: node) else { return bridgeError("Cannot insert an ancestor") }
             if anchor.isNull || anchor.isUndefined {
@@ -395,6 +453,54 @@ public final class EffectAppKitView: NSView {
             self?.navigation.invalidateOrder()
             if let pending = self?.pendingFocus?.focusView { self?.applyPendingFocus(to: pending) }
         } as @convention(block) (NativeNode, NativeNode, JSValue) -> Void)
+        bind("__akDetach", { [weak self] (node: NativeNode) in
+            if let view = node.view { self?.resignFocus(in: view); view.removeFromSuperview() }
+            node.parent = nil
+        } as @convention(block) (NativeNode) -> Void)
+        bind("__akAttribute", { (node: NativeNode, key: String, value: JSValue) in
+            node.attribute(key, value.isNull ? nil : value.toString())
+        } as @convention(block) (NativeNode, String, JSValue) -> Void)
+        bind("__akWindowTitle", { [weak self] (title: JSValue) in
+            self?.headTitle = title.isNull ? nil : title.toString()
+            self?.applyWindowTitle()
+        } as @convention(block) (JSValue) -> Void)
+        bind("__akTransition", { [weak self] (update: JSValue) in
+            if let self, self.window != nil, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+                self.root.wantsLayer = true
+                let fade = CATransition()
+                fade.type = .fade
+                fade.duration = 0.18
+                self.root.layer?.add(fade, forKey: kCATransition)
+            }
+            update.call(withArguments: [])
+        } as @convention(block) (JSValue) -> Void)
+        bind("__akMeasure", { [weak self] (node: NativeNode) -> NSDictionary? in
+            guard let self, let view = node.view, self.window != nil, view.isDescendant(of: self) else { return nil }
+            self.window?.contentView?.layoutSubtreeIfNeeded()
+            let rect = self.convert(view.bounds, from: view)
+            return ["x": rect.minX, "y": rect.minY, "width": rect.width, "height": rect.height]
+        } as @convention(block) (NativeNode) -> NSDictionary?)
+        bind("__akAction", { [weak self] (node: NativeNode, action: String) -> Bool in
+            guard let self, let view = node.view, let window = view.window, view.isDescendant(of: self) else { return false }
+            @MainActor func focused() -> Bool {
+                if window.firstResponder === view { return true }
+                if let control = view as? NSControl, let editor = control.currentEditor() { return window.firstResponder === editor }
+                return false
+            }
+            switch action {
+            case "focus":
+                self.requestingResponder = view as? NSControl
+                defer { self.requestingResponder = nil }
+                return view.acceptsFirstResponder && window.makeFirstResponder(view) && focused()
+            case "blur": return focused() && window.makeFirstResponder(nil)
+            case "scrollIntoView":
+                guard view.enclosingScrollView != nil else { return false }
+                window.contentView?.layoutSubtreeIfNeeded()
+                view.scrollToVisible(view.bounds)
+                return true
+            default: return false
+            }
+        } as @convention(block) (NativeNode, String) -> Bool)
         bind("__akRemove", { [weak self] (node: NativeNode) in
             self?.remove(node)
         } as @convention(block) (NativeNode) -> Void)
