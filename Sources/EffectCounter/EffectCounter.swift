@@ -41,12 +41,12 @@ private enum EffectCounter {
             let example = url.deletingPathExtension().lastPathComponent
             let isWorkspace = example == "workspace"
             let surface = try EffectAppKitView(script: String(contentsOf: url, encoding: .utf8),
-                                               registrations: [presetPicker, workspaceRegistration])
+                                               registrations: example == "desktop" ? [] : [presetPicker, workspaceRegistration])
             let delegate = Delegate(surface: surface)
             app.delegate = delegate
             app.setActivationPolicy(.regular)
             let screen = NSScreen.main?.visibleFrame.size ?? NSSize(width: 1280, height: 780)
-            let size = isWorkspace ? NSSize(width: min(1440, screen.width - 24), height: min(810, screen.height - 24)) :
+            let size = (isWorkspace || example == "desktop") ? NSSize(width: min(1440, screen.width - 24), height: min(810, screen.height - 24)) :
                 NSSize(width: 360, height: example == "form" ? 380 : 180)
             var mask: NSWindow.StyleMask = [.titled, .closable, .resizable, .miniaturizable]
             if isWorkspace { mask.insert(.fullSizeContentView) }

@@ -83,6 +83,13 @@ private final class NativeNode: NSObject, EffectAppKitNodeExport {
     var input: FormInput?
     var focusView: NSView? { input?.responder ?? view }
     var wantsFocus = false
+    var fillsSurface = false
+    var sizeConstraints: [NSLayoutConstraint] = []
+
+    func detachFromContainer() {
+        guard let view else { return }
+        (parent?.view as? WorkspaceContainer)?.removeWorkspaceChild(view)
+    }
 
     init(_ view: NSView, isCheckbox: Bool = false) {
         self.builtin = view
@@ -126,7 +133,7 @@ private final class NativeNode: NSObject, EffectAppKitNodeExport {
     }
 
     static func stack(_ orientation: NSUserInterfaceLayoutOrientation = .vertical) -> NSStackView {
-        let stack = NSStackView()
+        let stack = WorkspaceStack()
         stack.translatesAutoresizingMaskIntoConstraints = false
         stack.orientation = orientation
         stack.alignment = orientation == .horizontal ? .centerY : .leading
@@ -166,6 +173,7 @@ public final class EffectAppKitView: NSView {
     private var timers: [Int: (source: DispatchSourceTimer, callback: JSValue)] = [:]
 #if DEBUG
     private var devTools = AppKitDevTools()
+    private var inspector: NativeInspector?
 #endif
 
     public init(script: String, registrations: [NativeViewRegistration] = [], services: [NativeAppService] = []) throws {
@@ -253,6 +261,8 @@ public final class EffectAppKitView: NSView {
         }
         serviceBridge.close()
 #if DEBUG
+        inspector?.close()
+        inspector = nil
         devTools?.close()
         devTools = nil
 #endif
@@ -261,6 +271,10 @@ public final class EffectAppKitView: NSView {
         for case let control as NSControl in listeners.keys {
             control.action = nil
             control.target = nil
+        }
+        for case let node as NativeNode in listeners.keys {
+            (node.view as? WorkspaceEventSource)?.emit = nil
+            (node.view as? WorkspaceInputArea)?.events = []
         }
         listeners.removeAll()
         // Also clean up detached nodes (e.g. a script that threw before inserting them).
@@ -333,6 +347,7 @@ public final class EffectAppKitView: NSView {
             self.pendingFocus = nil
         }
         if let view = node.view { resignFocus(in: view) }
+        node.detachFromContainer()
         navigation.invalidateOrder()
         node.parent = nil
         // Include nested registrations even when the shell isn't an NSStackView.
@@ -386,6 +401,14 @@ public final class EffectAppKitView: NSView {
         }
 #if DEBUG
         devTools?.install(bind)
+        if devTools?.dispatch == true {
+            let inspector = NativeInspector(live: root)
+            inspector.install(bind) { value in
+                guard let node = value.toObject() as? NativeNode, let view = node.view else { return nil }
+                return (view, node.focusView ?? view)
+            }
+            self.inspector = inspector
+        }
 #endif
         bind("__akRoot", NativeNode(root))
         navigation.focusChange = { [weak self] view, focused in
@@ -409,6 +432,11 @@ public final class EffectAppKitView: NSView {
                 guard let self else { return nil }
                 let node = NativeNode(registration)
                 self.customNodes.insert(node)
+                return node
+            }
+            if let view = WorkspaceLayout.make(kind) {
+                let node = NativeNode(view)
+                node.fillsSurface = kind == "desktop"
                 return node
             }
             switch kind {
@@ -439,27 +467,32 @@ public final class EffectAppKitView: NSView {
             }
         } as @convention(block) (String, String) -> NSObject?)
         bind("__akInsert", { [weak self] (parent: NativeNode, node: NativeNode, anchor: JSValue) in
-            guard let stack = parent.slot ?? (parent.registration == nil ? parent.view as? NSStackView : nil) else { return bridgeError("Node has no child slot") }
+            guard let container = parent.slot ?? (parent.registration == nil ? parent.view : nil) else { return bridgeError("Node has no child slot") }
             guard let view = node.view else { return bridgeError("Custom AppKit node requires props before insertion") }
             guard node !== parent, !parent.descends(from: node) else { return bridgeError("Cannot insert an ancestor") }
-            if anchor.isNull || anchor.isUndefined {
-                view.removeFromSuperview()
-                stack.addArrangedSubview(view)
-            } else {
-                guard let before = anchor.toObject() as? NativeNode, let beforeView = before.view, beforeView.superview === stack else {
-                    return bridgeError("Insertion anchor is not a child of this stack")
-                }
+            let before = anchor.toObject() as? NativeNode
+            if !anchor.isNull && !anchor.isUndefined {
+                guard let before, before.parent === parent, before.view != nil else { return bridgeError("Invalid insertion reference") }
                 if before === node { return }
-                view.removeFromSuperview()
-                guard let index = stack.arrangedSubviews.firstIndex(of: beforeView) else { return bridgeError("Invalid insertion anchor") }
-                stack.insertArrangedSubview(view, at: index)
+            }
+            node.detachFromContainer()
+            view.removeFromSuperview()
+            do { try WorkspaceLayout.insert(view, into: container, before: before?.view) }
+            catch { return bridgeError(error.localizedDescription) }
+            if node.fillsSurface, let self, container === self.root {
+                NSLayoutConstraint.activate([view.widthAnchor.constraint(equalTo: self.widthAnchor),
+                                             view.heightAnchor.constraint(equalTo: self.heightAnchor)])
             }
             node.parent = parent
             self?.navigation.invalidateOrder()
             if let pending = self?.pendingFocus?.focusView { self?.applyPendingFocus(to: pending) }
         } as @convention(block) (NativeNode, NativeNode, JSValue) -> Void)
         bind("__akDetach", { [weak self] (node: NativeNode) in
-            if let view = node.view { self?.resignFocus(in: view); view.removeFromSuperview() }
+            if let view = node.view {
+                self?.resignFocus(in: view)
+                node.detachFromContainer()
+                view.removeFromSuperview()
+            }
             self?.navigation.invalidateOrder()
             node.parent = nil
         } as @convention(block) (NativeNode) -> Void)
@@ -516,6 +549,15 @@ public final class EffectAppKitView: NSView {
                 guard key == "props" else { return bridgeError("Unsupported custom AppKit property: \(key)") }
                 self?.setCustomProps(value, node: node, registration: registration)
                 return
+            }
+            if let view = node.view {
+                do {
+                    if key == "size" { try WorkspaceLayout.size(value, view: view, replacing: &node.sizeConstraints); return }
+                    if try WorkspaceLayout.set(key, json: value, view: view) { return }
+                } catch {
+                    self?.registrationError("AppKit property '\(key)': \(error.localizedDescription)")
+                    return
+                }
             }
             if node.input?.set(key, value) == true { return }
             guard let control = node.focusView else { return bridgeError("Missing native control") }
@@ -589,6 +631,20 @@ public final class EffectAppKitView: NSView {
                 control.action = node.isCheckbox || control is NSSlider ? #selector(EffectAppKitView.changed(_:)) : #selector(EffectAppKitView.pressed(_:))
             }
         } as @convention(block) (NativeNode, JSValue) -> Void)
+        bind("__akWorkspaceEvents", { [weak self] (node: NativeNode, names: String, callback: JSValue) in
+            guard let self, let source = node.view as? WorkspaceEventSource else { return bridgeError("This workspace view does not emit events") }
+            if callback.isNull || callback.isUndefined {
+                self.listeners.removeValue(forKey: node)
+                source.emit = nil
+            } else {
+                self.listeners[node] = callback
+                source.emit = { [weak self, weak node] name, value in
+                    guard let self, self.context != nil, let node else { return }
+                    self.listeners[node]?.call(withArguments: [name, value])
+                }
+            }
+            (source as? WorkspaceInputArea)?.events = Set(names.split(separator: ",").map(String.init))
+        } as @convention(block) (NativeNode, String, JSValue) -> Void)
 
         bind("__akSchedule", { [weak self] (callback: JSValue, delay: Int, repeats: Bool) -> Int in
             self?.schedule(callback, delay: delay, repeats: repeats) ?? 0

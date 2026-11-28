@@ -1,5 +1,6 @@
 import AppKit
 import EffectAppKit
+import EffectAppKitTesting
 import XCTest
 
 final class EffectAppKitTests: XCTestCase {
@@ -70,7 +71,7 @@ final class EffectAppKitTests: XCTestCase {
         let ready = try await lines.next()
         let port = try XCTUnwrap(ready.flatMap(UInt16.init), "MCP server failed to start")
         // Mount synchronously on the main actor: no other surface can read these temporary settings.
-        func mount(_ mode: String) throws -> EffectAppKitView {
+        func mount(_ mode: String, bundle: String? = nil) throws -> EffectAppKitView {
             let keys = ["EFFECT_APPKIT_DEVTOOLS": mode, "EFFECT_APPKIT_DEVTOOLS_PORT": String(port)]
             let environment = ProcessInfo.processInfo.environment
             for (key, value) in keys { setenv(key, value, 1) }
@@ -79,7 +80,7 @@ final class EffectAppKitTests: XCTestCase {
                     if let old = environment[key] { setenv(key, old, 1) } else { unsetenv(key) }
                 }
             }
-            return try EffectAppKitView(script: script)
+            return try EffectAppKitView(script: bundle.map(exampleScript) ?? script)
         }
         let inspect = try mount("inspect")
         defer { inspect.close() }
@@ -90,6 +91,38 @@ final class EffectAppKitTests: XCTestCase {
         window.contentView = drive
         window.orderFront(nil)
         defer { window.orderOut(nil) }
+        let panel = try mount("dispatch", bundle: "inspector")
+        let meterWindow = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 360, height: 180),
+                                   styleMask: [.titled], backing: .buffered, defer: false)
+        meterWindow.contentView = panel
+        meterWindow.makeKeyAndOrderFront(nil)
+        defer { panel.close(); meterWindow.orderOut(nil) }
+        let driver = NativeTestDriver(root: panel)
+        try driver.insertText("native-test-edit", into: .init(role: .textField, id: "meter-code"))
+        let pick = try await lines.next()
+        XCTAssertEqual(pick, "pick")
+        guard pick == "pick" else { return }
+        panel.layoutSubtreeIfNeeded()
+        let meter = try XCTUnwrap(find(NSButton.self, in: panel) { $0.title == "Units: 0" })
+        let point = meter.convert(NSPoint(x: meter.bounds.midX, y: meter.bounds.midY), to: nil)
+        func mouse(_ type: NSEvent.EventType) throws -> NSEvent {
+            try XCTUnwrap(NSEvent.mouseEvent(with: type, location: point, modifierFlags: [.option, .shift],
+                                             timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: meterWindow.windowNumber,
+                                             context: nil, eventNumber: 1, clickCount: 1, pressure: 1))
+        }
+        NSApp.postEvent(try mouse(.leftMouseUp), atStart: false)
+        NSApp.sendEvent(try mouse(.leftMouseDown))
+        let history = try await lines.next()
+        XCTAssertEqual(history, "history")
+        guard history == "history" else { return }
+        XCTAssertTrue(meter.isHiddenOrHasHiddenAncestor)
+        XCTAssertEqual(meter.title, "Units: 7", "live tree must continue rendering while its historical copy is visible")
+        XCTAssertNotNil(find(NSButton.self, in: panel) { $0.title == "Units: 0" && !$0.isHiddenOrHasHiddenAncestor })
+        XCTAssertNotNil(find(NSGridView.self, in: panel) { !$0.isHiddenOrHasHiddenAncestor })
+        XCTAssertEqual(meterWindow.title, "Live meter")
+        let resume = try XCTUnwrap(find(NSButton.self, in: panel) { $0.title == "Resume live view" })
+        resume.performClick(nil)
+        XCTAssertFalse(meter.isHiddenOrHasHiddenAncestor)
         let finished = try await lines.next()
         XCTAssertEqual(finished, "close", "MCP client exited before dispatch completed")
         XCTAssertNotNil(find(NSButton.self, in: drive) { $0.title == "Count: -10" })

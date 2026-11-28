@@ -40,6 +40,8 @@ bun run demo:workspace
 
 [Travel Notebook Example](examples/kestrel/) opens **From Naples to the Alps**, a travel notebook with a checklist shared by the queue and the reader. Changes reset when you quit. Watch the [original Cap recording](docs/public/images/kestrel-workspace.mp4) or follow the [walkthrough](docs/docs/examples/kestrel-workspace.mdx).
 
+On this branch, `bun run demo:desktop` opens a second rendering of the same notebook: a TypeScript-authored split workspace with native menus, toolbar, reusable collections, reader and checklist. It needs **no custom registrations**. See the [workspace API](docs/docs/reference/workspace.mdx) and [TypeScript entry](examples/kestrel/desktop.ts).
+
 For the smaller built-in controls example, follow the [counter quickstart](docs/docs/quickstart.mdx).
 
 `bun run test` type-checks TypeScript, builds the example bundles, and runs the native Swift package tests. The GitHub Actions workflow runs that same command on macOS. SwiftPM itself does not fetch JavaScript tooling or bundle TypeScript.
@@ -60,9 +62,9 @@ EFFECT_APPKIT_DEVTOOLS=dispatch bun run demo:workspace
 
 Connect an HTTP MCP client to `http://127.0.0.1:4774/mcp`. Ask it to **find the `WorkspaceDemo` root, toggle the Courmayeur booking, verify the task’s `done` field changed, then restore it**. Or run `node examples/kestrel/check-workspace.mjs` against the running demo. No Accessibility permission or simulated clicks are needed.
 
-For read-only inspection, omit `--dispatch` and launch with `EFFECT_APPKIT_DEVTOOLS=inspect`. The timeline is also available at `http://127.0.0.1:4774`. To change ports, pass `--port N` to the server and `EFFECT_APPKIT_DEVTOOLS_PORT=N` to the app. Relaunch the app if the connection drops.
+For read-only inspection, omit `--dispatch` and launch with `EFFECT_APPKIT_DEVTOOLS=inspect`. The timeline is also available at `http://127.0.0.1:4774`. To change ports, pass `--port N` to the server and `EFFECT_APPKIT_DEVTOOLS_PORT=N` to the app. The transport reconnects with bounded log history; it never replays commands.
 
-DevTools is off by default and the native connection is compiled out of release builds. The server has no authentication: use it only on a trusted machine. Dispatch runs real updates and effects. State and logs cover Effect UI components; dispatch targets the mounted root only. Swift-local state, browser picking/time travel, and video capture are not part of this bridge.
+DevTools is off by default and its sockets are compiled out of release builds. Use only on a trusted machine: the loopback server has no authentication. Schema-checked dispatch targets a mounted component instance, **not** a native control. See the [inspector and native testing guide](docs/docs/guides/devtools.mdx) for native picking, finding, visual history, recording limits and the local `EffectAppKitTesting` Swift driver (`effect-appkit/testing` fixtures).
 
 ## Bundle and mount your component
 
@@ -120,7 +122,7 @@ Select **5**, then press **Count: 0** to add five. **Hide presets** removes the 
 
 In the unreleased source, TypeScript can request focus on buttons, checkboxes and sliders, and declare native keyboard shortcuts on buttons and checkboxes. The [control reference](docs/docs/reference/controls.mdx#keyboard-shortcuts-and-focus) covers modifier keys, focus ownership and what stays in Swift. The published `0.1.x` packages do not expose these properties.
 
-There is no DOM, HTML/CSS mapping, network client, or general browser environment. Provide any other APIs your own effects need. Unsupported elements and properties are errors, not inert views. Use this for small native surfaces; text editing, outline views, menus, navigation, and a full SwiftUI vocabulary are not implemented.
+There is no DOM, HTML/CSS mapping, or general browser environment. Unsupported elements and properties are errors, not inert views. The unreleased [workspace vocabulary](docs/docs/reference/workspace.mdx) adds native layout, collections, navigation, menus and input regions; this is not a full SwiftUI vocabulary.
 
 The released `0.1.x` adapter uses the preview in the install command above. This development checkout pins the UI runtime, kit, and inspector together at [`dec1ca9`](https://github.com/Effect-TS/ui/tree/dec1ca9f98b9ab7687cd962bf70e488607239fa3). Keep their lockfile entries in sync and exercise native rendering and MCP dispatch before upgrading.
 

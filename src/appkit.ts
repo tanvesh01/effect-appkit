@@ -10,6 +10,9 @@ import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 import * as Scope from "effect/Scope"
 import { type DevToolsBridge, hasDevTools, withDevTools } from "./devtools.js"
+import { type WorkspaceTags, type WorkspaceState, type WorkspaceBridge, type ViewSize, type StackProps, type TextStyle,
+  workspaceTags, workspaceTag, workspaceProp, workspaceContainer, workspaceEvents, updateWorkspaceListener } from "./workspace.js"
+export type { ViewSize, StackProps, TextStyle, CollectionRow, WorkspaceAction, PointerInput, KeyInput } from "./workspace.js"
 
 /** JavaScriptCore exports native objects, not indexes into a node registry. */
 export interface NativeNode { readonly _nativeNode: unique symbol }
@@ -20,7 +23,7 @@ function isCustom(tag: string): tag is CustomKind {
   return tag.startsWith("custom:") || tag.startsWith("container:")
 }
 
-export interface Bridge extends Partial<DevToolsBridge> {
+export interface Bridge extends Partial<DevToolsBridge>, WorkspaceBridge {
   readonly __akRoot: NativeNode
   __akCreate(kind: Kind, value: string): NativeNode
   __akInsert(parent: NativeNode, node: NativeNode, before: NativeNode | null): void
@@ -81,13 +84,13 @@ export type KeyboardShortcut = {
   readonly modifiers?: readonly (typeof shortcutModifiers[number])[]
 }
 type AccessibilityProps = { accessibilityLabel: string; accessibilityHelp: string; accessibilityIdentifier: string }
-type LayoutProps = AccessibilityProps & { accessibilityGroup: boolean }
+type LayoutProps = StackProps & AccessibilityProps & { accessibilityGroup: boolean }
 type FocusProps = AccessibilityProps & { focused: boolean; disabled: boolean; tabOrder: number }
 type FocusEvents = { focusChange: boolean }
 /** UTF-16 offsets, start inclusive and end exclusive (the same units as JS string.slice). */
 export type TextSelection = { readonly start: number; readonly end: number }
 export type TextEdit = { readonly value: string; readonly selection: TextSelection; readonly composing: boolean }
-type Input<Msg> = Control<Msg, FocusProps & {
+type Input<Msg> = SizedControl<Msg, FocusProps & {
   value: string; placeholder: string; selection: TextSelection; readOnly: boolean
 }, FocusEvents & { edit: TextEdit; selectionChange: TextSelection; submit: string }>
 function isInput(tag: string): tag is "textField" | "searchField" | "secureField" | "textArea" {
@@ -112,13 +115,14 @@ function encodeShortcut(value: unknown): string {
   return JSON.stringify({ key: value.key, modifiers: modifiers ?? [] })
 }
 
-type Tags<Msg> = {
+type SizedControl<Msg, Props, Events> = Control<Msg, Props & { size: ViewSize }, Events>
+type Tags<Msg> = WorkspaceTags<Msg> & {
   readonly stack: Layout<Msg>
   readonly row: Layout<Msg>
-  readonly button: Control<Msg, ButtonProps, FocusEvents & { press: undefined }>
-  readonly checkbox: Control<Msg, ButtonProps & { checked: boolean }, FocusEvents & { change: boolean }>
-  readonly slider: Control<Msg, FocusProps & { value: number }, FocusEvents & { change: number }>
-  readonly label: Control<Msg, AccessibilityProps & { value: string }, {}>
+  readonly button: SizedControl<Msg, ButtonProps, FocusEvents & { press: undefined }>
+  readonly checkbox: SizedControl<Msg, ButtonProps & { checked: boolean }, FocusEvents & { change: boolean }>
+  readonly slider: SizedControl<Msg, FocusProps & { value: number }, FocusEvents & { change: number }>
+  readonly label: SizedControl<Msg, AccessibilityProps & { value: string; textStyle: TextStyle }, {}>
   readonly textField: Input<Msg>
   readonly searchField: Input<Msg>
   readonly secureField: Input<Msg>
@@ -131,6 +135,7 @@ export interface Elements extends View.Elements {
 export const vocabulary: View.Vocabulary<Elements> = {
   name: "appkit",
   tags: {
+    ...workspaceTags,
     stack: new View.ContainerBuilder("stack"),
     row: new View.ContainerBuilder("row"),
     textField: new View.ElementBuilder("textField"),
@@ -167,7 +172,7 @@ export function defineNativeContainer<Props, Event = never>(name: string) {
   }
 }
 
-function encodeProps(kind: CustomKind, props: unknown): string {
+function encodeProps(kind: string, props: unknown): string {
   return JSON.stringify(props, function(key, value: unknown) {
     // stringify runs toJSON before the replacer. Only accept the original data value.
     if (Object.getOwnPropertyDescriptor(this, key)?.value === value) {
@@ -188,6 +193,7 @@ function encodeProps(kind: CustomKind, props: unknown): string {
 
 type State = {
   kind: Kind
+  workspace?: WorkspaceState
   children: NativeNode[]
   parent?: NativeNode
   listening: boolean
@@ -274,6 +280,10 @@ export function makeHost(bridge: Bridge): Renderer.Host<NativeNode> {
   }
   function clearListeners(node: NativeNode) {
     const s = state(node)
+    if (s.workspace?.names) {
+      bridge.__akWorkspaceEvents(node, "", null)
+      delete s.workspace.names
+    }
     delete s.send
     if (s.observingFocus) {
       bridge.__akObserveFocus(node, false)
@@ -299,7 +309,7 @@ export function makeHost(bridge: Bridge): Renderer.Host<NativeNode> {
     unmounting: () => bridge.__akWindowTitle(null),
     viewTransition: update => bridge.__akTransition(update),
     createElement(tag) {
-      if (!isCustom(tag) && !isInput(tag) && tag !== "stack" && tag !== "row" && tag !== "button" && tag !== "checkbox" && tag !== "slider" && tag !== "label") {
+      if (!workspaceTag(tag) && !isCustom(tag) && !isInput(tag) && tag !== "stack" && tag !== "row" && tag !== "button" && tag !== "checkbox" && tag !== "slider" && tag !== "label") {
         throw new Error(`AppKit: unsupported element <${tag}>`)
       }
       return register(bridge.__akCreate(tag, ""), tag)
@@ -318,6 +328,17 @@ export function makeHost(bridge: Bridge): Renderer.Host<NativeNode> {
     },
     setProp(node, key, value) {
       const s = state(node), { kind } = s
+      if (!isCustom(kind) && !key.startsWith("accessibility") && workspaceProp(kind, key)) {
+        if ((kind === "list" || kind === "table" || kind === "outline") && key === "selection") {
+          const ws = s.workspace ??= {}
+          if (value === undefined) delete ws.selection
+          else if (value === null || typeof value === "string") ws.selection = value
+          else throw new TypeError("AppKit: selection must be a row ID or null")
+          updateWorkspaceListener(bridge, node, ws)
+        }
+        bridge.__akSet(node, key, value === undefined ? "null" : encodeProps(kind, value))
+        return
+      }
       if (isCustom(kind) && key === "props") {
         bridge.__akSet(node, key, encodeProps(kind, value))
         return
@@ -381,7 +402,7 @@ export function makeHost(bridge: Bridge): Renderer.Host<NativeNode> {
     },
     insertBefore(parent, node, before) {
       const p = state(parent), s = state(node)
-      if (p.kind !== "root" && p.kind !== "stack" && p.kind !== "row" && !p.kind.startsWith("container:")) throw new Error(`AppKit: <${p.kind}> cannot contain children`)
+      if (p.kind !== "root" && p.kind !== "stack" && p.kind !== "row" && !workspaceContainer(p.kind) && !p.kind.startsWith("container:")) throw new Error(`AppKit: <${p.kind}> cannot contain children`)
       if (before && state(before).parent !== parent) throw new Error("AppKit: insertion reference is not a child of the parent")
       if (before === node) return
       if (s.kind === "root") throw new Error("AppKit: cannot insert the root")
@@ -410,6 +431,7 @@ export function makeHost(bridge: Bridge): Renderer.Host<NativeNode> {
     },
     setEvents(node, handlers, dispatch, options) {
       const s = state(node)
+      if (workspaceTag(s.kind)) return workspaceEvents(bridge, node, s.kind, s.workspace ??= {}, handlers, dispatch, options)
       const event = isCustom(s.kind) ? "event" : s.kind === "button" ? "press" :
         s.kind === "checkbox" || s.kind === "slider" ? "change" : undefined
       for (const name in handlers) {
@@ -446,11 +468,16 @@ export function mount<Name extends string, Props, Model, Msg, Events, R, RF = ne
   props: NoInfer<Props> | Effect.Effect<NoInfer<Props>, never, RP>,
   options?: MountOptions<Events, RF>
 ) {
-  const mounted = Renderer.mount(root, props, bridge.__akRoot, options).pipe(
-    Effect.provideService(Renderer.Renderer, { host: makeHost(bridge) }),
-    Effect.provideService(AppKit, bridge)
-  )
-  return hasDevTools(bridge) ? withDevTools(bridge, root.message, mounted) : mounted
+  const run = (didCommit?: () => void) => {
+    const host = makeHost(bridge)
+    return Renderer.mount(root, props, bridge.__akRoot, options).pipe(
+      Effect.provideService(Renderer.Renderer, { host: didCommit ? {
+        ...host, commit() { host.commit?.(); didCommit() }
+      } : host }),
+      Effect.provideService(AppKit, bridge)
+    )
+  }
+  return hasDevTools(bridge) ? withDevTools(bridge, run) : run()
 }
 
 /**
