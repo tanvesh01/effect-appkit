@@ -92,6 +92,7 @@ private struct Workspace: View {
             HStack(spacing: 0) {
                 if showSidebar {
                     sidebar.frame(width: max(174, min(244, geometry.size.width * 0.17)))
+                        .background(Color(nsColor: .windowBackgroundColor).opacity(0.10))
                     Divider().opacity(0.5)
                 }
                 WorkspaceQueue(props: props, send: send)

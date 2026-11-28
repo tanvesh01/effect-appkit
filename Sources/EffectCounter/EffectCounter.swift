@@ -9,6 +9,12 @@ private final class Delegate: NSObject, NSApplicationDelegate, NSWindowDelegate 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
     func applicationWillTerminate(_ notification: Notification) { surface.close() }
 
+    @objc func changeAppearance(_ sender: NSMenuItem) {
+        let name = sender.representedObject as? NSAppearance.Name
+        NSApp.appearance = name.flatMap { NSAppearance(named: $0) }
+        for item in sender.menu?.items ?? [] { item.state = item === sender ? .on : .off }
+    }
+
     // Keep AppKit's original controls, hit targets, and full-screen behavior.
     func windowDidUpdate(_ notification: Notification) {
         guard let window = notification.object as? NSWindow, !window.styleMask.contains(.fullScreen),
@@ -51,8 +57,6 @@ private enum EffectCounter {
             window.title = isWorkspace ? "Kestrel Workspace" : isWeather ? "Weather Desk" : "Effect \(example.capitalized)"
             if isWorkspace {
                 window.titleVisibility = .hidden
-                // The example's paper-and-glass palette is scoped to this window.
-                window.appearance = NSAppearance(named: .aqua)
                 window.isOpaque = false
                 window.backgroundColor = .clear
                 window.titlebarAppearsTransparent = true
@@ -71,6 +75,16 @@ private enum EffectCounter {
                     edit.addItem(withTitle: label, action: Selector(action), keyEquivalent: key)
                 }
                 menu.addItem(withTitle: "Edit", action: nil, keyEquivalent: "").submenu = edit
+                let appearance = NSMenu(title: "Appearance")
+                for (title, name): (String, NSAppearance.Name?) in [("System", nil), ("Light", .aqua), ("Dark", .darkAqua)] {
+                    let item = appearance.addItem(withTitle: title, action: #selector(Delegate.changeAppearance(_:)), keyEquivalent: "")
+                    item.target = delegate
+                    item.representedObject = name
+                    item.state = name == nil ? .on : .off
+                }
+                let view = NSMenu(title: "View")
+                view.addItem(withTitle: "Appearance", action: nil, keyEquivalent: "").submenu = appearance
+                menu.addItem(withTitle: "View", action: nil, keyEquivalent: "").submenu = view
                 app.mainMenu = menu
             }
             window.contentView = surface
