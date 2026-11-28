@@ -6,11 +6,11 @@ Write a component in TypeScript using [Effect UI](https://github.com/Effect-TS/u
 
 ## Install in your macOS app
 
-1. **Swift (Xcode):** Choose **File → Add Package Dependencies**, enter `https://github.com/tanvesh01/effect-appkit.git`, select **Exact Version: 0.2.0**, and link the `EffectAppKit` product to your macOS 14+ app target.
+1. **Swift (Xcode):** Choose **File → Add Package Dependencies**, enter `https://github.com/tanvesh01/effect-appkit.git`, select **Exact Version: 0.2.1**, and link the `EffectAppKit` product to your macOS 14+ app target.
 2. **TypeScript (npm registry):** From the directory containing your app’s `package.json`, install the [adapter](https://www.npmjs.com/package/effect-appkit), Effect, and the Effect UI preview it supports:
 
    ```sh
-   bun add --exact effect-appkit@0.2.0 effect@4.1.7 'https://pkg.pr.new/Effect-TS/ui/@effect/ui@dec1ca9'
+   bun add --exact effect-appkit@0.2.1 effect@4.1.7 'https://pkg.pr.new/Effect-TS/ui/@effect/ui@dec1ca9'
    ```
 
 Commit `bun.lock`. Only `@effect/ui` comes from a preview URL. You don’t need to clone this repo or log in to npm. Bun builds the JavaScript that ships in your app; people running the app don’t install Bun or npm.
@@ -40,7 +40,7 @@ bun run demo:workspace
 
 [Travel Notebook Example](examples/kestrel/) opens **From Naples to the Alps**, a travel notebook with a checklist shared by the queue and the reader. Changes reset when you quit. Watch the [original Cap recording](docs/public/images/kestrel-workspace.mp4) or follow the [walkthrough](docs/docs/examples/kestrel-workspace.mdx).
 
-The 0.2.0 checkout also includes two TypeScript demos:
+The repository includes two TypeScript demos:
 
 - `bun run demo:form` opens a [TypeScript-authored form](src/form.ts) with [native editing and focus](docs/docs/reference/controls.mdx#editable-forms).
 - `bun run demo:desktop` opens a second [rendering of the notebook](examples/kestrel/desktop.ts): a TypeScript-authored split workspace with native menus, toolbar, reusable collections, reader and checklist. It needs **no custom registrations**. See the [workspace API](docs/docs/reference/workspace.mdx).
@@ -131,7 +131,7 @@ There is no DOM, HTML/CSS mapping, or general browser environment. Unsupported e
 
 For opt-in HTTP streaming, durable Query persistence, app activity/connectivity, deep links and Back/Forward history, see the [native application services guide](docs/docs/guides/services.mdx). These require a Swift grant and an Effect layer, not ambient network or filesystem access.
 
-Version 0.2.0 pins the UI runtime, kit, and inspector to [`dec1ca9`](https://github.com/Effect-TS/ui/tree/dec1ca9f98b9ab7687cd962bf70e488607239fa3). Keep their lockfile entries in sync and exercise native rendering and MCP dispatch before upgrading.
+Version 0.2.1 pins the UI runtime, kit, and inspector to [`dec1ca9`](https://github.com/Effect-TS/ui/tree/dec1ca9f98b9ab7687cd962bf70e488607239fa3). Keep their lockfile entries in sync and exercise native rendering and MCP dispatch before upgrading.
 
 ## Releasing npm and SwiftPM together
 
@@ -143,4 +143,4 @@ For a rehearsal, run `gh workflow run release.yml --ref main` (or **Actions → 
 
 ## License
 
-[MIT](LICENSE). Get the Swift library from the [GitHub release](https://github.com/tanvesh01/effect-appkit/releases/tag/0.2.0) and the TypeScript adapter from [npm](https://www.npmjs.com/package/effect-appkit).
+[MIT](LICENSE). Get the Swift library from the [GitHub release](https://github.com/tanvesh01/effect-appkit/releases/latest) and the TypeScript adapter from [npm](https://www.npmjs.com/package/effect-appkit).
