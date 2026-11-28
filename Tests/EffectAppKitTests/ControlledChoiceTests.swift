@@ -23,6 +23,18 @@ final class ControlledChoiceTests: XCTestCase {
         let pick = try XCTUnwrap(views.first { $0.accessibilityLabel() == "Pick" } as? NSPopUpButton)
         let accepted = try XCTUnwrap(views.first { $0.accessibilityLabel() == "Accepted" } as? NSPopUpButton)
         let reset = try XCTUnwrap(views.compactMap { $0 as? NSButton }.first { $0.title == "Reset" })
+        let capsule = try XCTUnwrap(reset.superview)
+        XCTAssertEqual(reset.frame, capsule.bounds, "The actual button must cover the entire capsule")
+        let edge = NSPoint(x: 3, y: capsule.bounds.midY)
+        let hit = capsule.hitTest(capsule.convert(edge, to: capsule.superview))
+        XCTAssertTrue(hit === reset || hit?.isDescendant(of: reset) == true)
+        XCTAssertGreaterThan(capsule.layer?.borderWidth ?? 0, 0)
+        #if compiler(>=6.2)
+        if #available(macOS 26, *) {
+            let glass = try XCTUnwrap(capsule.subviews.compactMap { $0 as? NSGlassEffectView }.first)
+            XCTAssertEqual(glass.tintColor, .controlAccentColor)
+        }
+        #endif
 
         XCTAssertTrue(window.makeFirstResponder(field))
         let editor = try XCTUnwrap(field.currentEditor() as? NSTextView)

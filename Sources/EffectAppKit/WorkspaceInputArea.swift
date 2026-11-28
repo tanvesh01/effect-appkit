@@ -6,12 +6,15 @@ import AppKit
     private var tracking: NSTrackingArea?
     private var dragText: String?
     private var resizing = false
+    weak var userFiles: UserFileGrants?
     var emit: ((String, Any) -> Void)?
     var events: Set<String> = [] {
         didSet {
             guard oldValue != events else { return }
             updateTrackingAreas()
-            if events.contains("drop") { registerForDraggedTypes([.fileURL, .string]) } else { unregisterDraggedTypes() }
+            if events.contains("drop") { registerForDraggedTypes([.fileURL, .string]) }
+            else if events.contains("fileDrop"), userFiles != nil { registerForDraggedTypes([.fileURL]) }
+            else { unregisterDraggedTypes() }
         }
     }
     override var isFlipped: Bool { true }
@@ -100,13 +103,24 @@ import AppKit
         }
     }
     override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
-        guard events.contains("drop"), sender.draggingSourceOperationMask.contains(.copy), sender.draggingPasteboard.availableType(from: [.fileURL, .string]) != nil else { return [] }
-        return .copy
+        guard sender.draggingSourceOperationMask.contains(.copy) else { return [] }
+        let board = sender.draggingPasteboard
+        if events.contains("fileDrop"), userFiles != nil, board.availableType(from: [.fileURL]) != nil { return .copy }
+        return events.contains("drop") && board.availableType(from: [.fileURL, .string]) != nil ? .copy : []
     }
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
         guard !draggingEntered(sender).isEmpty else { return false }
-        let pasteboard = sender.draggingPasteboard
+        return acceptDrop(sender.draggingPasteboard)
+    }
+
+    func acceptDrop(_ pasteboard: NSPasteboard) -> Bool {
         let urls = (pasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL]) ?? []
+        if events.contains("fileDrop"), let files = userFiles, let url = urls.first, let emit {
+            guard let grant = try? files.grant(url) else { return false }
+            emit("fileDrop", grant)
+            if !events.contains("drop") { return true }
+        }
+        guard events.contains("drop") else { return false }
         let text = pasteboard.string(forType: .string)
         guard !urls.isEmpty || text != nil else { return false }
         emit?("drop", ["files": urls.map(\.absoluteString), "text": text as Any? ?? NSNull()]); return true

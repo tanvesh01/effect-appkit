@@ -17,8 +17,9 @@ Make `h.desktop` the sole top-level element to fill the surface, including when 
 | `split` | Draggable `NSSplitView` panes, arranged side-by-side for `axis: "horizontal"` (default), top/bottom for `"vertical"`. Set minimum pane sizes on the children. |
 | `scroll` | Vertical `NSScrollView`; the document stack fits the viewport width. `on("scroll", ({x, y}) => …)` observes clip bounds in points. For large homogeneous data, use the collections below instead. |
 | `material` | `NSVisualEffectView`, with `material` of `sidebar`, `content`, `header`, or `popover`. The system resolves appearance and accessibility settings. |
+| `glass` | A container for renderer-managed children. Uses regular `NSGlassEffectView` on macOS 26+ when built with the macOS 26 SDK, otherwise rounded `NSVisualEffectView` content material. For example, `h.glass.children(h.row.prop("padding", 12).children(save, cancel))`. |
 | `image` | `NSImageView`. `source` takes **one** SF Symbol `symbol` or local `fileURL`, plus a `description` for accessibility. No remote fetch. |
-| `label` | `textStyle: { font?, color?, wrap? }`; fonts `body`, `headline`, `title`, `caption`, `monospaced`; adaptive colors `label`, `secondary`, `accent`, `red`. |
+| `label` | `textStyle: { font?, color?, wrap? }`; fonts `body`, `headline`, `title`, `caption`, `monospaced`, `display` (large rounded figure), `eyebrow` (small semibold section label); adaptive colors `label`, `secondary`, `accent`, `red`. |
 
 ## Selection without building a view for every row
 

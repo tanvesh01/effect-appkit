@@ -15,6 +15,7 @@
   "files": ["src/appkit.ts", "src/devtools.ts", "src/native-inspection.ts", "src/workspace.ts", "src/testing.ts", "src/services.ts", "src/runtime.js"],
   "scripts": {
     "check": "tsc --noEmit",
+    "build:gallery": "bun run check && bun examples/gallery/build.mjs",
     "devtools": "effect-ui-devtools",
     "test": "bun run check && bun run bundle:counter && bun run bundle:presets && bun run bundle:form && bun run bundle:controlled && bun run bundle:workspace && bun run bundle:desktop && bun run bundle:renderer && bun run bundle:inspector && bun run bundle:native-test && bun run bundle:services && swift test",
     "bundle:controlled": "bun build Tests/controlled-text.ts Tests/controlled-choice.ts --target=browser --format=iife --conditions=production --minify --outdir=dist",

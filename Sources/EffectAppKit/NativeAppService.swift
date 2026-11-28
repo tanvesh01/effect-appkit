@@ -17,6 +17,8 @@ public final class NativeAppService {
         let call: @MainActor (String, Any) throws -> Any
         let listen: @MainActor (String, Any, @escaping Emit) throws -> Cancel
         let close: Cancel
+        // Native-only handoff from a file drop; granting a URL is not a JS-callable method.
+        var userFiles: UserFileGrants?
 
         public init(call: @escaping @MainActor (String, Any) throws -> Any = { method, _ in
             throw NativeServiceError("Unknown service method: \(method)")
@@ -41,6 +43,7 @@ final class NativeServiceBridge {
         var cancel: NativeAppService.Cancel?
     }
     private var endpoints: [String: NativeAppService.Endpoint] = [:]
+    var userFiles: UserFileGrants? { endpoints["userFiles"]?.userFiles }
     private var subscriptions: [Int: Subscription] = [:]
     private var nextID = 0
 

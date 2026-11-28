@@ -11,7 +11,7 @@ private protocol FocusControl: NSControl {
     var focusSurface: EffectAppKitView? { get set }
 }
 
-private final class FocusButton: NSButton, FocusControl {
+private final class FocusButton: GlassPushButton, FocusControl {
     weak var focusSurface: EffectAppKitView?
     override var acceptsFirstResponder: Bool { focusSurface?.requestingResponder === self || super.acceptsFirstResponder }
     override func viewDidMoveToWindow() {
@@ -115,7 +115,10 @@ private final class NativeNode: NSObject, EffectAppKitNodeExport {
     var view: NSView? { builtin ?? mounted?.view }
     let isCheckbox: Bool
     var input: FormInput?
-    var focusView: NSView? { input?.responder ?? view }
+    var semanticView: NSView? {
+        (view as? ControlGlass)?.control ?? (view as? WorkspaceChrome)?.styledTrigger ?? view
+    }
+    var focusView: NSView? { input?.responder ?? semanticView }
     var wantsFocus = false
     var fillsSurface = false
     var sizeConstraints: [NSLayoutConstraint] = []
@@ -143,7 +146,7 @@ private final class NativeNode: NSObject, EffectAppKitNodeExport {
     }
 
     func attribute(_ key: String, _ value: String?) {
-        guard let view else { initialAttributes[key] = value; return }
+        guard let view = semanticView else { initialAttributes[key] = value; return }
         switch key {
         case "data-testid": view.identifier = value.map { NSUserInterfaceItemIdentifier($0) }
         case "accessibilityIdentifier": view.setAccessibilityIdentifier(value)
@@ -471,6 +474,7 @@ public final class EffectAppKitView: NSView {
                 return node
             }
             if let view = WorkspaceLayout.make(kind) {
+                if let area = view as? WorkspaceInputArea { area.userFiles = self?.serviceBridge.userFiles }
                 let node = NativeNode(view)
                 node.fillsSurface = kind == "desktop"
                 return node
@@ -489,8 +493,8 @@ public final class EffectAppKitView: NSView {
                 button.setButtonType(checkbox ? .switch : .momentaryPushIn)
                 if !checkbox { button.bezelStyle = .push }
                 button.title = value
-                return NativeNode(button, isCheckbox: checkbox)
-            case "picker": return NativeNode(ChoicePicker(frame: .zero, pullsDown: false))
+                return NativeNode(ControlGlass(button, checkbox: checkbox), isCheckbox: checkbox)
+            case "picker": return NativeNode(ControlGlass(ChoicePicker(frame: .zero, pullsDown: false)))
             case "slider":
                 let slider = FocusSlider(frame: .zero)
                 slider.minValue = 0
@@ -578,6 +582,17 @@ public final class EffectAppKitView: NSView {
             default: return false
             }
         } as @convention(block) (NativeNode, String) -> Bool)
+        bind("__akScrollTo", { [weak self] (node: NativeNode, x: Double, y: Double) -> Bool in
+            guard x.isFinite, y.isFinite, let self, let scroll = node.view as? NSScrollView,
+                  let window = scroll.window, scroll.isDescendant(of: self), scroll.documentView != nil else { return false }
+            window.contentView?.layoutSubtreeIfNeeded()
+            let clip = scroll.contentView
+            var bounds = clip.bounds
+            bounds.origin = NSPoint(x: x, y: y)
+            clip.scroll(to: clip.constrainBoundsRect(bounds).origin)
+            scroll.reflectScrolledClipView(clip)
+            return true
+        } as @convention(block) (NativeNode, Double, Double) -> Bool)
         bind("__akRemove", { [weak self] (node: NativeNode) in
             self?.remove(node)
         } as @convention(block) (NativeNode) -> Void)
@@ -596,6 +611,7 @@ public final class EffectAppKitView: NSView {
                     return
                 }
             }
+            defer { if key == "disabled" { (node.view as? ControlGlass)?.updateAppearance() } }
             if node.input?.set(key, value) == true { return }
             guard let control = node.focusView else { return bridgeError("Missing native control") }
             if key == "focused" {
@@ -615,17 +631,17 @@ public final class EffectAppKitView: NSView {
                 let group = value == "true"
                 control.setAccessibilityElement(group)
                 control.setAccessibilityRole(group ? .group : nil)
-            } else if key == "keyboardShortcut", let button = node.view as? NSButton {
+            } else if key == "keyboardShortcut", let button = control as? NSButton {
                 KeyboardShortcut.set(value, on: button)
-            } else if let button = node.view as? NSButton, key == "title" {
+            } else if let button = control as? NSButton, key == "title" {
                 if button.title != value { button.title = value }
-            } else if node.isCheckbox, let button = node.view as? NSButton, key == "checked" {
+            } else if node.isCheckbox, let button = control as? NSButton, key == "checked" {
                 guard let checked = Bool(value) else { return bridgeError("Expected a boolean checkbox state") }
                 let state: NSControl.StateValue = checked ? .on : .off
                 if button.state != state { button.state = state }
-            } else if let picker = node.view as? ChoicePicker, key == "options" {
+            } else if let picker = control as? ChoicePicker, key == "options" {
                 picker.setOptions(value)
-            } else if let picker = node.view as? ChoicePicker, key == "value" {
+            } else if let picker = control as? ChoicePicker, key == "value" {
                 picker.selectValue(value)
             } else if let slider = node.view as? NSSlider, key == "value" {
                 guard let number = Double(value), (0.0...1.0).contains(number) else {
@@ -659,7 +675,7 @@ public final class EffectAppKitView: NSView {
                 }
                 return
             }
-            guard let control = node.view as? NSControl, control is NSButton || control is NSSlider else {
+            guard let control = node.focusView as? NSControl, control is NSButton || control is NSSlider else {
                 return bridgeError("Only buttons, checkboxes, sliders, and pickers support target/action events")
             }
             if callback.isNull || callback.isUndefined {

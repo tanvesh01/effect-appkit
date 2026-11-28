@@ -1,8 +1,8 @@
 import "effect-appkit/runtime"
 import { Command, Query, QueryPersistence, Route, Router, UiSchema } from "@effect/ui"
-import { Cause, Effect, Exit, Layer, Option, Schema, Scope, Stream } from "effect"
+import { Cause, Effect, Layer, Option, Schema, Stream } from "effect"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
-import { type Bridge, component, mount } from "effect-appkit"
+import { component, start } from "effect-appkit"
 import { connectivityLayer, HTTPTransport, httpLayer, keyValueStoreLayer, nativeCall, routerLayer, visibilityLayer } from "effect-appkit/services"
 
 const routes = Route.union({ Inbox: Route.make("/"), Note: Route.make("/note/:id", { params: { id: Schema.Number } }) })
@@ -46,12 +46,4 @@ const services = Layer.mergeAll(
   Summary.layer.pipe(Layer.provide(httpLayer)), visibilityLayer, connectivityLayer, routerLayer(routes),
   QueryPersistence.layerKvs({ prefix: "notes/demo", maxAge: "7 days" }).pipe(Layer.provide(keyValueStoreLayer))
 )
-const bridge = globalThis as typeof globalThis & Bridge & { __akUnmount: () => void }
-const scope = Scope.makeUnsafe()
-bridge.__akUnmount = () => Effect.runSync(Scope.close(scope, Exit.void))
-Effect.runSync(Effect.gen(function*() {
-  const context = yield* Layer.buildWithScope(services, scope)
-  yield* Effect.gen(function*() {
-    yield* mount(bridge, Inbox, yield* Router.props(routes))
-  }).pipe(Effect.provideContext(context))
-}).pipe(Scope.provide(scope)))
+start(Inbox, Router.props(routes), { layer: services })

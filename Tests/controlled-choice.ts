@@ -15,13 +15,13 @@ const Form = component({
     Reset: $ => $.evolve({ text: "reset", checked: true, choice: "b" })
   },
   view: (h, model) => h.stack.children(
-    h.textField.prop("accessibilityLabel", "Ignored").prop("value", model.text).on("edit", () => undefined),
+    h.textField.prop("controlStyle", "glass").prop("accessibilityLabel", "Ignored").prop("value", model.text).on("edit", () => undefined),
     h.textArea.prop("accessibilityLabel", "Unhandled").prop("value", model.text),
-    h.checkbox.prop("title", "Agree").prop("checked", model.checked).on("change", checked => M.Checked({ checked })),
-    h.picker.prop("accessibilityLabel", "Pick").prop("value", model.choice).prop("options", options),
-    h.picker.prop("accessibilityLabel", "Accepted").prop("options", options).prop("value", model.choice)
+    h.checkbox.prop("controlStyle", "glass").prop("title", "Agree").prop("checked", model.checked).on("change", checked => M.Checked({ checked })),
+    h.picker.prop("controlStyle", "glass").prop("accessibilityLabel", "Pick").prop("value", model.choice).prop("options", options),
+    h.picker.prop("controlStyle", "glass").prop("accessibilityLabel", "Accepted").prop("options", options).prop("value", model.choice)
       .on("change", value => M.Picked({ value })),
-    h.button.prop("title", "Reset").on("press", M.Reset())
+    h.button.prop("controlStyle", "glassProminent").prop("title", "Reset").on("press", M.Reset())
   )
 })
 start(Form, {})

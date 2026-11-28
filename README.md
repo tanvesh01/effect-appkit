@@ -40,6 +40,16 @@ bun run demo:workspace
 
 [Travel Notebook Example](examples/kestrel/) opens **From Naples to the Alps**, a travel notebook with a checklist shared by the queue and the reader. Changes reset when you quit. Watch the [original Cap recording](docs/public/images/kestrel-workspace.mp4) or follow the [walkthrough](docs/docs/examples/kestrel-workspace.mdx).
 
+`bun run build:gallery` builds eight standalone ports of the [upstream examples](https://github.com/Effect-TS/ui/tree/dec1ca9/examples). Open **Counter**, **Counters**, **Uploads**, **Routing**, **File Preview**, **Auth**, **Domains**, or **Virtual List** from `dist/gallery`, for example:
+
+```sh
+open "dist/gallery/Counters.app"
+```
+
+Each app uses the standard macOS window background. Its TypeScript view opts individual controls into `controlStyle: "glass"` or `"glassProminent"` and uses `h.glass` for grouped controls. See the [control reference](docs/docs/reference/controls.mdx) for platform fallbacks. The bundles embed their JavaScript; no Bun or Node is needed at runtime. They are ad-hoc signed debug builds for local development, not App Store submissions. Run `swift examples/gallery/smoke.swift` from an Accessibility-enabled terminal to exercise the packaged windows.
+
+The gallery retains the library’s opt-in DevTools. With `bun run devtools --dispatch` running, launch an app with `open -n --env EFFECT_APPKIT_DEVTOOLS=dispatch "dist/gallery/Counter.app"` to inspect it and dispatch messages.
+
 The repository includes two TypeScript demos:
 
 - `bun run demo:form` opens a [TypeScript-authored form](src/form.ts) with [native editing and focus](docs/docs/reference/controls.mdx#editable-forms).

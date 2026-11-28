@@ -21,7 +21,7 @@ final class NativeInspector: NSObject {
             let view = target.semantic
             switch key {
             case "tag": return true // The JS renderer already matched its actual element tag.
-            case "id": return view.accessibilityIdentifier() == value || target.view.accessibilityIdentifier() == value || target.view.identifier?.rawValue == value
+            case "id": return view.accessibilityIdentifier() == value || view.identifier?.rawValue == value || target.view.accessibilityIdentifier() == value || target.view.identifier?.rawValue == value
             case "label": return view.accessibilityLabel() == value || (view as? NSButton)?.title == value
             case "text":
                 if let button = view as? NSButton { return button.title == value }

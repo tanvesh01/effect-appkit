@@ -6,6 +6,7 @@ import * as View from "@effect/ui/View"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
+import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 import * as Scope from "effect/Scope"
@@ -33,6 +34,7 @@ export interface Bridge extends Partial<DevToolsBridge>, WorkspaceBridge {
   __akTransition(update: () => void): void
   __akMeasure(node: NativeNode): NativeRect | null
   __akAction(node: NativeNode, action: "focus" | "blur" | "scrollIntoView"): boolean
+  __akScrollTo(node: NativeNode, x: number, y: number): boolean
   __akRemove(node: NativeNode): void
   __akSet(node: NativeNode, key: string, value: string): void
   __akListen(node: NativeNode, callback: ((payload?: unknown, event?: string) => void) | null): void
@@ -64,6 +66,10 @@ const action = (name: "focus" | "blur" | "scrollIntoView"): Command.Factory<{ re
 export const Focus = action("focus")
 export const Blur = action("blur")
 export const ScrollIntoView = action("scrollIntoView")
+/** Scrolls a viewport to a document offset in AppKit points, without a mounted target row. */
+export const ScrollTo: Command.Factory<{ readonly ref: Renderer.Ref<NativeNode>; readonly x: number; readonly y: number }, boolean> =
+  Command.make("AppKit.scrollTo", { args: { ref: Renderer.Ref, x: Schema.Number, y: Schema.Number } },
+    ({ ref, x, y }) => withRef(ref, false, (bridge, node) => bridge.__akScrollTo(node, x, y)))
 export const Measure: Command.Factory<{ readonly ref: Renderer.Ref<NativeNode> }, NativeRect | null> =
   Command.make("AppKit.measure", refArgs, ({ ref }) => withRef(ref, null, (bridge, node) => bridge.__akMeasure(node) ?? null))
 
@@ -90,7 +96,8 @@ type FocusEvents = { focusChange: boolean }
 /** UTF-16 offsets, start inclusive and end exclusive (the same units as JS string.slice). */
 export type TextSelection = { readonly start: number; readonly end: number }
 export type TextEdit = { readonly value: string; readonly selection: TextSelection; readonly composing: boolean }
-type Input<Msg> = SizedControl<Msg, FocusProps & {
+type Glass = { controlStyle: "glass" }
+type Input<Msg, Style = Glass> = SizedControl<Msg, FocusProps & Style & {
   value: string; placeholder: string; selection: TextSelection; readOnly: boolean
 }, FocusEvents & { edit: TextEdit; selectionChange: TextSelection; submit: string }>
 function isInput(tag: string): tag is "textField" | "searchField" | "secureField" | "textArea" {
@@ -119,17 +126,17 @@ type SizedControl<Msg, Props, Events> = Control<Msg, Props & { size: ViewSize },
 type Tags<Msg> = WorkspaceTags<Msg> & {
   readonly stack: Layout<Msg>
   readonly row: Layout<Msg>
-  readonly button: SizedControl<Msg, ButtonProps, FocusEvents & { press: undefined }>
-  readonly checkbox: SizedControl<Msg, ButtonProps & { checked: boolean }, FocusEvents & { change: boolean }>
+  readonly button: SizedControl<Msg, ButtonProps & { controlStyle: "glass" | "glassProminent" }, FocusEvents & { press: undefined }>
+  readonly checkbox: SizedControl<Msg, ButtonProps & Glass & { checked: boolean }, FocusEvents & { change: boolean }>
   readonly slider: SizedControl<Msg, FocusProps & { value: number }, FocusEvents & { change: number }>
-  readonly picker: SizedControl<Msg, FocusProps & {
+  readonly picker: SizedControl<Msg, FocusProps & Glass & {
     options: ReadonlyArray<{ readonly value: string; readonly title: string }>; value: string
   }, FocusEvents & { change: string }>
   readonly label: SizedControl<Msg, AccessibilityProps & { value: string; textStyle: TextStyle }, {}>
   readonly textField: Input<Msg>
   readonly searchField: Input<Msg>
   readonly secureField: Input<Msg>
-  readonly textArea: Input<Msg>
+  readonly textArea: Input<Msg, {}>
 }
 export interface Elements extends View.Elements {
   readonly Tags: Tags<this["Msg"]>
@@ -336,6 +343,16 @@ export function makeHost(bridge: Bridge): Renderer.Host<NativeNode> {
     },
     setProp(node, key, value) {
       const s = state(node), { kind } = s
+      if (key === "controlStyle" && !isCustom(kind)) {
+        const push = kind === "button" || kind === "sheet"
+        if (!push && kind !== "menuButton" && kind !== "checkbox" && kind !== "picker" &&
+          !(isInput(kind) && kind !== "textArea")) throw new Error(`AppKit: unsupported controlStyle on <${kind}>`)
+        if (value !== undefined && value !== "glass" && !(push && value === "glassProminent")) {
+          throw new TypeError(`AppKit: invalid controlStyle on <${kind}>`)
+        }
+        bridge.__akSet(node, key, JSON.stringify(value ?? null))
+        return
+      }
       if (!isCustom(kind) && !key.startsWith("accessibility") && workspaceProp(kind, key)) {
         if ((kind === "list" || kind === "table" || kind === "outline") && key === "selection") {
           const ws = s.workspace ??= {}
@@ -496,15 +513,28 @@ export function mount<Name extends string, Props, Model, Msg, Events, R, RF = ne
   return hasDevTools(bridge) ? withDevTools(bridge, run) : run()
 }
 
+type Framework = AppKit | Renderer.Renderer | Scope.Scope
+
 /**
  * Mounts a root in the current EffectAppKitView and replaces its previous root.
  * The view calls the returned unmount function on close; callers can also stop early.
- * Provide application-specific services on the component or use scoped `mount`.
+ * A supplied `layer` is built once in the root scope, before effectful props.
+ * Props, the root, its commands and subscriptions all use that same environment.
  */
 export function start<Name extends string, Props, Model, Msg, Events>(
-  root: Component.Members<Name, Props, Model, Msg, Events, AppKit | Renderer.Renderer | Scope.Scope, Elements, any>,
-  props: NoInfer<Props> | Effect.Effect<NoInfer<Props>, never, AppKit | Renderer.Renderer | Scope.Scope>,
-  options?: MountOptions<Events, AppKit | Renderer.Renderer | Scope.Scope>
+  root: Component.Members<Name, Props, Model, Msg, Events, Framework, Elements, any>,
+  props: NoInfer<Props> | Effect.Effect<NoInfer<Props>, never, Framework>,
+  options?: MountOptions<Events, Framework>
+): () => void
+export function start<Name extends string, Props, Model, Msg, Events, Services, E>(
+  root: Component.Members<Name, Props, Model, Msg, Events, Framework | NoInfer<Services>, Elements, any>,
+  props: NoInfer<Props> | Effect.Effect<NoInfer<Props>, never, Framework | NoInfer<Services>>,
+  options: MountOptions<Events, Framework | NoInfer<Services>> & { readonly layer: Layer.Layer<Services, E> }
+): () => void
+export function start<Name extends string, Props, Model, Msg, Events>(
+  root: Component.Members<Name, Props, Model, Msg, Events, Framework, Elements, any>,
+  props: NoInfer<Props> | Effect.Effect<NoInfer<Props>, never, Framework>,
+  options?: MountOptions<Events, Framework> & { readonly layer?: Layer.Layer<never, unknown> }
 ): () => void {
   const bridge = globalThis as typeof globalThis & Bridge & {
     __akUnmount?: () => void
@@ -531,7 +561,10 @@ export function start<Name extends string, Props, Model, Msg, Events>(
       if (live) live.setProps(value)
       else pending = { value }
     }
-    const fiber = Effect.runFork(mount(bridge, root, props, options).pipe(Scope.provide(scope)))
+    const program = mount(bridge, root, props, options)
+    const boot = options?.layer === undefined ? program : Effect.flatMap(
+      Layer.buildWithScope(options.layer, scope), context => Effect.provideContext(program, context))
+    const fiber = Effect.runFork(boot.pipe(Scope.provide(scope)))
     interrupt = () => fiber.interruptUnsafe()
     const immediate = fiber.pollUnsafe()
     if (immediate && Exit.isFailure(immediate)) Effect.runSync(immediate)

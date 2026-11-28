@@ -31,6 +31,14 @@ private final class Delegate: NSObject, NSApplicationDelegate, NSWindowDelegate 
 @main
 private enum EffectCounter {
     @MainActor static func main() {
+        if let identifier = Bundle.main.bundleIdentifier, identifier.hasPrefix("org.effectappkit.gallery.") {
+            do { try runGallery(id: String(identifier.dropFirst("org.effectappkit.gallery.".count))) }
+            catch {
+                FileHandle.standardError.write(Data("Gallery: \(error.localizedDescription)\n".utf8))
+                exit(1)
+            }
+            return
+        }
         guard CommandLine.arguments.count == 2 else {
             FileHandle.standardError.write(Data("Usage: EffectCounter <path/to/example.js>\n".utf8))
             exit(64)
@@ -96,5 +104,51 @@ private enum EffectCounter {
             FileHandle.standardError.write(Data("EffectCounter: \(error.localizedDescription)\n".utf8))
             exit(1)
         }
+    }
+
+    @MainActor private static func runGallery(id: String) throws {
+        let app = NSApplication.shared
+        let bundle = Bundle.main
+        guard let entry = bundle.url(forResource: "app", withExtension: "js"),
+              let name = bundle.object(forInfoDictionaryKey: "CFBundleName") as? String,
+              let width = bundle.object(forInfoDictionaryKey: "GalleryWidth") as? NSNumber,
+              let height = bundle.object(forInfoDictionaryKey: "GalleryHeight") as? NSNumber else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        app.setActivationPolicy(.regular)
+        let history = ["auth", "domains", "routing"].contains(id) ? AppKitNavigation(scheme: "effectgallery", host: id) { href in
+            guard let url = URL(string: href), url.scheme?.lowercased() == "https", url.host != nil,
+                  NSWorkspace.shared.open(url) else { throw NativeServiceError("Cannot open HTTPS link") }
+        } : nil
+        var services = history.map { [$0.service()] } ?? []
+        if id == "auth" { services.append(.keyValueStore(namespace: "org.effectappkit.gallery.auth")) }
+        weak var hostWindow: NSWindow?
+        if id == "file-preview" { services.append(.userFiles(window: { hostWindow })) }
+        let surface = try EffectAppKitView(script: String(contentsOf: entry, encoding: .utf8),
+                                           services: services)
+        let delegate = Delegate(surface: surface)
+        app.delegate = delegate
+        let menu = NSMenu()
+        let appMenu = NSMenu()
+        appMenu.addItem(withTitle: "Quit \(name)", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        menu.addItem(withTitle: name, action: nil, keyEquivalent: "").submenu = appMenu
+        let edit = NSMenu(title: "Edit")
+        for (label, key) in [("Cut", "x"), ("Copy", "c"), ("Paste", "v"), ("Select All", "a")] {
+            edit.addItem(withTitle: label, action: NSSelectorFromString(label == "Select All" ? "selectAll:" : "\(label.lowercased()):"), keyEquivalent: key)
+        }
+        menu.addItem(withTitle: "Edit", action: nil, keyEquivalent: "").submenu = edit
+        if let history {
+            let go = NSMenu(title: "Go")
+            go.addItem(withTitle: "Back", action: #selector(AppKitNavigation.goBack(_:)), keyEquivalent: "[").target = history
+            go.addItem(withTitle: "Forward", action: #selector(AppKitNavigation.goForward(_:)), keyEquivalent: "]").target = history
+            menu.addItem(withTitle: "Go", action: nil, keyEquivalent: "").submenu = go
+        }
+        app.mainMenu = menu
+        let window = galleryWindow(surface: surface, name: name, size: NSSize(width: width.doubleValue, height: height.doubleValue))
+        hostWindow = window
+        window.center()
+        window.makeKeyAndOrderFront(nil)
+        app.activate()
+        withExtendedLifetime((delegate, window)) { app.run() }
     }
 }

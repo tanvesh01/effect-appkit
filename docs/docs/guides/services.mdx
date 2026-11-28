@@ -43,8 +43,8 @@ The following entry builds a scoped route-aware surface. Add `queries` and their
 ```ts
 import "effect-appkit/runtime"
 import { QueryPersistence, Route, Router, UiSchema } from "@effect/ui"
-import { Effect, Exit, Layer, Schema, Scope } from "effect"
-import { type Bridge, component, mount } from "effect-appkit"
+import { Layer, Schema } from "effect"
+import { component, start } from "effect-appkit"
 import { connectivityLayer, keyValueStoreLayer, routerLayer, visibilityLayer } from "effect-appkit/services"
 
 const routes = Route.union({ Home: Route.make("/"), Note: Route.make("/note/:id", { params: { id: Schema.Number } }) })
@@ -58,16 +58,27 @@ const Notes = component({ name: "Notes", props: Page, model: Page, message: Mess
 })
 const services = Layer.mergeAll(visibilityLayer, connectivityLayer, routerLayer(routes),
   QueryPersistence.layerKvs({ prefix: "notes/account-42", maxAge: "7 days" }).pipe(Layer.provide(keyValueStoreLayer)))
-const scope = Scope.makeUnsafe()
-const bridge = globalThis as typeof globalThis & Bridge & { __akUnmount: () => void }
-bridge.__akUnmount = () => Effect.runSync(Scope.close(scope, Exit.void))
-Effect.runSync(Effect.gen(function*() {
-  const context = yield* Layer.buildWithScope(services, scope)
-  yield* Effect.gen(function*() {
-    yield* mount(bridge, Notes, yield* Router.props(routes))
-  }).pipe(Effect.provideContext(context))
-}).pipe(Scope.provide(scope)))
+start(Notes, Router.props(routes), { layer: services })
 ```
+
+## Read a user-selected file
+
+Install `.userFiles(window: { [weak window] in window })` on the surface that needs it. The closure supplies the window for the open sheet. A sandboxed host needs the **User Selected File: Read Only** entitlement. No filesystem paths, directories, bookmarks, or write access are granted to JavaScript.
+
+```ts
+import { Effect, Stream } from "effect"
+import { pickUserFile, readUserFile } from "effect-appkit/services"
+
+const selectedByteCount = Effect.gen(function*() {
+  const file = yield* pickUserFile()
+  if (file === null) return null // The user dismissed the sheet.
+  return yield* readUserFile(file).pipe(Stream.runFold(() => 0, (n, bytes) => n + bytes.length))
+})
+```
+
+`pickUserFile()` and `h.inputArea.on("fileDrop", file => ...)` deliver the same `{ token, name }` grant. A Finder drop grants only the first file and only when this service is installed. The existing `drop` event's URL strings are **not** read grants. A token identifies the opened regular file on this surface, not a path that can later resolve to another file.
+
+Run `readUserFile(file)` once, with one consumer. It pulls at most 64 KiB of bytes at a time as the consumer is ready. Ending or interrupting the stream closes the file; `releaseUserFile(file)` discards a grant you do not consume. Closing the surface cancels outstanding operations, dismisses its picker, and revokes every grant. File types, decoding, line counts, and display limits belong to the component. See `examples/gallery/file-preview.ts` for an interruptible Command that counts the entire file but retains only ten lines or 64 KiB.
 
 ## HTTP and app-defined streams
 
