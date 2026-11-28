@@ -1,13 +1,15 @@
 import "effect-appkit/runtime"
+import * as Command from "@effect/ui/Command"
 import * as UiSchema from "@effect/ui/UiSchema"
-import { component, start } from "effect-appkit"
+import { Focus, component, ref, start } from "effect-appkit"
 import * as Schema from "effect/Schema"
 
+const notes = ref("notes")
 const Message = UiSchema.TaggedEnum({
   Name: { value: Schema.String, composing: Schema.Boolean }, Search: { value: Schema.String },
   Secret: { value: Schema.String }, Notes: { value: Schema.String },
   Focus: { active: Schema.Boolean }, Selection: { start: Schema.Int, end: Schema.Int },
-  Lock: { locked: Schema.Boolean }, Save: {}, Cancel: {}
+  Lock: { locked: Schema.Boolean }, Save: {}, Cancel: {}, EditNotes: {}, NotesFocus: { ok: Schema.Boolean }
 })
 const initial = { name: "Ada", search: "", secret: "", notes: "", locked: false, active: false, start: 0, end: 0, status: "Ready" }
 const initialNameSelection = { start: 0, end: initial.name.length }
@@ -27,6 +29,8 @@ const Form = component({
     Focus: ({ model }, { active }) => ({ ...model, active }),
     Selection: ({ model }, { start, end }) => ({ ...model, start, end }),
     Lock: ({ model }, { locked }) => ({ ...model, locked }),
+    EditNotes: $ => $.run(Command.map(Focus.make({ ref: notes }), ok => Message.NotesFocus({ ok }))),
+    NotesFocus: ({ model }, { ok }) => ({ ...model, status: ok ? "Editing notes" : "Notes unavailable" }),
     Save: ({ model }) => ({ ...model, status: `Saved ${model.name}` }),
     Cancel: ({ model }) => ({ ...model, ...initial, active: model.active, status: "Cancelled" })
   },
@@ -44,12 +48,13 @@ const Form = component({
     h.secureField.prop("accessibilityIdentifier", "code").prop("accessibilityLabel", "Access code")
       .prop("placeholder", "Access code").prop("tabOrder", 2).prop("value", m.secret)
       .on("edit", ({ value }) => Message.Secret({ value })),
-    h.textArea.prop("accessibilityIdentifier", "notes").prop("accessibilityLabel", "Notes")
+    h.textArea.ref(notes).prop("accessibilityIdentifier", "notes").prop("accessibilityLabel", "Notes")
       .prop("placeholder", "Notes").prop("value", m.notes).prop("readOnly", m.locked)
       .on("edit", ({ value }) => Message.Notes({ value })).on("submit", Message.Save()),
     h.checkbox.prop("title", "Lock name, search and notes").prop("checked", m.locked)
       .on("change", locked => Message.Lock({ locked })),
     h.row.children(h.button.prop("title", "Save").on("press", Message.Save()),
+      h.button.prop("title", "Edit notes").on("press", Message.EditNotes()),
       h.button.prop("title", "Reset").prop("keyboardShortcut", { key: "escape" }).on("press", Message.Cancel())),
     h.label.prop("accessibilityIdentifier", "status").prop("value", m.status),
     h.label.prop("accessibilityIdentifier", "selection").prop("value", m.active ? `Name selection ${m.start}–${m.end}` : "Name not focused")

@@ -103,6 +103,12 @@ final class FormTests: XCTestCase {
         lock.performClick(nil)
         try await wait("model disables search and locks notes and name") { !search.isEnabled && !name.isEditable && !notes.isEditable }
         XCTAssertTrue(name.isSelectable && notes.isSelectable)
+        let editNotes = try XCTUnwrap(controls.compactMap { $0 as? NSButton }.first { $0.title == "Edit notes" })
+        XCTAssertTrue(window.makeFirstResponder(code))
+        editNotes.performClick(nil)
+        try await wait("a ref Command focuses the text view, not its scrolling container") {
+            status.stringValue == "Editing notes" && window.firstResponder === notes
+        }
         notes.keyDown(with: try key(window, "x", 7))
         XCTAssertEqual(notes.string, "A\nB", "Read-only text must not accept typing")
     }

@@ -301,6 +301,7 @@ public final class EffectAppKitView: NSView {
             node.wantsFocus = false
             if pendingFocus === node { pendingFocus = nil }
             if let window = control.window, control.isDescendant(of: self),
+               window.firstResponder != nil,
                window.firstResponder === control || (control as? NSControl)?.currentEditor() === window.firstResponder {
                 window.makeFirstResponder(nil)
             }
@@ -455,6 +456,7 @@ public final class EffectAppKitView: NSView {
         } as @convention(block) (NativeNode, NativeNode, JSValue) -> Void)
         bind("__akDetach", { [weak self] (node: NativeNode) in
             if let view = node.view { self?.resignFocus(in: view); view.removeFromSuperview() }
+            self?.navigation.invalidateOrder()
             node.parent = nil
         } as @convention(block) (NativeNode) -> Void)
         bind("__akAttribute", { (node: NativeNode, key: String, value: JSValue) in
@@ -482,16 +484,17 @@ public final class EffectAppKitView: NSView {
         } as @convention(block) (NativeNode) -> NSDictionary?)
         bind("__akAction", { [weak self] (node: NativeNode, action: String) -> Bool in
             guard let self, let view = node.view, let window = view.window, view.isDescendant(of: self) else { return false }
+            let target = node.focusView ?? view
             @MainActor func focused() -> Bool {
-                if window.firstResponder === view { return true }
-                if let control = view as? NSControl, let editor = control.currentEditor() { return window.firstResponder === editor }
+                if window.firstResponder === target { return true }
+                if let control = target as? NSControl, let editor = control.currentEditor() { return window.firstResponder === editor }
                 return false
             }
             switch action {
             case "focus":
-                self.requestingResponder = view as? NSControl
+                self.requestingResponder = target
                 defer { self.requestingResponder = nil }
-                return view.acceptsFirstResponder && window.makeFirstResponder(view) && focused()
+                return target.acceptsFirstResponder && window.makeFirstResponder(target) && focused()
             case "blur": return focused() && window.makeFirstResponder(nil)
             case "scrollIntoView":
                 guard view.enclosingScrollView != nil else { return false }
