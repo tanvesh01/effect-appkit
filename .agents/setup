@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+tools="$HOME/.cache/effect-appkit/tools"
+
+# Match the Node major used by the native and documentation CI jobs.
+if [[ $(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || true) != 24 ]]; then
+  echo 'Installing Node 24'
+  time npm install --prefix "$tools/node" --no-audit --no-fund node@24
+  sudo install -m 755 "$tools/node/node_modules/.bin/node" /usr/local/bin/node
+fi
+
+bun_package=$(node -p 'require("./package.json").packageManager')
+if [[ bun@$(bun --version 2>/dev/null || true) != "$bun_package" ]]; then
+  echo "Installing $bun_package"
+  time npm install --prefix "$tools/bun" --no-audit --no-fund "$bun_package"
+  sudo install -m 755 "$tools/bun/node_modules/.bin/bun" /usr/local/bin/bun
+fi
+
+echo 'Installing library dependencies'
+time bun install --frozen-lockfile --ignore-scripts
+echo 'Installing documentation dependencies'
+time (cd docs && bun install --frozen-lockfile)
