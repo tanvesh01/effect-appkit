@@ -8,6 +8,8 @@ icon: "lucide:home"
 
 Build a native Mac interface with SwiftUI or AppKit and let an Effect UI component own its state. **Kestrel Workspace** is a working example: the travel itinerary and task queue share one checklist.
 
+[Install in your own app](./docs/guides/embedding.mdx) with Swift Package Manager and the published npm adapter. To try the demo instead, run the notebook below.
+
 <Frame caption="Kestrel Workspace · From Naples to the Alps">
   <img src="/images/kestrel-workspace.png" alt="Kestrel Workspace in dark mode with a rose-tinted sidebar, booking queue, and the open Alps itinerary." />
 </Frame>
@@ -25,4 +27,4 @@ bun run demo:workspace
 
 To test the running notebook with an agent, [enable Effect UI DevTools](./docs/examples/kestrel-workspace.mdx#test-the-running-app-with-an-agent). The agent can read the live model, toggle a booking, and verify the result without simulating clicks.
 
-For your own app, start with the [counter quickstart](./docs/quickstart.mdx), then [embed a bundle](./docs/guides/embedding.mdx) or [register a native view](./docs/guides/custom-views.mdx).
+For a smaller example, try the [counter quickstart](./docs/quickstart.mdx). To bring your own SwiftUI or AppKit control, [register a native view](./docs/guides/custom-views.mdx).

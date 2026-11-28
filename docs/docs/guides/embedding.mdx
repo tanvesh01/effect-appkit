@@ -1,8 +1,8 @@
 ---
 $schema: https://holocron.so/frontmatter.json
 title: "Embed a bundle in your app"
-sidebarTitle: Embedding
-description: Link the local package, bundle a TypeScript component, and mount it in an AppKit window or a SwiftUI scene.
+sidebarTitle: Install and embed
+description: Install the Swift package and npm adapter, bundle a TypeScript component, and mount it in AppKit or SwiftUI.
 prompt: |
   Keep setup aligned with @/package.json and @/Package.swift. Check mount and teardown against @/Sources/EffectAppKit/.
 ---
@@ -13,21 +13,13 @@ Your app needs two things: the `EffectAppKit` Swift library and a bundled JavaSc
 
 In Xcode, choose **File → Add Package Dependencies**, enter `https://github.com/tanvesh01/effect-appkit.git`, and select **Exact Version: 0.1.0**. Link **EffectAppKit** to your macOS app target. Set the deployment target to macOS 14 or later.
 
-In your app’s `package.json`, pin the matching TypeScript adapter and the Effect UI preview it uses:
+From the directory containing your app’s `package.json`, use Bun to install the [TypeScript adapter from npm](https://www.npmjs.com/package/effect-appkit) and the dependencies imported by the counter below:
 
-```json
-{
-  "dependencies": {
-    "effect-appkit": "https://github.com/tanvesh01/effect-appkit/releases/download/0.1.0/effect-appkit-0.1.0.tgz",
-    "effect": "4.1.7",
-    "@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@82a1750"
-  }
-}
+```sh
+bun add --exact effect-appkit@0.1.0 effect@4.1.7 'https://pkg.pr.new/Effect-TS/ui/@effect/ui@82a1750'
 ```
 
-Run `bun install --ignore-scripts` in the app directory and keep the resulting lockfile. The entry below imports `@effect/ui` directly, so declare it directly. The renderer uses a pinned [Effect UI snapshot](https://github.com/Effect-TS/ui/tree/82a1750ad26e2b18e321b9c8a56aea552f54197a), not an interchangeable npm release. Match the package’s pinned versions when updating the app.
-
-Fresh installs need the upstream preview to remain available. For local development of the adapter itself, you can instead use a local Swift package and `"effect-appkit": "file:../effect-appkit"` from a sibling directory.
+Commit the resulting `bun.lock`. Only `@effect/ui` comes from a [pinned upstream preview](https://github.com/Effect-TS/ui/tree/82a1750ad26e2b18e321b9c8a56aea552f54197a); fresh installs depend on that preview remaining available. No repository clone or npm login is required. People running your finished app don’t need Bun or npm.
 
 ## 2. Build a self-mounting entry
 

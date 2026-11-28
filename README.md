@@ -4,6 +4,19 @@ Write a component in TypeScript using [Effect UI](https://github.com/Effect-TS/u
 
 [![Kestrel Workspace: the trip checklist updating in a native Mac window](docs/public/images/kestrel-workspace.gif)](docs/docs/examples/kestrel-workspace.mdx)
 
+## Install in your macOS app
+
+1. **Swift (Xcode):** Choose **File → Add Package Dependencies**, enter `https://github.com/tanvesh01/effect-appkit.git`, select **Exact Version: 0.1.0**, and link the `EffectAppKit` product to your macOS 14+ app target.
+2. **TypeScript (npm registry):** From the directory containing your app’s `package.json`, install the [adapter](https://www.npmjs.com/package/effect-appkit), Effect, and the Effect UI preview it supports:
+
+   ```sh
+   bun add --exact effect-appkit@0.1.0 effect@4.1.7 'https://pkg.pr.new/Effect-TS/ui/@effect/ui@82a1750'
+   ```
+
+Commit `bun.lock`. Only `@effect/ui` comes from a preview URL. You don’t need to clone this repo or log in to npm. Bun builds the JavaScript that ships in your app; people running the app don’t install Bun or npm.
+
+Next: [bundle your component and mount it in AppKit or SwiftUI](https://tanvesh01.github.io/effect-appkit/docs/guides/embedding).
+
 ## Documentation website
 
 The [documentation website](https://tanvesh01.github.io/effect-appkit/) includes a [quickstart](docs/docs/quickstart.mdx), the Kestrel example, embedding and custom-view guides, an [Effect UI DevTools walkthrough](docs/docs/guides/devtools.mdx), and a [control reference](docs/docs/reference/controls.mdx). To run the Holocron site locally:
@@ -51,18 +64,11 @@ For read-only inspection, omit `--dispatch` and launch with `EFFECT_APPKIT_DEVTO
 
 DevTools is off by default and the native connection is compiled out of release builds. The server has no authentication: use it only on a trusted machine. Dispatch runs real updates and effects. State and logs cover Effect UI components; dispatch targets the mounted root only. Swift-local state, browser picking/time travel, and video capture are not part of this bridge.
 
-## Use in another app
+## Bundle and mount your component
 
-1. In Xcode, choose **File → Add Package Dependencies**, enter `https://github.com/tanvesh01/effect-appkit.git`, select the exact version `0.1.0`, and link **EffectAppKit** to a macOS 14+ target. For TypeScript, install the matching release tarball and Effect UI snapshot:
-
-   ```sh
-   bun add https://github.com/tanvesh01/effect-appkit/releases/download/0.1.0/effect-appkit-0.1.0.tgz effect@4.1.7 'https://pkg.pr.new/Effect-TS/ui/@effect/ui@82a1750'
-   ```
-
-   The adapter uses an upstream preview, not a stable npm release of `@effect/ui`. A fresh install depends on that preview remaining available. Commit your lockfile.
-2. At the top of your TypeScript entry, `import "effect-appkit/runtime"` **before importing Effect modules**. JavaScriptCore does not include the browser UTF-8 globals that Effect initializes at import time. Import `component` and `start` from `effect-appkit`, define your component, and call `start(MyComponent, props)`. See the counter for a complete entry.
-3. Build the entry with `bun build src/main.ts --target=browser --format=iife --conditions=production --minify --outfile=dist/main.js`. Add `dist/main.js` to your app target's **Copy Bundle Resources**. Bundle only code you trust. The host is not a sandbox for downloaded scripts.
-4. Load the script once, then choose a surface:
+1. At the top of your TypeScript entry, `import "effect-appkit/runtime"` **before importing Effect modules**. JavaScriptCore does not include the browser UTF-8 globals that Effect initializes at import time. Import `component` and `start` from `effect-appkit`, define your component, and call `start(MyComponent, props)`. See the [counter](src/counter.ts) for a complete entry.
+2. Build the entry with `bun build src/main.ts --target=browser --format=iife --conditions=production --minify --outfile=dist/main.js`. Add `dist/main.js` to your app target's **Copy Bundle Resources**. Bundle only code you trust. The host is not a sandbox for downloaded scripts.
+3. Load the script once, then choose a surface:
 
 ```swift
 import EffectAppKit
