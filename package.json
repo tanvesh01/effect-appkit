@@ -15,29 +15,32 @@
   "scripts": {
     "check": "tsc --noEmit",
     "devtools": "effect-ui-devtools",
-    "test": "bun run check && bun run bundle:counter && bun run bundle:presets && bun run bundle:workspace && bun run bundle:inspector && bun run bundle:native-test && swift test",
+    "test": "bun run check && bun run bundle:counter && bun run bundle:presets && bun run bundle:form && bun run bundle:workspace && bun run bundle:renderer && bun run bundle:inspector && bun run bundle:native-test && swift test",
     "bundle:native-test": "mkdir -p dist && bun Tests/counter.native.ts > dist/counter.native.json",
     "bundle:inspector": "bun build Tests/inspector.ts --target=browser --format=iife --conditions=production --minify --outfile=dist/inspector.js",
+    "bundle:form": "bun build src/form.ts --target=browser --format=iife --conditions=production --minify --outfile=dist/form.js",
+    "demo:form": "bun run bundle:form && swift run EffectCounter dist/form.js",
+    "bundle:renderer": "bun build Tests/renderer.ts --target=browser --format=iife --conditions=production --minify --outfile=dist/renderer.js",
     "bundle:workspace": "bun build examples/kestrel/workspace.ts --target=browser --format=iife --conditions=production --minify --outfile=dist/workspace.js",
     "demo:workspace": "bun run bundle:workspace && swift run EffectCounter dist/workspace.js",
     "bundle:presets": "bun build src/presets.ts --target=browser --format=iife --conditions=production --minify --outfile=dist/presets.js",
     "bundle:counter": "bun build src/counter.ts --target=browser --format=iife --conditions=production --minify --outfile=dist/counter.js"
   },
   "dependencies": {
-    "@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@82a1750",
+    "@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@dec1ca9",
     "text-encoding-utf-8": "1.0.2"
   },
   "overrides": {
-    "@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@82a1750",
-    "@effect/ui-kit": "https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@82a1750"
+    "@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@dec1ca9",
+    "@effect/ui-kit": "https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@dec1ca9"
   },
   "peerDependencies": {
     "effect": "^4.1.7"
   },
   "devDependencies": {
     "@effect/platform-node": "4.1.7",
-    "@effect/ui-devtools": "https://pkg.pr.new/Effect-TS/ui/@effect/ui-devtools@82a1750",
-    "@effect/ui-kit": "https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@82a1750",
+    "@effect/ui-devtools": "https://pkg.pr.new/Effect-TS/ui/@effect/ui-devtools@dec1ca9",
+    "@effect/ui-kit": "https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@dec1ca9",
     "effect": "4.1.7",
     "typescript": "7.0.2"
   }
