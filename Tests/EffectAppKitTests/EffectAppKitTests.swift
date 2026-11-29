@@ -115,6 +115,8 @@ final class EffectAppKitTests: XCTestCase {
         let history = try await lines.next()
         XCTAssertEqual(history, "history")
         guard history == "history" else { return }
+        // The preview grid installs its cell views during the constraint pass.
+        panel.layoutSubtreeIfNeeded()
         XCTAssertTrue(meter.isHiddenOrHasHiddenAncestor)
         XCTAssertEqual(meter.title, "Units: 7", "live tree must continue rendering while its historical copy is visible")
         XCTAssertNotNil(find(NSButton.self, in: panel) { $0.title == "Units: 0" && !$0.isHiddenOrHasHiddenAncestor })
