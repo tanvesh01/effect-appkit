@@ -98,11 +98,21 @@ final class NativeInspector: NSObject {
         surface.addSubview(panel)
         NSLayoutConstraint.activate([panel.centerXAnchor.constraint(equalTo: surface.centerXAnchor), panel.centerYAnchor.constraint(equalTo: surface.centerYAnchor)])
         overlay = panel
-        func traceGrid(_ view: NSView) {
-            if let grid = view as? NSGridView { print("[meter-probe] preview #\(seq) attached; rows=\(grid.numberOfRows)") }
-            for child in view.subviews { traceGrid(child) }
+        func find<T: NSView>(_ view: NSView, _ type: T.Type, _ matches: (T) -> Bool) -> T? {
+            if let v = view as? T, matches(v) { return v }
+            for child in view.subviews { if let v = find(child, type, matches) { return v } }
+            return nil
         }
-        traceGrid(drawing)
+        if let grid = find(drawing, NSGridView.self, { _ in true }),
+           let seven = find(live, NSButton.self, { $0.title == "Units: 7" }) {
+            func sample(_ phase: String) {
+                let zero = find(surface, NSButton.self) { $0.title == "Units: 0" && !$0.isHiddenOrHasHiddenAncestor }
+                print("[meter-pair] \(phase) seq=\(seq) rows=\(grid.numberOfRows) gridVisible=\(!grid.isHiddenOrHasHiddenAncestor) visibleZero=\(zero != nil) hiddenSeven=\(seven.title == "Units: 7" && seven.isHiddenOrHasHiddenAncestor)")
+            }
+            sample("before")
+            surface.layoutSubtreeIfNeeded()
+            sample("after")
+        }
         return true
     }
 
