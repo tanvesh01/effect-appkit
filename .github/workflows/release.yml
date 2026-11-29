@@ -30,6 +30,8 @@ jobs:
           BEFORE: ${{ github.event.before }}
         run: |
           set -euo pipefail
+          # The SwiftUI migration is private until a separate release decision.
+          jq -e '.private == true' package.json >/dev/null && exit 0
           version=$(jq -er '.version' package.json)
           if [[ -n "$BEFORE" ]]; then
             previous=$(git show "$BEFORE:package.json" | jq -er '.version')

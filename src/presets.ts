@@ -1,6 +1,6 @@
-import "effect-appkit/runtime"
+import "effect-swiftui/runtime"
 import * as UiSchema from "@effect/ui/UiSchema"
-import { component, defineNativeView, start } from "effect-appkit"
+import { component, defineNativeView, start } from "effect-swiftui"
 import * as Schema from "effect/Schema"
 
 // The executable implements this leaf in SwiftUI. It is not a built-in tag.

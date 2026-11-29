@@ -1,4 +1,4 @@
-import EffectAppKit
+import EffectSwiftUI
 import SwiftUI
 
 struct PresetProps: Decodable { let selected: Int }

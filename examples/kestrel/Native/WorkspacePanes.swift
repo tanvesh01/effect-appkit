@@ -1,19 +1,28 @@
-import AppKit
+#if os(macOS)
+import ApplicationServices
+import NotebookSync
+import NotebookUI
 import SwiftUI
 
 struct WorkspaceQueue: View {
+    private struct RowKey: Hashable {
+        let documentID, taskID: String
+    }
     var props: QueueProps
     let send: WorkspaceSend
-    @ObservedObject var children: NotebookChildren
+    private let children: [RowKey: AnyView]
+    @State private var localRing: String?
     @State private var adding = false
     @State private var draft = ""
+    @Environment(NotebookClient.self) private var client
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var titleFocused: Bool
 
-    init(props: QueueProps, send: @escaping WorkspaceSend, children: NotebookChildren) {
+    init(props: QueueProps, send: @escaping WorkspaceSend, children: [AnyView]) {
         self.props = props
         self.send = send
-        self.children = children
+        let keys = props.groups.lazy.flatMap { group in group.taskIDs.lazy.map { RowKey(documentID: group.id, taskID: $0) } }
+        self.children = Dictionary(uniqueKeysWithValues: zip(keys, children))
     }
 
     var body: some View {
@@ -83,7 +92,7 @@ struct WorkspaceQueue: View {
                     .frame(width: 166, height: 31)
             }
             .modifier(WorkspaceGlassButton())
-            .disabled(props.documentID.isEmpty)
+            .disabled(!canAddTask)
             .popover(isPresented: $adding, arrowEdge: .top) {
                 VStack(alignment: .leading, spacing: 12) {
                     Text("New Task").font(.headline)
@@ -97,7 +106,7 @@ struct WorkspaceQueue: View {
                         Button("Cancel") { adding = false }.keyboardShortcut(.cancelAction)
                         Button("Add Task", action: addTask)
                             .keyboardShortcut(.defaultAction)
-                            .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                            .disabled(!canAddTask || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     }
                 }
                 .padding(16).frame(width: 280)
@@ -109,10 +118,18 @@ struct WorkspaceQueue: View {
         .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: doneDocumentID)
     }
 
+    private var canAddTask: Bool {
+        !props.documentID.isEmpty && (props.documentID != "alpine-trip" || client.isConnected)
+    }
+
     private func addTask() {
         let title = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !title.isEmpty, !props.documentID.isEmpty else { return }
-        send(.addedTask(title))
+        guard !title.isEmpty, canAddTask else { return }
+        if props.documentID == "alpine-trip" {
+            client.addTask(title)
+        } else {
+            send(.addedTask(documentID: props.documentID, title: title))
+        }
         adding = false
     }
 
@@ -121,18 +138,17 @@ struct WorkspaceQueue: View {
             Button {
                 send(.openedDocument(group.id))
             } label: {
-                HStack(spacing: 12) {
-                    CompletionRing(fraction: group.fraction,
-                                   documentID: group.id, localRing: $children.localRing).frame(width: 16, height: 16)
-                    Text(group.title).font(.system(size: 15, weight: .semibold)).lineLimit(1)
-                    Spacer(minLength: 0)
-                }
-                .frame(minHeight: 30).contentShape(Rectangle())
+                NotebookTitle(group.title, fraction: group.fraction, font: .system(size: 15, weight: .semibold),
+                              ringSize: 16, spacing: 12, animationDelay: localRing == group.id ? 0 : 0.16)
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, minHeight: 30, alignment: .leading).contentShape(Rectangle())
+                    .onChange(of: group.fraction) { if localRing == group.id { localRing = nil } }
             }
             .buttonStyle(.plain)
             .accessibilityAddTraits(group.id == props.documentID ? .isSelected : [])
 
-            ForEach(group.taskIDs, id: \.self) { id in children.slot(id) }
+            ForEach(group.taskIDs, id: \.self) { id in children[RowKey(documentID: group.id, taskID: id)] }
+                .environment(\.notebookLocalRing, $localRing)
         }
     }
 }
@@ -140,11 +156,12 @@ struct WorkspaceQueue: View {
 struct WorkspaceReader: View {
     var props: ReaderProps
     let send: WorkspaceSend
-    @ObservedObject var children: NotebookChildren
+    let children: [AnyView]
+    @State private var localRing: String?
     @State private var textSize: CGFloat = 15
     @State private var showDetails = false
 
-    init(props: ReaderProps, send: @escaping WorkspaceSend, children: NotebookChildren) {
+    init(props: ReaderProps, send: @escaping WorkspaceSend, children: [AnyView]) {
         self.props = props
         self.send = send
         self.children = children
@@ -173,7 +190,7 @@ struct WorkspaceReader: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(nsColor: .textBackgroundColor))
+        .background(.background)
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
@@ -219,8 +236,12 @@ struct WorkspaceReader: View {
                 }
                 Menu {
                     Button("Copy Document Title") {
-                        NSPasteboard.general.clearContents()
-                        NSPasteboard.general.setString(document.title, forType: .string)
+                        var clipboard: Pasteboard?
+                        if PasteboardCreate(kPasteboardClipboard as CFString, &clipboard) == noErr, let clipboard,
+                           PasteboardClear(clipboard) == noErr {
+                            PasteboardPutItemFlavor(clipboard, UnsafeMutableRawPointer(bitPattern: 1)!,
+                                                    "public.utf8-plain-text" as CFString, Data(document.title.utf8) as CFData, PasteboardFlavorFlags(rawValue: 0))
+                        }
                     }
                     Button("Close Document") { send(.closedDocument) }
                 } label: {
@@ -237,12 +258,10 @@ struct WorkspaceReader: View {
 
     private func article(_ document: WorkspaceDocument) -> some View {
         return VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 9) {
-                CompletionRing(fraction: props.fraction,
-                               documentID: document.id, localRing: $children.localRing).frame(width: 24, height: 24)
-                Text(document.title).font(.system(size: textSize + 13, weight: .bold)).tracking(-0.5)
-            }
-            .accessibilityAddTraits(.isHeader)
+            NotebookTitle(document.title, fraction: props.fraction, font: .system(size: textSize + 13, weight: .bold),
+                          animationDelay: localRing == document.id ? 0 : 0.16)
+                .tracking(-0.5)
+                .onChange(of: props.fraction) { if localRing == document.id { localRing = nil } }
 
             if !props.taskIDs.isEmpty {
                 Text(document.nextStop.isEmpty ? "Checklist" : "Before we go")
@@ -250,7 +269,9 @@ struct WorkspaceReader: View {
                     .accessibilityAddTraits(.isHeader).padding(.top, 40).padding(.bottom, 7)
                     .id("checklist")
                 VStack(alignment: .leading, spacing: 0) {
-                    ForEach(props.taskIDs, id: \.self) { id in children.slot(id, textSize: textSize) }
+                    ForEach(Array(zip(props.taskIDs, children)), id: \.0) { $0.1 }
+                        .environment(\.notebookLocalRing, $localRing)
+                        .font(.system(size: textSize))
                 }
                 .padding(.leading, -2)
             }
@@ -282,30 +303,22 @@ struct WorkspaceReader: View {
 
 }
 
-// The renderer owns this visible host. Its controller measures multiline titles at
-// the actual scroll-column width, not at an unconstrained intrinsic width.
-@MainActor final class TaskRowHost: NSView {
-    let controller: NSHostingController<WorkspaceTaskRow>
+private struct LocalRingKey: EnvironmentKey {
+    static let defaultValue: Binding<String?> = .constant(nil)
+}
 
-    init(props: RowProps, send: @escaping WorkspaceSend) {
-        controller = NSHostingController(rootView: WorkspaceTaskRow(props: props, send: send))
-        super.init(frame: .zero)
-        identifier = NSUserInterfaceItemIdentifier(props.task.id)
-        controller.sizingOptions = []
-        controller.safeAreaRegions = []
-        controller.view.frame = bounds
-        controller.view.autoresizingMask = [.width, .height]
-        addSubview(controller.view)
+private extension EnvironmentValues {
+    var notebookLocalRing: Binding<String?> {
+        get { self[LocalRingKey.self] }
+        set { self[LocalRingKey.self] = newValue }
     }
-
-    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 }
 
 struct WorkspaceTaskRow: View {
     var props: RowProps
-    var textSize: CGFloat
     let send: WorkspaceSend
-    var markLocal: ((String) -> Void)?
+    @Environment(NotebookClient.self) private var client
+    @Environment(\.notebookLocalRing) private var localRing
     private var task: WorkspaceTask { props.task }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var painted: Bool
@@ -314,177 +327,34 @@ struct WorkspaceTaskRow: View {
     init(props: RowProps, send: @escaping WorkspaceSend) {
         self.props = props
         self.send = send
-        textSize = props.inQueue ? 13.5 : 15
         _painted = State(initialValue: props.task.done)
     }
 
     var body: some View {
-        let checked = reduceMotion ? task.done : painted
         let binding = Binding(get: { task.done }, set: { value in
-            guard value != task.done else { return }
+            guard value != task.done, task.documentID != "alpine-trip" || client.isConnected else { return }
             requested = value
-            markLocal?(task.documentID)
-            send(.toggledTask(task.id))
+            localRing.wrappedValue = task.documentID
+            if task.documentID == "alpine-trip" {
+                client.setDone(task.id, done: value)
+            } else {
+                send(.setLocalTaskDone(documentID: task.documentID, taskID: task.id, done: value))
+            }
         })
-        HStack(spacing: 12) {
-            Toggle(isOn: binding) {
-                if props.inQueue { title(checked: checked) }
-                else { title(checked: checked).textSelection(.enabled) }
-            }
-                .toggleStyle(WorkspaceCheckbox(checked: checked, showsLabel: !props.inQueue))
-                .accessibilityLabel(task.title)
-                .accessibilityHint(task.due)
-            if props.inQueue {
-                Button { send(.openedDocument(task.documentID)) } label: {
-                    title(checked: checked)
-                        .frame(maxWidth: .infinity, minHeight: 40.5, alignment: .leading)
-                        .contentShape(Rectangle())
+        NotebookTaskRow(task.title, isDone: binding, due: task.due, paintedDone: painted,
+                        openDocument: props.inQueue ? { send(.openedDocument(task.documentID)) } : nil)
+            .disabled(task.documentID == "alpine-trip" && !client.isConnected)
+            .task(id: task.done) {
+                // Only the other pane's paint waits; a reversal cancels this sleep.
+                let local = requested == task.done
+                requested = nil
+                guard painted != task.done else { return }
+                if !local && !reduceMotion {
+                    do { try await Task.sleep(for: .milliseconds(task.done ? 167 : 100)) }
+                    catch { return }
                 }
-                .buttonStyle(.plain).help("Open document")
+                painted = task.done
             }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .lineSpacing(props.inQueue ? 0 : 3)
-        .task(id: task.done) {
-            // The toggle's binding and AX value always use the committed model.
-            // Only the other pane's paint waits; a reversal cancels this sleep.
-            let local = requested == task.done
-            requested = nil
-            guard painted != task.done else { return }
-            if !local && !reduceMotion {
-                do { try await Task.sleep(for: .milliseconds(task.done ? 167 : 100)) }
-                catch { return }
-            }
-            painted = task.done
-        }
-    }
-
-    private func title(checked: Bool) -> some View {
-        let inQueue = props.inQueue
-        return HStack(alignment: .firstTextBaseline, spacing: inQueue ? 7 : 10) {
-            Text(task.title).font(.system(size: textSize))
-                .lineLimit(inQueue ? 1 : nil).truncationMode(.tail)
-                .fixedSize(horizontal: false, vertical: true)
-                .strikethrough(checked)
-                .opacity(checked ? (inQueue ? 0.42 : 0.28) : 1)
-            if !task.due.isEmpty {
-                let ink: Color = checked || !inQueue ? .secondary : .blue
-                Text(task.due).font(.system(size: 11, weight: .medium)).lineLimit(1).fixedSize()
-                    .padding(.horizontal, 7).padding(.vertical, 2)
-                    .foregroundStyle(ink)
-                    .background(ink.opacity(0.10), in: Capsule())
-                    .opacity(checked ? 0.48 : 1)
-            }
-        }
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.075), value: checked)
-    }
-}
-
-private struct WorkspaceCheckbox: ToggleStyle {
-    let checked: Bool
-    let showsLabel: Bool
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    func makeBody(configuration: Configuration) -> some View {
-        Button { configuration.isOn.toggle() } label: {
-            HStack(spacing: 12) {
-                CheckboxGlyph(phase: checked ? 1 : 0)
-                    .frame(width: 16, height: 16)
-                    .animation(reduceMotion ? nil : .linear(duration: checked ? 0.18 : 0.05), value: checked)
-                if showsLabel { configuration.label }
-            }
-            .frame(minHeight: 27).contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityRepresentation {
-            Toggle(isOn: Binding(get: { configuration.isOn }, set: { configuration.isOn = $0 })) {
-                configuration.label
-            }
-            .toggleStyle(.checkbox)
-        }
-    }
-}
-
-private struct CheckStroke: Shape {
-    func path(in r: CGRect) -> Path {
-        Path { p in
-            p.move(to: CGPoint(x: r.width * 0.27, y: r.height * 0.53))
-            p.addLine(to: CGPoint(x: r.width * 0.44, y: r.height * 0.69))
-            p.addLine(to: CGPoint(x: r.width * 0.75, y: r.height * 0.34))
-        }
-    }
-}
-
-private struct CheckboxGlyph: View, Animatable {
-    var phase: CGFloat
-    var animatableData: CGFloat {
-        get { phase }
-        set { phase = newValue }
-    }
-
-    var body: some View {
-        let box = RoundedRectangle(cornerRadius: 5.7, style: .continuous)
-        let grow = min(1, max(0, (phase - 0.2) / 0.8))
-        ZStack {
-            box.strokeBorder(Color.primary.opacity(0.50), lineWidth: 1.35)
-                .opacity(Double(max(0, 1 - phase * 4)))
-            box.fill(.blue)
-                .opacity(Double(min(1, phase * 5)))
-                .scaleEffect(0.68 + 0.32 * (1 - pow(1 - grow, 2)))
-            CheckStroke().trim(from: 0, to: min(1, max(0, (phase - 0.27) / 0.68)))
-                .stroke(.white, style: StrokeStyle(lineWidth: 1.95, lineCap: .round, lineJoin: .round))
-        }
-    }
-}
-
-private struct CompletionRing: View {
-    let fraction: CGFloat
-    let documentID: String
-    @Binding var localRing: String?
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        // Beyond one full turn the center expands and the white tick draws in.
-        CompletionDial(phase: fraction == 1 ? 1.09 : fraction)
-            .animation(reduceMotion ? nil : .easeInOut(duration: fraction == 1 ? 0.38 : 0.23)
-                .delay(localRing == documentID ? 0 : 0.16), value: fraction)
-            .onChange(of: fraction) {
-                if localRing == documentID { localRing = nil }
-            }
-            .accessibilityHidden(true)
-    }
-}
-
-private struct CompletionDial: View, Animatable {
-    var phase: CGFloat
-    var animatableData: CGFloat {
-        get { phase }
-        set { phase = newValue }
-    }
-
-    var body: some View {
-        Canvas { context, size in
-            let d = size.width, bounds = CGRect(origin: .zero, size: size)
-            let center = CGPoint(x: bounds.midX, y: bounds.midY)
-            let dots = max(0, 1 - phase * 30), seal = min(1, max(0, (phase - 1) / 0.09))
-            let rim = Path(ellipseIn: bounds.insetBy(dx: d * 0.05, dy: d * 0.05))
-            context.stroke(rim, with: .color(.blue.opacity(Double(dots))),
-                           style: StrokeStyle(lineWidth: d * 0.095, lineCap: .round, dash: [0.01, d * 0.18]))
-            context.stroke(rim, with: .color(.blue.opacity(Double(1 - dots))), lineWidth: d * 0.095)
-            if phase > 0 {
-                var sector = Path()
-                sector.move(to: center)
-                sector.addArc(center: center, radius: d * (0.30 + 0.20 * seal), startAngle: .degrees(-90),
-                              endAngle: .degrees(-90 + 360 * Double(min(phase, 1))), clockwise: false)
-                sector.closeSubpath()
-                context.fill(sector, with: .color(.blue))
-            }
-            if seal > 0 {
-                let check = CheckStroke().path(in: bounds).trimmedPath(from: 0, to: seal)
-                context.stroke(check, with: .color(.white),
-                               style: StrokeStyle(lineWidth: d * 0.13, lineCap: .round, lineJoin: .round))
-            }
-        }
     }
 }
 
@@ -522,3 +392,4 @@ private struct WorkspaceGlassButton: ViewModifier {
             .shadow(color: .black.opacity(0.10), radius: 5, y: 2)
     }
 }
+#endif
