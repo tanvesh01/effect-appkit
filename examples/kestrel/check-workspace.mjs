@@ -18,25 +18,36 @@ await Effect.runPromise(Effect.gen(function*() {
     assert.ok(!result.isError, JSON.stringify(result.content))
     return result.structuredContent.result
   })
-  const sessions = (yield* call("list_sessions", {})).filter(s => s.app === "WorkspaceDemo" && s.connected && s.controllable)
+  const sessions = (yield* call("list_sessions", {})).filter(s => s.app === "TravelNotebook" && s.connected && s.controllable)
   assert.equal(sessions.length, 1, "Launch exactly one dispatch-enabled Travel Notebook Example against this server")
   const session = sessions[0].session
-  const root = (yield* call("list_instances", { session })).find(i => i.path === "/WorkspaceDemo")
-  assert.ok(root, "WorkspaceDemo root not found")
+  const instances = yield* call("list_instances", { session })
+  const root = instances.find(i => i.path === "/TravelNotebook")
+  assert.ok(root, "TravelNotebook root not found")
+  const rows = ["TaskQueue", "DocumentReader"].map(pane => {
+    const path = `/TravelNotebook/${pane}[]/TaskRow[hut]`
+    const row = instances.find(i => i.path === path && i.unmounted === undefined)
+    assert.ok(row, `Expected mounted ${path}; open Tasks / All and From Naples to the Alps`)
+    return row
+  })
   const target = { session, instance: root.instance }
-  yield* call("get_message_schema", { ...target, tag: "Interact" })
+  yield* call("get_message_schema", { ...target, tag: "ToggledTask" })
   const getTask = Effect.fn(function*() {
     const { model } = yield* call("get_state", target)
     const task = model.tasks.find(t => t.id === "hut")
     assert.ok(task, "Courmayeur booking not found")
     return task
   })
-  const toggle = () => call("dispatch", { ...target, messages: [{ _tag: "Interact", action: "toggle", value: "hut" }] })
+  const toggle = () => call("dispatch", { ...target, messages: [{ _tag: "ToggledTask", taskID: "hut" }] })
   const before = yield* getTask()
   assert.equal((yield* toggle()).applied, 1)
   try {
     const changed = yield* getTask()
     assert.equal(changed.done, !before.done)
+    for (const row of rows) {
+      const state = yield* call("get_state", { session, instance: row.instance })
+      assert.equal(state.props.task.done, changed.done, row.path)
+    }
     console.log(`${changed.title}: ${before.done} → ${changed.done}`)
   } finally {
     assert.equal((yield* toggle()).applied, 1)

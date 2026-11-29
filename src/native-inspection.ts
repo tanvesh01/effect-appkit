@@ -1,5 +1,5 @@
 import type * as Component from "@effect/ui/Component"
-import type * as Effect from "effect/Effect"
+import * as Effect from "effect/Effect"
 import type { Bridge, NativeNode } from "./appkit.js"
 
 export type Outcome = { _tag: "Updated" | "Failed"; seq: number } | { _tag: "Ignored"; reason: string } | { _tag: "Unknown" }
@@ -74,15 +74,48 @@ export function findNative(root: LiveRoot, bridge: InspectionBridge, selector: s
   })
   return { total, matches }
 }
+function matchOf(root: LiveRoot, owner: Instance, tag: string): Match | undefined {
+  const instance = root.numberOf(owner)
+  return instance === undefined ? undefined : { tag, instance, path: owner.path, component: owner.component.definition.name }
+}
 export function pickNative(root: LiveRoot, contains: (node: NativeNode) => boolean) {
   let found: Match | undefined
   visit(root.instance.rendered, (rec, owner, tag) => {
     if (!contains(rec.node!)) return false
-    const instance = root.numberOf(owner)
-    if (instance !== undefined) found = { tag, instance, path: owner.path, component: owner.component.definition.name }
+    found = matchOf(root, owner, tag) ?? found
     return true
   })
   return found
+}
+
+// The embedded panel uses the same placed records and instance numbers as Find
+// and /control. Native AppKit has already walked from the hit to a renderer node.
+export function installInspector(bridge: Bridge, mounted: object, parentOf: (node: NativeNode) => NativeNode | undefined) {
+  return Effect.gen(function*() {
+    let live = liveRoot(mounted)
+    if (!live) return
+    yield* Effect.addFinalizer(() => Effect.sync(() => { live = undefined }))
+    bridge.__akInspectInstall?.(live.session, node => {
+      if (!live) return null
+      const root = live
+      let found: Match | undefined
+      visit(root.instance.rendered, (rec, owner, tag) => {
+        if (rec.node === node) found = matchOf(root, owner, tag)
+        return found === undefined
+      })
+      return found ?? null
+    }, instance => {
+      const nodes: NativeNode[] = []
+      // find also sees keepAlive's parked instances. Only outline live nodes.
+      visit(live?.find(instance)?.rendered, rec => {
+        for (let at = rec.node; at; at = parentOf(at)) {
+          if (at === bridge.__akRoot) { nodes.push(rec.node!); break }
+        }
+        return false
+      })
+      return nodes
+    })
+  })
 }
 
 // A semantic drawing of a committed render, not an image or a replay of messages. Keep
