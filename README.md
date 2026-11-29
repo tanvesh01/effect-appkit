@@ -129,7 +129,7 @@ TypeScript can request focus and declare native keyboard shortcuts. See the [con
 
 There is no DOM, HTML/CSS mapping, or general browser environment. Unsupported elements and properties are errors, not inert views. The [workspace vocabulary](docs/docs/reference/workspace.mdx) adds native layout, collections, navigation, menus and input regions; this is not a full SwiftUI vocabulary.
 
-For opt-in HTTP streaming, durable Query persistence, app activity/connectivity, deep links and Back/Forward history, see the [native application services guide](docs/docs/guides/services.mdx). These require a Swift grant and an Effect layer, not ambient network or filesystem access.
+The [native application services guide](docs/docs/guides/services.mdx) covers per-surface capabilities. On `main` after 0.2.1, a Swift grant can supply Effect’s standard HTTP client, effective appearance and Reduce Motion changes, or write-only text clipboard access. The host still owns permissions; JavaScriptCore gets no ambient network, pasteboard or filesystem API.
 
 Version 0.2.1 pins the UI runtime, kit, and inspector to [`dec1ca9`](https://github.com/Effect-TS/ui/tree/dec1ca9f98b9ab7687cd962bf70e488607239fa3). Keep their lockfile entries in sync and exercise native rendering and MCP dispatch before upgrading.
 

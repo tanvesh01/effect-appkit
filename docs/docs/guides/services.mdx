@@ -86,6 +86,31 @@ const loadSummary = Effect.gen(function*() {
 }).pipe(Effect.provide(httpLayer))
 ```
 
+### Supply Effect’s standard HTTP client
+
+On `main` after 0.2.1, use `httpClientLayer` with the same `.http(allowedOrigins:)` grant when existing business logic already asks for `HttpClient.HttpClient`. It does not install `fetch` or grant new origins.
+
+```ts
+import { Effect } from "effect"
+import { HttpClient } from "effect/http"
+import { httpClientLayer } from "effect-appkit/services"
+
+const notes = Effect.gen(function*() {
+  const client = yield* HttpClient.HttpClient
+  return yield* (yield* client.get("https://notes.example.org/notes")).json
+}).pipe(Effect.scoped, Effect.provide(httpClientLayer))
+```
+
+Use absolute HTTP(S) URLs and consume the response inside its request scope. JSON and byte uploads are supported; read responses as text, JSON, bytes, a stream, or URL-encoded fields. Interrupting the reader or closing the scope cancels an unfinished transfer. Streaming uploads, raw bodies, multipart forms, and connection upgrades are not supported. Redirects are returned without following them, and Foundation does not preserve each repeated `Set-Cookie` header separately.
+
+### Observe window preferences or write text to the clipboard
+
+Grant `.macEnvironment()` on the Swift surface to consume `effectiveAppearanceChanges()` or `reduceMotionChanges()` from `effect-appkit/services`. These cold streams emit the initial setting and subsequent changes; interrupt the subscription when its component goes away. Effective appearance belongs to the surface, not a global theme shared across all windows. Ordinary system styling needs no grant.
+
+Grant `.clipboardWrite()` only to surfaces that should be able to replace the clipboard. `writeClipboardText(text)` returns an Effect with a typed failure; it cannot read clipboard data. For component updates, provide `WriteClipboardText.layer`, issue `WriteClipboardText.make({ text })`, and map success and failure to messages with `Command.match`. The travel notebook uses the selected document’s model title, not the focused field’s text. Tests may supply `.clipboardWrite(pasteboard: board)` with a private `NSPasteboard`.
+
+### Install an app-defined endpoint
+
 For a capability of your own, install a `NativeAppService` rather than exporting a JSContext or arbitrary native objects. `install` runs once per surface; `call` returns a JSON value or throws. `listen` emits `.value`, `.end`, or `.failure` and returns a cancellation closure. All run on the main actor. Cancel work before releasing resources in `close`. The bridge detaches callbacks before cancellation; late events cannot re-enter a closed VM. Interrupted streams and a failed script initialization also clean up.
 
 ```swift

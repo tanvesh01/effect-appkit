@@ -38,6 +38,8 @@ h.table
 
 An action is `{ id, title, symbol?, key? }`. Handle `on("action", id => …)` to receive its ID, not its display label. Key equivalents are local to the key window, not system hotkeys. Prefer a single desktop per window.
 
+`menuButton.items`, `desktop.commands` and `desktop.contextMenu` also accept `checked` and `disabled`. These are model values: activating an enabled item sends its ID, not an implicit toggle. A disabled item's key equivalent does not dispatch. For example, `{ id: "completed", title: "Show completed", checked: model.showCompleted }`.
+
 | Builder | Contract |
 | --- | --- |
 | `desktop` | `title`, `toolbar` (`NSToolbar` actions), `commands` (key window's Commands menu), `contextMenu` (native context menu at the desktop), and `windowAction: { id, action: "minimize" \| "zoom" \| "close" }`. Supply a fresh request ID for each intentional action. Window creation belongs to the embedder; removing the desktop restores its previous chrome. |
@@ -45,6 +47,16 @@ An action is `{ id, title, symbol?, key? }`. Handle `on("action", id => …)` to
 | `navigation` | `page` is a zero-based index into the ordered children. The inactive native pages detach but keep their state. Set `page` from model state to implement Back/Forward; this does not create global navigation history. |
 | `popover`, `sheet` | `title` labels a native trigger button. The children become the content of a transient `NSPopover` or document-modal sheet. Escape or **Done** dismisses; `dismiss` carries `null`. Focus returns to the prior responder if it still belongs to the presenting window. |
 | `alert` | `title` labels the trigger, `message` and `detail` describe the alert, and `items` describe the buttons in order. Respond to `action` for the choice the user actually made. |
+
+Omit `presented` to open with the native trigger. To open from a toolbar action or another model update, bind `.prop("presented", model.editing)`. In controlled mode the trigger is only an anchor; **Done**, Escape, or a transient popover dismissal requests `dismiss`. Handle it by setting `editing` to `false`, or leave the value `true` to keep editing. Setting `false` or unmounting closes without an extra `dismiss`.
+
+```ts
+h.sheet.prop("title", "Edit note").prop("presented", model.editing)
+  .on("dismiss", Message.Cancel())
+  .children(h.textField.ref(Title).prop("value", model.title))
+```
+
+While shown, sheet and popover children support the same `Focus`, `Blur`, `ScrollIntoView`, `Measure`, `focused`, `tabOrder`, `focusChange`, and `selectionChange` as the presenting surface. `Measure` still uses the presenting surface’s coordinates, not the sheet’s or popover’s. After closing, actions on those children return `false` and measurement returns `null`.
 
 ## Native input, not DOM bubbling
 

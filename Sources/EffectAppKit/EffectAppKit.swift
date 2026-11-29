@@ -197,6 +197,7 @@ public final class EffectAppKitView: NSView {
     private var listeners: [NSObject: JSValue] = [:]
     private var customNodes: Set<NativeNode> = []
     private let navigation = FormNavigation()
+    private var pendingPresentations: [WorkspaceChrome] = []
     private var pendingFocus: NativeNode?
     fileprivate var requestingResponder: NSView?
     private var headTitle: String?
@@ -232,6 +233,7 @@ public final class EffectAppKitView: NSView {
             NSLog("EffectAppKit: %@", message)
         }
         installBridge(in: context, registrations: byName)
+        serviceBridge.surface = self
         do { try serviceBridge.install(services, in: context) }
         catch { close(); throw error }
         context.evaluateScript(Self.bootstrap)
@@ -288,8 +290,9 @@ public final class EffectAppKitView: NSView {
         headTitle = nil
         applyWindowTitle()
         pendingFocus = nil
-        navigation.attach(nil)
+        pendingPresentations.removeAll()
         resignFocus(in: root)
+        navigation.attach(nil)
         if let unmount = context.objectForKeyedSubscript("__akUnmount"), !unmount.isUndefined, !unmount.isNull {
             unmount.call(withArguments: [])
         }
@@ -343,6 +346,31 @@ public final class EffectAppKitView: NSView {
         mounted?.view.removeFromSuperview()
     }
 
+    func ownsPresentationAnchor(_ anchor: NSView) -> Bool { navigation.windowOwning(anchor) != nil }
+
+    // Present after the renderer has inserted the children. A post-commit ref
+    // command can run before the next main-queue turn, so it drains this queue too.
+    func schedulePresentation(_ chrome: WorkspaceChrome) {
+        guard context != nil, !pendingPresentations.contains(chrome) else { return }
+        if pendingPresentations.isEmpty { DispatchQueue.main.async { [weak self] in self?.flushPresentations() } }
+        pendingPresentations.append(chrome)
+    }
+
+    private func flushPresentations() {
+        while !pendingPresentations.isEmpty {
+            let batch = pendingPresentations
+            pendingPresentations.removeAll()
+            for chrome in batch { chrome.reconcilePresentation() }
+        }
+    }
+
+    func didPresent(_ root: NSView, from anchor: NSView) {
+        navigation.present(root, from: anchor)
+        if let control = pendingFocus?.focusView { applyPendingFocus(to: control) }
+    }
+
+    func didDismiss(_ root: NSView) { navigation.dismiss(root) }
+
     private func setFocus(_ focused: Bool, on node: NativeNode, control: NSView) {
         guard context != nil else { return }
         if focused {
@@ -354,7 +382,7 @@ public final class EffectAppKitView: NSView {
         } else {
             node.wantsFocus = false
             if pendingFocus === node { pendingFocus = nil }
-            if let window = control.window, control.isDescendant(of: self),
+            if let window = navigation.windowOwning(control),
                window.firstResponder != nil,
                window.firstResponder === control || (control as? NSControl)?.currentEditor() === window.firstResponder {
                 window.makeFirstResponder(nil)
@@ -363,15 +391,24 @@ public final class EffectAppKitView: NSView {
     }
 
     fileprivate func applyPendingFocus(to control: NSView) {
-        guard pendingFocus?.focusView === control, let window = control.window, control.isDescendant(of: self) else { return }
+        guard pendingFocus?.focusView === control, let window = navigation.windowOwning(control) else { return }
         pendingFocus = nil // Consume before calling AppKit, which can reenter the bridge.
+        _ = requestFocus(on: control, in: window)
+    }
+
+    private func requestFocus(on control: NSView, in window: NSWindow) -> Bool {
+        (control as? FocusControl)?.focusSurface = self
         requestingResponder = control
         defer { requestingResponder = nil }
-        window.makeFirstResponder(control)
+        guard control.acceptsFirstResponder else { return false }
+        // A transient popover may initially leave its presenter key. Never steal
+        // key status from an unrelated window just because a command ran.
+        if window !== self.window, self.window?.isKeyWindow == true { window.makeKey() }
+        return window.makeFirstResponder(control)
     }
 
     private func resignFocus(in subtree: NSView) {
-        guard let window = subtree.window, subtree.isDescendant(of: self),
+        guard let window = navigation.windowOwning(subtree),
               var responder = window.firstResponder as? NSView else { return }
         if let text = responder as? NSTextView, text.isFieldEditor, let owner = text.delegate as? NSView { responder = owner }
         guard responder === subtree || responder.isDescendant(of: subtree) else { return }
@@ -471,6 +508,7 @@ public final class EffectAppKitView: NSView {
                 return node
             }
             if let view = WorkspaceLayout.make(kind) {
+                (view as? WorkspaceChrome)?.surface = self
                 let node = NativeNode(view)
                 node.fillsSurface = kind == "desktop"
                 return node
@@ -557,13 +595,21 @@ public final class EffectAppKitView: NSView {
             update.call(withArguments: [])
         } as @convention(block) (JSValue) -> Void)
         bind("__akMeasure", { [weak self] (node: NativeNode) -> NSDictionary? in
-            guard let self, let view = node.view, self.window != nil, view.isDescendant(of: self) else { return nil }
-            self.window?.contentView?.layoutSubtreeIfNeeded()
-            let rect = self.convert(view.bounds, from: view)
+            self?.flushPresentations()
+            guard let self, let view = node.view, let owner = self.navigation.windowOwning(view), let window = self.window else { return nil }
+            owner.contentView?.layoutSubtreeIfNeeded()
+            let rect: NSRect
+            if owner === window { rect = self.convert(view.bounds, from: view) }
+            else {
+                window.contentView?.layoutSubtreeIfNeeded()
+                let screen = owner.convertToScreen(view.convert(view.bounds, to: nil))
+                rect = self.convert(window.convertFromScreen(screen), from: nil)
+            }
             return ["x": rect.minX, "y": rect.minY, "width": rect.width, "height": rect.height]
         } as @convention(block) (NativeNode) -> NSDictionary?)
         bind("__akAction", { [weak self] (node: NativeNode, action: String) -> Bool in
-            guard let self, let view = node.view, let window = view.window, view.isDescendant(of: self) else { return false }
+            self?.flushPresentations()
+            guard let self, let view = node.view, let window = self.navigation.windowOwning(view) else { return false }
             let target = node.focusView ?? view
             @MainActor func focused() -> Bool {
                 if window.firstResponder === target { return true }
@@ -572,9 +618,7 @@ public final class EffectAppKitView: NSView {
             }
             switch action {
             case "focus":
-                self.requestingResponder = target
-                defer { self.requestingResponder = nil }
-                return target.acceptsFirstResponder && window.makeFirstResponder(target) && focused()
+                return self.requestFocus(on: target, in: window) && focused()
             case "blur": return focused() && window.makeFirstResponder(nil)
             case "scrollIntoView":
                 guard view.enclosingScrollView != nil else { return false }

@@ -75,6 +75,8 @@ The component in `examples/kestrel/workspace.ts` starts with bundled notes and t
 
 Effect UI updates the task with that ID. The adapter decodes the new props into the existing native view. SwiftUI reads the same `done` field in the queue and in the reader. There is no second Swift task store to keep in sync.
 
+The model also owns whether **New Task** is open and whether completed tasks are visible. SwiftUI keeps the draft text and insertion point while you type. **Copy Title** uses the model’s selected document and the host’s write-only `clipboardWrite()` grant; it cannot read your clipboard.
+
 ## Where the glass comes from
 
 The workspace shell (`examples/kestrel/Native/Workspace.swift`) and content panes (`WorkspacePanes.swift`) are ordinary SwiftUI, mounted using the public [custom-view API](../guides/custom-views.mdx). The window keeps its real macOS traffic lights. Glass is reserved for floating controls; the document uses system text colors on a separate reading surface.

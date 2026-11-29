@@ -12,7 +12,7 @@ import * as Scope from "effect/Scope"
 import { type DevToolsBridge, hasDevTools, withDevTools } from "./devtools.js"
 import { type WorkspaceTags, type WorkspaceState, type WorkspaceBridge, type ViewSize, type StackProps, type TextStyle,
   workspaceTags, workspaceTag, workspaceProp, workspaceContainer, workspaceEvents, updateWorkspaceListener } from "./workspace.js"
-export type { ViewSize, StackProps, TextStyle, CollectionRow, WorkspaceAction, PointerInput, KeyInput } from "./workspace.js"
+export type { ViewSize, StackProps, TextStyle, CollectionRow, WorkspaceAction, WorkspaceMenuAction, PointerInput, KeyInput } from "./workspace.js"
 
 /** JavaScriptCore exports native objects, not indexes into a node registry. */
 export interface NativeNode { readonly _nativeNode: unique symbol }

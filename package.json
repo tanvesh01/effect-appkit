@@ -12,11 +12,12 @@
     "./testing": "./src/testing.ts",
     "./runtime": "./src/runtime.js"
   },
-  "files": ["src/appkit.ts", "src/devtools.ts", "src/native-inspection.ts", "src/workspace.ts", "src/testing.ts", "src/services.ts", "src/runtime.js"],
+  "files": ["src/appkit.ts", "src/devtools.ts", "src/native-inspection.ts", "src/workspace.ts", "src/testing.ts", "src/services.ts", "src/http-client.ts", "src/mac-services.ts", "src/runtime.js"],
   "scripts": {
     "check": "tsc --noEmit",
     "devtools": "effect-ui-devtools",
-    "test": "bun run check && bun run bundle:counter && bun run bundle:presets && bun run bundle:form && bun run bundle:controlled && bun run bundle:workspace && bun run bundle:desktop && bun run bundle:renderer && bun run bundle:inspector && bun run bundle:native-test && bun run bundle:services && swift test",
+    "test": "bun run check && bun run bundle:counter && bun run bundle:presets && bun run bundle:form && bun run bundle:controlled && bun run bundle:workspace && bun run bundle:desktop && bun run bundle:renderer && bun run bundle:inspector && bun run bundle:native-test && bun run bundle:services && bun run bundle:bindings && swift test",
+    "bundle:bindings": "bun build Tests/owned-presentation.ts Tests/http-client.ts Tests/mac-services.ts --target=browser --format=iife --conditions=production --minify --outdir=dist",
     "bundle:controlled": "bun build Tests/controlled-text.ts Tests/controlled-choice.ts --target=browser --format=iife --conditions=production --minify --outdir=dist",
     "bundle:services": "bun build src/services-fixture.ts --target=browser --format=iife --conditions=production --minify --outfile=dist/services.js",
     "bundle:native-test": "mkdir -p dist && bun Tests/counter.native.ts > dist/counter.native.json",

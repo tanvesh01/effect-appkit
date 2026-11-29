@@ -3,6 +3,9 @@ import * as Router from "@effect/ui/Router"
 import { Cause, Context, Effect, Layer, Queue, Result, Stream } from "effect"
 import * as Base64 from "effect/encoding/Base64"
 import * as KeyValueStore from "effect/persistence/KeyValueStore"
+import { makeHttpClientLayer } from "./http-client.js"
+
+export * from "./mac-services.js"
 
 interface ServiceBridge {
   __akServiceCall(name: string, method: string, input: string): string
@@ -92,15 +95,30 @@ export class HTTPTransport extends Context.Service<HTTPTransport, {
   readonly request: (request: HTTPRequest) => Stream.Stream<HTTPEvent, NativeServiceError>
 }>()("effect-appkit/HTTPTransport") {}
 
+const requestHTTP = ({ body, ...request }: HTTPRequest) => nativeStream("http", "request", {
+  ...request, ...(body === undefined ? {} : { body: Base64.encode(body) })
+}).pipe(Stream.mapEffect(value => Effect.try({
+  try: (): HTTPEvent => {
+    if (typeof value === "object" && value !== null && "kind" in value) {
+      if (value.kind === "data" && "base64" in value && typeof value.base64 === "string") {
+        return { kind: "data", bytes: Result.getOrThrow(Base64.decode(value.base64)) }
+      }
+      if (value.kind === "response" && "status" in value && typeof value.status === "number" && Number.isInteger(value.status) &&
+        "headers" in value && typeof value.headers === "object" && value.headers !== null && !Array.isArray(value.headers) &&
+        Object.values(value.headers).every(header => typeof header === "string")) {
+        return { kind: "response", status: value.status, headers: value.headers as Record<string, string> }
+      }
+    }
+    throw new Error("Malformed native HTTP event")
+  },
+  catch: cause => new NativeServiceError("http", "request", cause)
+})))
+
 /** Headers arrive first, then zero or more binary chunks. A 4xx/5xx is still an HTTP response. */
-export const httpLayer = Layer.succeed(HTTPTransport)({
-  request: ({ body, ...request }) => nativeStream("http", "request", {
-    ...request, ...(body === undefined ? {} : { body: Base64.encode(body) })
-  }).pipe(Stream.map(value => {
-    const event = value as Extract<HTTPEvent, { kind: "response" }> | { kind: "data"; base64: string }
-    return event.kind === "response" ? event : { kind: "data" as const, bytes: Result.getOrThrow(Base64.decode(event.base64)) }
-  }))
-})
+export const httpLayer = Layer.succeed(HTTPTransport)({ request: requestHTTP })
+
+/** Standard Effect HttpClient over the same per-surface URLSession origin grant. */
+export const httpClientLayer = makeHttpClientLayer(requestHTTP)
 
 interface Entry { readonly url: string; readonly state: unknown }
 type Navigation = { kind: "open"; url: string } | { kind: "pop"; entry: Entry }

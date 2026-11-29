@@ -309,7 +309,7 @@ final class EffectAppKitTests: XCTestCase {
     func testWorkspaceAddsToSelectedDocumentAndKeepsTaskStateAcrossNavigation() async throws {
         struct Event: Encodable { let action, value: String }
         struct TaskValue: Decodable { let id, documentID, title: String; let done: Bool }
-        struct Props: Decodable { let documentID: String; let tasks: [TaskValue] }
+        struct Props: Decodable { let documentID: String; let tasks: [TaskValue]; let addingTask, showCompleted: Bool }
         var send: (@MainActor (Event) -> Void)?
         var current: Props?
         let registration = NativeViewRegistration(name: "KestrelWorkspace", make: { (props: Props, emit: @escaping @MainActor (Event) -> Void) -> NSView in
@@ -318,13 +318,23 @@ final class EffectAppKitTests: XCTestCase {
             return NSView()
         }, update: { _, props in current = props })
         _ = NSApplication.shared
-        let view = try EffectAppKitView(script: exampleScript("workspace"), registrations: [registration])
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        let view = try EffectAppKitView(script: exampleScript("workspace"), registrations: [registration],
+                                        services: [.clipboardWrite(pasteboard: board)])
         defer { view.close() }
+        try await waitFor { send != nil }
         let emit = try XCTUnwrap(send)
         emit(Event(action: "section", value: "Inbox"))
         try await waitFor { current?.documentID == "hut-reply" }
+        emit(Event(action: "copyTitle", value: "not the title"))
+        try await waitFor { board.string(forType: .string) == "A reply from the rifugio" }
+        emit(Event(action: "newTask", value: ""))
+        emit(Event(action: "showCompleted", value: "false"))
+        try await waitFor { current?.addingTask == true && current?.showCompleted == false }
         emit(Event(action: "add", value: "  Confirm trail signs  "))
         try await waitFor { current?.tasks.contains { $0.documentID == "hut-reply" && $0.title == "Confirm trail signs" } == true }
+        XCTAssertEqual(current?.addingTask, false)
         let task = try XCTUnwrap(current?.tasks.first { $0.title == "Confirm trail signs" })
         emit(Event(action: "toggle", value: task.id))
         emit(Event(action: "section", value: "Pinned"))
