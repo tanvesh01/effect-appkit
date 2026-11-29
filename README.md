@@ -1,6 +1,6 @@
 # Effect AppKit
 
-Write a component in TypeScript using [Effect UI](https://github.com/Effect-TS/ui). Run its model, updates, and effects in JavaScriptCore and render its view with actual macOS controls. SwiftUI can embed the same AppKit surface. No web view, React Native, or Node process runs in the app.
+Write a component in TypeScript using [Effect UI](https://github.com/Effect-TS/ui). Run its model, updates, and effects in JavaScriptCore and render its view with actual macOS controls. SwiftUI can embed the same AppKit surface. The application UI uses neither a web view nor React Native and needs no Node process. The optional debug inspector displays the official Effect UI panel in WebKit.
 
 [![Travel Notebook Example: the trip checklist updating in a native Mac window](docs/public/images/kestrel-workspace.gif)](docs/docs/examples/kestrel-workspace.mdx)
 
@@ -49,6 +49,12 @@ For the smaller built-in controls example, follow the [counter quickstart](docs/
 
 `bun run test` type-checks TypeScript, builds the example bundles, and runs the native Swift package tests. The GitHub Actions workflow runs that same command on macOS. SwiftPM itself does not fetch JavaScript tooling or bundle TypeScript.
 
+## Pick a native control in DevTools
+
+From this checkout, start `bun run devtools`, then run `EFFECT_APPKIT_DEVTOOLS=inspect bun run demo:workspace` in another terminal. In the app, click **Open Effect UI DevTools → Pick**, then click a task. The inspector selects the owning row without toggling its checkbox. A normal click records `ToggledTask` and updates both copies of the task.
+
+[Watch the 27-second Mac recording](docs/public/images/travel-notebook-devtools.mp4) or [enable the picker in your own debug build](docs/docs/guides/devtools.mdx#use-the-picker-in-your-own-app). The embedded panel is not part of release `0.2.1`.
+
 ## Drive a debug app from an agent
 
 Start the pinned Effect UI DevTools server first (Node and the repo’s dev dependencies are required). In separate terminals:
@@ -63,7 +69,7 @@ bun run devtools --dispatch
 EFFECT_APPKIT_DEVTOOLS=dispatch bun run demo:workspace
 ```
 
-Connect an HTTP MCP client to `http://127.0.0.1:4774/mcp`. Ask it to **find the `WorkspaceDemo` root, toggle the Courmayeur booking, verify the task’s `done` field changed, then restore it**. Or run `node examples/kestrel/check-workspace.mjs` against the running demo. No Accessibility permission or simulated clicks are needed.
+Connect an HTTP MCP client to `http://127.0.0.1:4774/mcp`. Ask it to find `/TravelNotebook`, dispatch `{ "_tag": "ToggledTask", "taskID": "hut" }`, verify that both mounted Courmayeur rows reflect the change, then restore it. Or run `node examples/kestrel/check-workspace.mjs` against the running demo. No Accessibility permission or simulated clicks are needed.
 
 For read-only inspection, omit `--dispatch` and launch with `EFFECT_APPKIT_DEVTOOLS=inspect`. The timeline is also available at `http://127.0.0.1:4774`. To change ports, pass `--port N` to the server and `EFFECT_APPKIT_DEVTOOLS_PORT=N` to the app. The transport reconnects with bounded log history; it never replays commands.
 

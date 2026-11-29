@@ -1,10 +1,11 @@
 #if DEBUG
-import Foundation
+import AppKit
+import WebKit
 import JavaScriptCore
 
 /// Transport for one surface. JavaScript owns the upstream protocol; it cannot choose a URL.
 @MainActor
-final class AppKitDevTools {
+final class AppKitDevTools: NSObject, NSWindowDelegate, WKNavigationDelegate {
     let dispatch: Bool
     private let port: UInt16
     private var session: URLSession?
@@ -17,6 +18,13 @@ final class AppKitDevTools {
     private var retry: Task<Void, Never>?
     private var delayMilliseconds = 200
     private var warned = false
+    var picker: AppKitPicker?
+    private(set) var inspectedSession: String?
+    private(set) var inspectLookup: JSValue?
+    private(set) var inspectViews: JSValue?
+    private var viewer: NSWindow?
+    private weak var loadingPanel: WKWebView?
+    private weak var launcher: NSButton?
 
     init?(environment env: [String: String] = ProcessInfo.processInfo.environment) {
         switch env["EFFECT_APPKIT_DEVTOOLS"] {
@@ -28,7 +36,147 @@ final class AppKitDevTools {
         self.port = port
     }
 
+    func addLauncher(to surface: NSView) {
+        let button = NSButton(title: "Open Effect UI DevTools", target: self, action: #selector(openViewer))
+        button.isEnabled = inspectedSession != nil
+        button.bezelStyle = .rounded
+        button.controlSize = .small
+        button.translatesAutoresizingMaskIntoConstraints = false
+        surface.addSubview(button)
+        NSLayoutConstraint.activate([
+            button.trailingAnchor.constraint(equalTo: surface.safeAreaLayoutGuide.trailingAnchor, constant: -8),
+            button.bottomAnchor.constraint(equalTo: surface.safeAreaLayoutGuide.bottomAnchor, constant: -6)
+        ])
+        launcher = button
+    }
+
+    @objc private func openViewer() {
+        if let viewer {
+            if viewer.isMiniaturized { viewer.deminiaturize(nil) }
+            viewer.makeKeyAndOrderFront(nil)
+            return
+        }
+        guard let id = inspectedSession,
+              let file = Bundle.module.url(forResource: "AppKitDevTools", withExtension: "html"),
+              let html = try? String(contentsOf: file, encoding: .utf8) else {
+            NSLog("EffectAppKit: DevTools panel resource or mounted session unavailable")
+            return
+        }
+        let config = WKWebViewConfiguration()
+        let messages = PanelMessages()
+        messages.owner = self
+        config.userContentController.add(messages, name: "appKit")
+        let literal = String(decoding: try! JSONEncoder().encode(id), as: UTF8.self)
+        config.userContentController.addUserScript(WKUserScript(source: "window.appKitSession = \(literal)",
+                                                               injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        config.websiteDataStore = .nonPersistent()
+        let web = PanelWebView(frame: .zero, configuration: config)
+        web.navigationDelegate = self
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 820, height: 540),
+                              styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: true)
+        window.title = "Effect UI DevTools — 127.0.0.1:\(port)"
+        window.isReleasedWhenClosed = false
+        window.delegate = self
+        window.contentView = web
+        window.center()
+        if let source = launcher?.window, let screen = source.screen {
+            let right = source.frame.maxX + 8
+            let left = source.frame.minX - window.frame.width - 8
+            if right + window.frame.width <= screen.visibleFrame.maxX || left >= screen.visibleFrame.minX {
+                let x = right + window.frame.width <= screen.visibleFrame.maxX ? right : left
+                window.setFrameTopLeftPoint(NSPoint(x: x, y: min(screen.visibleFrame.maxY, max(source.frame.maxY, screen.visibleFrame.minY + window.frame.height))))
+            }
+        }
+        viewer = window
+        loadingPanel = web
+        web.loadHTMLString(html, baseURL: URL(string: "http://127.0.0.1:\(port)/"))
+        window.makeKeyAndOrderFront(nil)
+    }
+
+    private final class PanelWebView: WKWebView {
+        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    }
+
+    private final class PanelMessages: NSObject, WKScriptMessageHandler {
+        weak var owner: AppKitDevTools?
+        func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+            guard message.frameInfo.isMainFrame, let owner, let web = owner.viewer?.contentView as? WKWebView,
+                  message.webView === web, let body = message.body as? [String: Any] else { return }
+            switch body["action"] as? String {
+            case "begin": owner.picker?.beginPicking()
+            case "end": owner.picker?.endPicking()
+            case "highlight":
+                if let session = body["session"] as? String, session == owner.inspectedSession {
+                    owner.picker?.highlight(session: session, instance: body["instance"] as? Int)
+                }
+            default: break
+            }
+        }
+    }
+
+    // The native message handler belongs only to the bundled document, never a navigated page.
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
+                 decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        let initial = loadingPanel === webView && action.targetFrame?.isMainFrame == true && action.navigationType == .other
+        if initial { loadingPanel = nil }
+        decisionHandler(initial ? .allow : .cancel)
+    }
+
+    func finishPick(_ pick: AppKitPick?) {
+        guard let window = viewer, let web = window.contentView as? WKWebView else { return }
+        let value: Any
+        if let pick {
+            var details: [String: Any] = ["session": pick.session, "instance": pick.instance, "path": pick.path,
+                                          "component": pick.component, "tag": pick.tag]
+            if let control = pick.control {
+                var fields: [String: Any] = ["role": control.role, "label": control.label, "enabled": control.enabled]
+                fields["value"] = control.value
+                details["control"] = fields
+            }
+            value = details
+        } else {
+            value = NSNull()
+        }
+        Task {
+            do { _ = try await web.callAsyncJavaScript("window.appKitPicked(pick)", arguments: ["pick": value], in: nil, contentWorld: .page) }
+            catch { NSLog("EffectAppKit: picker handoff failed: %@", error.localizedDescription) }
+        }
+        window.makeKeyAndOrderFront(nil)
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        guard let window = notification.object as? NSWindow, window === viewer else { return }
+        picker?.endPicking()
+        loadingPanel = nil
+        viewer = nil
+    }
+
+    private func detachSession() {
+        inspectedSession = nil
+        inspectLookup = nil
+        inspectViews = nil
+        launcher?.isEnabled = false
+        viewer?.close()
+        picker?.endPicking()
+    }
+
+    func tearDown() {
+        detachSession()
+        picker?.close()
+        picker = nil
+        launcher?.removeFromSuperview()
+        close()
+    }
+
     func install(_ bind: (String, Any) -> Void) {
+        bind("__akInspectInstall", { [weak self] (session: String, lookup: JSValue, views: JSValue) in
+            guard let self else { return }
+            if self.inspectedSession != session { self.detachSession() }
+            self.inspectedSession = session
+            self.inspectLookup = lookup
+            self.inspectViews = views
+            self.launcher?.isEnabled = true
+        } as @convention(block) (String, JSValue, JSValue) -> Void)
         bind("__akDevToolsVersion", 2)
         bind("__akDevToolsDispatch", dispatch)
         bind("__akDevToolsConnect", { [weak self] (receive: JSValue, opened: JSValue, lost: JSValue) in
@@ -42,7 +190,10 @@ final class AppKitDevTools {
             default: break
             }
         } as @convention(block) (String, String, Int) -> Void)
-        bind("__akDevToolsClose", { [weak self] in self?.close() } as @convention(block) () -> Void)
+        bind("__akDevToolsClose", { [weak self] in
+            self?.detachSession()
+            self?.close()
+        } as @convention(block) () -> Void)
     }
 
     private var ready: Bool { log?.open == true && (!dispatch || control?.open == true) }
@@ -97,6 +248,7 @@ final class AppKitDevTools {
     deinit {
         retry?.cancel()
         session?.invalidateAndCancel()
+        if let viewer { Task { @MainActor in viewer.close() } }
     }
 
     private final class Channel {

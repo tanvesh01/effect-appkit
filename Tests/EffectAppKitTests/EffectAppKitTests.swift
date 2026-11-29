@@ -307,33 +307,56 @@ final class EffectAppKitTests: XCTestCase {
 
     @MainActor
     func testWorkspaceAddsToSelectedDocumentAndKeepsTaskStateAcrossNavigation() async throws {
-        struct Event: Encodable { let action, value: String }
         struct TaskValue: Decodable { let id, documentID, title: String; let done: Bool }
-        struct Props: Decodable { let documentID: String; let tasks: [TaskValue] }
-        var send: (@MainActor (Event) -> Void)?
-        var current: Props?
-        let registration = NativeViewRegistration(name: "KestrelWorkspace", make: { (props: Props, emit: @escaping @MainActor (Event) -> Void) -> NSView in
-            current = props
-            send = emit
-            return NSView()
-        }, update: { _, props in current = props })
+        struct Props: Decodable { let documentID: String?; let canArchive: Bool?; let task: TaskValue? }
+        typealias Emit = @MainActor ([String: String]) -> Void
+        final class Probe: NSStackView {
+            var props: Props?
+            var emit: Emit?
+        }
+        func registration(_ name: String, container: Bool) -> NativeViewRegistration {
+            let make: @MainActor (Props, @escaping Emit) -> Probe = { props, emit in
+                let view = Probe()
+                view.identifier = .init(name)
+                view.props = props
+                view.emit = emit
+                return view
+            }
+            if container {
+                return NativeViewRegistration(name: name, make: make, update: { $0.props = $1 },
+                                              insertChild: { $0.insertArrangedSubview($1, at: $2) },
+                                              removeChild: { $0.removeArrangedSubview($1) })
+            }
+            return NativeViewRegistration(name: name, make: make, update: { $0.props = $1 })
+        }
         _ = NSApplication.shared
-        let view = try EffectAppKitView(script: exampleScript("workspace"), registrations: [registration])
+        let registrations = ["NotebookWindow", "NotebookQueue", "NotebookReader"].map { registration($0, container: true) }
+            + ["NotebookSidebar", "NotebookTaskRow"].map { registration($0, container: false) }
+        let view = try EffectAppKitView(script: exampleScript("workspace"), registrations: registrations)
         defer { view.close() }
-        let emit = try XCTUnwrap(send)
-        emit(Event(action: "section", value: "Inbox"))
-        try await waitFor { current?.documentID == "hut-reply" }
-        emit(Event(action: "add", value: "  Confirm trail signs  "))
-        try await waitFor { current?.tasks.contains { $0.documentID == "hut-reply" && $0.title == "Confirm trail signs" } == true }
-        let task = try XCTUnwrap(current?.tasks.first { $0.title == "Confirm trail signs" })
-        emit(Event(action: "toggle", value: task.id))
-        emit(Event(action: "section", value: "Pinned"))
-        try await waitFor { current?.documentID == "alpine-trip" && current?.tasks.first { $0.id == task.id }?.done == true }
-        emit(Event(action: "archive", value: "hut-reply"))
-        emit(Event(action: "section", value: "Inbox"))
-        try await waitFor { current?.documentID == "" }
-        emit(Event(action: "section", value: "Archive"))
-        try await waitFor { current?.documentID == "hut-reply" }
+        let sidebar = try XCTUnwrap(find(Probe.self, in: view) { $0.identifier?.rawValue == "NotebookSidebar" }?.emit)
+        let queue = try XCTUnwrap(find(Probe.self, in: view) { $0.identifier?.rawValue == "NotebookQueue" })
+        let reader = try XCTUnwrap(find(Probe.self, in: view) { $0.identifier?.rawValue == "NotebookReader" })
+        func addedRow(in pane: Probe) -> Probe? {
+            find(Probe.self, in: pane) { $0.props?.task?.title == "Confirm trail signs" }
+        }
+        sidebar(["_tag": "SelectedSection", "section": "Inbox"])
+        try await waitFor { queue.props?.documentID == "hut-reply" }
+        queue.emit?(["_tag": "AddedTask", "title": "  Confirm trail signs  "])
+        try await waitFor { addedRow(in: queue) != nil && addedRow(in: reader) != nil }
+        let row = try XCTUnwrap(addedRow(in: queue))
+        let task = try XCTUnwrap(row.props?.task)
+        XCTAssertEqual(task.documentID, "hut-reply")
+        row.emit?(["_tag": "ToggledTask", "taskID": task.id])
+        try await waitFor { row.props?.task?.done == true && addedRow(in: reader)?.props?.task?.done == true }
+        sidebar(["_tag": "SelectedSection", "section": "Pinned"])
+        try await waitFor { queue.props?.documentID == "alpine-trip" && addedRow(in: reader) == nil }
+        sidebar(["_tag": "SelectedSection", "section": "Inbox"])
+        try await waitFor { addedRow(in: reader)?.props?.task?.done == true && queue.props?.canArchive == true }
+        queue.emit?(["_tag": "ArchivedDocument", "documentID": "hut-reply"])
+        try await waitFor { queue.props?.documentID == "" }
+        sidebar(["_tag": "SelectedSection", "section": "Archive"])
+        try await waitFor { queue.props?.documentID == "hut-reply" && addedRow(in: reader)?.props?.task?.done == true }
     }
 
     @MainActor

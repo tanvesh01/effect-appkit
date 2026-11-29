@@ -1,11 +1,11 @@
 import * as UiSchema from "@effect/ui/UiSchema"
 import * as Schema from "effect/Schema"
 
-const Document = Schema.Struct({
+export const Document = Schema.Struct({
   id: Schema.String, title: Schema.String, space: Schema.String, tags: Schema.Array(Schema.String),
   pinned: Schema.Boolean, archived: Schema.Boolean, lead: Schema.String, body: Schema.String, nextStop: Schema.String
 })
-const Task = Schema.Struct({
+export const Task = Schema.Struct({
   id: Schema.String, documentID: Schema.String, title: Schema.String, due: Schema.String, done: Schema.Boolean
 })
 export const Model = Schema.Struct({
@@ -60,18 +60,18 @@ const tasks = [
   task("zermatt-train", "alpine-trip", "Save the train times to Zermatt", "Jun 16")
 ]
 
-export function belongsTo(section: string, doc: typeof Document.Type, model: typeof Model.Type) {
+export function belongsTo(section: string, doc: typeof Document.Type, model: typeof Model.Type, tasks = model.tasks) {
   if (section === "Archive") return doc.archived
   if (doc.archived) return false
   switch (section) {
-    case "Tasks": return model.tasks.some(task => task.documentID === doc.id)
+    case "Tasks": return tasks.some(task => task.documentID === doc.id)
     case "Pinned": return doc.pinned
     default: return doc.space === section || doc.tags.includes(section)
   }
 }
 
 export const initialNotebook = () => ({ documents, tasks, documentID: "alpine-trip", section: "Tasks", filter: "All", query: "" })
-export function interact({ model }: { model: typeof Model.Type }, { action, value }: { action: string; value: string }): typeof Model.Type {
+export function interact<M extends typeof Model.Type>({ model }: { model: M }, { action, value }: { action: string; value: string }): M {
       switch (action) {
         case "toggle": return { ...model, tasks: model.tasks.map(t => t.id === value ? { ...t, done: !t.done } : t) }
         case "document": return value === "" || model.documents.some(d => d.id === value) ? { ...model, documentID: value } : model

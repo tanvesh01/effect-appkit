@@ -10,6 +10,7 @@ import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 import * as Scope from "effect/Scope"
 import { type DevToolsBridge, hasDevTools, withDevTools } from "./devtools.js"
+import { installInspector } from "./native-inspection.js"
 import { type WorkspaceTags, type WorkspaceState, type WorkspaceBridge, type ViewSize, type StackProps, type TextStyle,
   workspaceTags, workspaceTag, workspaceProp, workspaceContainer, workspaceEvents, updateWorkspaceListener } from "./workspace.js"
 export type { ViewSize, StackProps, TextStyle, CollectionRow, WorkspaceAction, PointerInput, KeyInput } from "./workspace.js"
@@ -25,6 +26,7 @@ function isCustom(tag: string): tag is CustomKind {
 
 export interface Bridge extends Partial<DevToolsBridge>, WorkspaceBridge {
   readonly __akRoot: NativeNode
+  __akInspectInstall?(session: string, lookup: (node: NativeNode) => object | null, nodesOf: (instance: number) => NativeNode[]): void
   __akCreate(kind: Kind, value: string): NativeNode
   __akInsert(parent: NativeNode, node: NativeNode, before: NativeNode | null): void
   __akDetach(node: NativeNode): void
@@ -486,12 +488,13 @@ export function mount<Name extends string, Props, Model, Msg, Events, R, RF = ne
 ) {
   const run = (didCommit?: () => void) => {
     const host = makeHost(bridge)
-    return Renderer.mount(root, props, bridge.__akRoot, options).pipe(
+    const mounted = Renderer.mount(root, props, bridge.__akRoot, options).pipe(
       Effect.provideService(Renderer.Renderer, { host: didCommit ? {
         ...host, commit() { host.commit?.(); didCommit() }
       } : host }),
       Effect.provideService(AppKit, bridge)
     )
+    return bridge.__akInspectInstall ? Effect.tap(mounted, root => installInspector(bridge, root, host.parentOf)) : mounted
   }
   return hasDevTools(bridge) ? withDevTools(bridge, run) : run()
 }

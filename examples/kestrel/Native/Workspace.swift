@@ -10,46 +10,138 @@ struct WorkspaceTask: Decodable, Identifiable {
 struct WorkspaceDocument: Decodable, Identifiable {
     let id, title, space: String
     let tags: [String]
-    let pinned, archived: Bool
     let lead, body, nextStop: String
 }
 
-struct WorkspaceProps: Decodable {
-    let tasks: [WorkspaceTask]
-    let documents: [WorkspaceDocument]
-    let documentID, section, filter, query: String
+struct SidebarProps: Decodable {
+    let section, query: String
+    let tags: [String]
+    let counts: [String: Int]
+}
 
-    var selectedDocument: WorkspaceDocument? { documents.first { $0.id == documentID } }
-
-    func includes(_ doc: WorkspaceDocument, in section: String) -> Bool {
-        if section == "Archive" { return doc.archived }
-        guard !doc.archived else { return false }
-        switch section {
-        case "Tasks": return tasks.contains { $0.documentID == doc.id }
-        case "Pinned": return doc.pinned
-        default: return doc.space == section || doc.tags.contains(section)
-        }
+struct QueueProps: Decodable {
+    struct Group: Decodable, Identifiable {
+        let id, title: String
+        let fraction: CGFloat
+        let taskIDs: [String]
     }
 
-    var visibleDocuments: [WorkspaceDocument] {
-        documents.filter { doc in
-            includes(doc, in: section) && (!visibleTasks(for: doc.id).isEmpty ||
-                (filter == "All" && (query.isEmpty || doc.title.localizedCaseInsensitiveContains(query))))
-        }
+    let section, filter, documentID, selectedTitle: String
+    let canArchive, showCompleted: Bool
+    let groups: [Group]
+}
+
+struct ReaderProps: Decodable {
+    let document: WorkspaceDocument?
+    let taskIDs: [String]
+    let fraction: CGFloat
+}
+
+struct RowProps: Decodable {
+    let task: WorkspaceTask
+    let inQueue: Bool
+}
+
+private struct WindowProps: Decodable { let showSidebar: Bool }
+
+enum WorkspaceEvent: Encodable {
+    case toggledSidebar, closedDocument
+    case changedSearch(String), selectedSection(String), createdNote(String), selectedFilter(String)
+    case changedShowCompleted(Bool), addedTask(String), archivedDocument(String), openedDocument(String), toggledTask(String)
+
+    private enum Field: String, CodingKey {
+        case _tag, query, section, text, filter, showCompleted, title, documentID, taskID
     }
 
-    func visibleTasks(for id: String) -> [WorkspaceTask] {
-        let matchesTitle = documents.first { $0.id == id }?.title.localizedCaseInsensitiveContains(query) == true
-        return tasks.filter { task in
-            task.documentID == id && (filter == "All" || (!task.done && (filter == "Today" ? task.due == "Today" : !task.due.isEmpty && task.due != "Today"))) &&
-                (query.isEmpty || matchesTitle || task.title.localizedCaseInsensitiveContains(query))
+    func encode(to encoder: Encoder) throws {
+        var fields = encoder.container(keyedBy: Field.self)
+        let tag: String
+        switch self {
+        case .toggledSidebar: tag = "ToggledSidebar"
+        case .closedDocument: tag = "ClosedDocument"
+        case let .changedSearch(query): tag = "ChangedSearch"; try fields.encode(query, forKey: .query)
+        case let .selectedSection(section): tag = "SelectedSection"; try fields.encode(section, forKey: .section)
+        case let .createdNote(text): tag = "CreatedNote"; try fields.encode(text, forKey: .text)
+        case let .selectedFilter(filter): tag = "SelectedFilter"; try fields.encode(filter, forKey: .filter)
+        case let .changedShowCompleted(value): tag = "ChangedShowCompleted"; try fields.encode(value, forKey: .showCompleted)
+        case let .addedTask(title): tag = "AddedTask"; try fields.encode(title, forKey: .title)
+        case let .archivedDocument(id): tag = "ArchivedDocument"; try fields.encode(id, forKey: .documentID)
+        case let .openedDocument(id): tag = "OpenedDocument"; try fields.encode(id, forKey: .documentID)
+        case let .toggledTask(id): tag = "ToggledTask"; try fields.encode(id, forKey: .taskID)
+        }
+        try fields.encode(tag, forKey: ._tag)
+    }
+}
+
+typealias WorkspaceSend = @MainActor (WorkspaceEvent) -> Void
+
+@MainActor final class NotebookChildren: ObservableObject {
+    private struct Entry {
+        let view: NSView
+        let revision: Int
+    }
+
+    @Published private var views: [NSUserInterfaceItemIdentifier: Entry] = [:]
+    private var revision = 0
+    @Published var localRing: String?
+
+    func insert(_ view: NSView) {
+        guard let key = view.identifier else { preconditionFailure("A notebook child must identify its slot") }
+        if let row = view as? TaskRowHost { row.controller.rootView.markLocal = { [weak self] in self?.localRing = $0 } }
+        // Even a move of the same view detaches it in AppKit. Give SwiftUI a
+        // fresh slot to adopt it; the child (and its native state) stays alive.
+        revision += 1
+        views[key] = Entry(view: view, revision: revision)
+    }
+
+    func remove(_ view: NSView) {
+        guard let key = view.identifier, views[key]?.view === view else { return }
+        views.removeValue(forKey: key)
+        view.removeFromSuperview()
+    }
+
+    @ViewBuilder func slot(_ id: String, textSize: CGFloat? = nil) -> some View {
+        if let entry = views[NSUserInterfaceItemIdentifier(id)] {
+            NotebookSlot(child: entry.view, textSize: textSize).id(entry.revision)
         }
     }
 }
 
-private struct WorkspaceEvent: Encodable { let action, value: String }
+// SwiftUI owns this slot, not the mounted view. Recreating a lazy scroll cell or
+// moving a keyed child can reparent the same native host without recreating it.
+private struct NotebookSlot: NSViewRepresentable {
+    let child: NSView
+    let textSize: CGFloat?
 
-// The renderer centers intrinsic-size examples. This particular native leaf is a window-sized canvas.
+    func makeNSView(context: Context) -> NSView {
+        let slot = NSView()
+        slot.clipsToBounds = true
+        return slot
+    }
+
+    func updateNSView(_ slot: NSView, context: Context) {
+        if child.superview !== slot {
+            child.removeFromSuperview()
+            child.frame = slot.bounds
+            child.autoresizingMask = [.width, .height]
+            child.translatesAutoresizingMaskIntoConstraints = true
+            slot.addSubview(child)
+        }
+        if let row = child as? TaskRowHost, let textSize, row.controller.rootView.textSize != textSize {
+            row.controller.rootView.textSize = textSize
+        }
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSView, context: Context) -> CGSize? {
+        let size = proposal.replacingUnspecifiedDimensions()
+        guard size.width.isFinite, size.height.isFinite else { return nil }
+        guard let row = child as? TaskRowHost else { return size }
+        let measured = row.controller.sizeThatFits(in: CGSize(width: size.width, height: .greatestFiniteMagnitude))
+        return CGSize(width: size.width, height: measured.height)
+    }
+}
+
+// Intrinsic-size examples are centered by the renderer; this shell fills the window.
 @MainActor private final class WindowCanvas: NSHostingView<Workspace> {
     private var edges: [NSLayoutConstraint] = []
     override func viewDidMoveToWindow() {
@@ -61,12 +153,40 @@ private struct WorkspaceEvent: Encodable { let action, value: String }
     }
 }
 
-@MainActor package let workspaceRegistration = NativeViewRegistration(name: "KestrelWorkspace", make: {
-    (props: WorkspaceProps, emit: @escaping @MainActor (WorkspaceEvent) -> Void) -> WindowCanvas in
-    let view = WindowCanvas(rootView: Workspace(props: props, send: { emit(WorkspaceEvent(action: $0, value: $1)) }))
+@MainActor private func pane<V: View>(_ name: String, _ root: V) -> NSHostingView<V> {
+    let view = NSHostingView(rootView: root)
+    view.identifier = NSUserInterfaceItemIdentifier(name)
     view.sizingOptions = []
+    view.safeAreaRegions = []
     return view
-}, update: { view, props in view.rootView.props = props })
+}
+
+@MainActor package let workspaceRegistrations: [NativeViewRegistration] = [
+    NativeViewRegistration(name: "NotebookWindow", make: { (props: WindowProps, send: @escaping WorkspaceSend) -> WindowCanvas in
+        let view = WindowCanvas(rootView: Workspace(props: props, send: send, children: NotebookChildren()))
+        view.sizingOptions = []
+        view.safeAreaRegions = []
+        return view
+    }, update: { $0.rootView.props = $1 },
+       insertChild: { view, child, _ in view.rootView.children.insert(child) },
+       removeChild: { view, child in view.rootView.children.remove(child) }),
+    NativeViewRegistration(name: "NotebookSidebar", make: { (props: SidebarProps, send: @escaping WorkspaceSend) in
+        pane("NotebookSidebar", WorkspaceSidebar(props: props, send: send))
+    }, update: { $0.rootView.props = $1 }),
+    NativeViewRegistration(name: "NotebookQueue", make: { (props: QueueProps, send: @escaping WorkspaceSend) in
+        pane("NotebookQueue", WorkspaceQueue(props: props, send: send, children: NotebookChildren()))
+    }, update: { $0.rootView.props = $1 },
+       insertChild: { view, child, _ in view.rootView.children.insert(child) },
+       removeChild: { view, child in view.rootView.children.remove(child) }),
+    NativeViewRegistration(name: "NotebookReader", make: { (props: ReaderProps, send: @escaping WorkspaceSend) in
+        pane("NotebookReader", WorkspaceReader(props: props, send: send, children: NotebookChildren()))
+    }, update: { $0.rootView.props = $1 },
+       insertChild: { view, child, _ in view.rootView.children.insert(child) },
+       removeChild: { view, child in view.rootView.children.remove(child) }),
+    NativeViewRegistration(name: "NotebookTaskRow", make: { (props: RowProps, send: @escaping WorkspaceSend) in
+        TaskRowHost(props: props, send: send)
+    }, update: { view, props in view.controller.rootView.props = props })
+]
 
 private struct WorkspaceBackdrop: NSViewRepresentable {
     func makeNSView(context: Context) -> NSVisualEffectView {
@@ -79,25 +199,22 @@ private struct WorkspaceBackdrop: NSViewRepresentable {
 }
 
 private struct Workspace: View {
-    var props: WorkspaceProps
-    let send: (String, String) -> Void
-    @Environment(\.colorScheme) private var scheme
-    @State private var showSidebar = true
-    @State private var composing = false
-    @State private var note = ""
+    var props: WindowProps
+    let send: WorkspaceSend
+    @ObservedObject var children: NotebookChildren
 
     var body: some View {
         GeometryReader { geometry in
             HStack(spacing: 0) {
-                if showSidebar {
-                    sidebar.frame(width: max(174, min(244, geometry.size.width * 0.17)))
+                if props.showSidebar {
+                    children.slot("NotebookSidebar").frame(width: max(174, min(244, geometry.size.width * 0.17)))
                         .background(Color(nsColor: .windowBackgroundColor).opacity(0.10))
                     Divider().opacity(0.5)
                 }
-                WorkspaceQueue(props: props, send: send)
-                    .padding(.top, showSidebar ? 0 : 36)
+                children.slot("NotebookQueue")
+                    .padding(.top, props.showSidebar ? 0 : 36)
                     .frame(width: min(365, max(272, geometry.size.width * 0.255)))
-                WorkspaceReader(props: props, send: send)
+                children.slot("NotebookReader")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             .background {
@@ -107,23 +224,31 @@ private struct Workspace: View {
                 }
             }
             .overlay(alignment: .topLeading) {
-                Button { showSidebar.toggle() } label: { Image(systemName: "sidebar.left").frame(width: 28, height: 22) }
+                Button { send(.toggledSidebar) } label: { Image(systemName: "sidebar.left").frame(width: 28, height: 22) }
                     .buttonStyle(.plain).foregroundStyle(.secondary)
-                    .accessibilityLabel(showSidebar ? "Hide sidebar" : "Show sidebar")
+                    .accessibilityLabel(props.showSidebar ? "Hide sidebar" : "Show sidebar")
                     .padding(.leading, 97).padding(.top, 15)
             }
         }
         .ignoresSafeArea()
     }
+}
 
-    private var sidebar: some View {
+private struct WorkspaceSidebar: View {
+    var props: SidebarProps
+    let send: WorkspaceSend
+    @Environment(\.colorScheme) private var scheme
+    @State private var composing = false
+    @State private var note = ""
+
+    var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField("Search trip notes…", text: Binding(get: { props.query }, set: { send("query", $0) }))
+                TextField("Search trip notes…", text: Binding(get: { props.query }, set: { send(.changedSearch($0)) }))
                     .textFieldStyle(.plain).accessibilityLabel("Search trip notes")
                 if !props.query.isEmpty {
-                    Button { send("query", "") } label: { Image(systemName: "xmark.circle.fill") }
+                    Button { send(.changedSearch("")) } label: { Image(systemName: "xmark.circle.fill") }
                         .buttonStyle(.plain).accessibilityLabel("Clear search")
                 }
             }
@@ -142,7 +267,7 @@ private struct Workspace: View {
                             Text("Quick Note").font(.headline)
                             TextField("Title, then your note on the next line", text: $note, axis: .vertical)
                                 .lineLimit(3...8).textFieldStyle(.roundedBorder)
-                            Button("Add to Inbox") { send("note", note); composing = false }
+                            Button("Add to Inbox") { send(.createdNote(note)); composing = false }
                                 .disabled(note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                         }.padding(16).frame(width: 300)
                     }
@@ -153,7 +278,7 @@ private struct Workspace: View {
                     heading("Travel notebook")
                     ForEach(spaces, id: \.0) { item in row(item.0, item.1, item.2) }
                     heading("Tags")
-                    ForEach(Array(Set(props.documents.flatMap(\.tags))).sorted(), id: \.self) { tag in row(tag, "tag", .secondary) }
+                    ForEach(props.tags, id: \.self) { tag in row(tag, "tag", .secondary) }
                 }.padding(.horizontal, 8)
             }.scrollIndicators(.hidden)
         }.frame(maxHeight: .infinity, alignment: .top)
@@ -172,9 +297,8 @@ private struct Workspace: View {
 
     private func row(_ name: String, _ icon: String, _ tint: Color) -> some View {
         let selected = props.section == name
-        let docs = props.documents.filter { props.includes($0, in: name) }
-        let count = name == "Tasks" ? props.tasks.filter { t in !t.done && docs.contains { $0.id == t.documentID } }.count : docs.count
-        return Button { send("section", name) } label: {
+        let count = props.counts[name] ?? 0
+        return Button { send(.selectedSection(name)) } label: {
             HStack(spacing: 7) {
                 Image(systemName: icon).foregroundStyle(tint).frame(width: 16)
                 Text(name).lineLimit(1)

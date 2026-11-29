@@ -2,50 +2,29 @@ import AppKit
 import SwiftUI
 
 struct WorkspaceQueue: View {
-    let props: WorkspaceProps
-    let send: (String, String) -> Void
+    var props: QueueProps
+    let send: WorkspaceSend
+    @ObservedObject var children: NotebookChildren
     @State private var adding = false
     @State private var draft = ""
-    @State private var showCompleted = true
-    @State private var localRing: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var titleFocused: Bool
 
-    init(props: WorkspaceProps, send: @escaping (String, String) -> Void) {
+    init(props: QueueProps, send: @escaping WorkspaceSend, children: NotebookChildren) {
         self.props = props
         self.send = send
-    }
-
-    private struct Group: Identifiable {
-        let document: WorkspaceDocument
-        let tasks: [WorkspaceTask]
-        var id: String { document.id }
-    }
-
-    private var groups: [Group] {
-        props.visibleDocuments.compactMap { document in
-            let visible = props.visibleTasks(for: document.id)
-            let tasks = showCompleted ? visible : visible.filter { !$0.done }
-            guard !tasks.isEmpty || (props.section != "Tasks" && props.filter == "All") else { return nil }
-            return Group(document: document, tasks: tasks)
-        }
-    }
-
-    private var completedDocument: WorkspaceDocument? {
-        guard let document = props.selectedDocument, !document.archived,
-              completion(document.id, in: props.tasks) == 1 else { return nil }
-        return document
+        self.children = children
     }
 
     var body: some View {
-        let doneDocument = completedDocument
+        let doneDocumentID = props.canArchive ? props.documentID : nil
         VStack(spacing: 0) {
             HStack(spacing: 6) {
                 Text(props.section).font(.system(size: 16, weight: .semibold)).lineLimit(1)
                 Spacer(minLength: 0)
                 HStack(spacing: 0) {
                     ForEach(["All", "Today", "Upcoming"], id: \.self) { filter in
-                        Button { send("filter", filter) } label: {
+                        Button { send(.selectedFilter(filter)) } label: {
                             Text(filter).font(.system(size: 12, weight: props.filter == filter ? .semibold : .regular))
                                 .padding(.horizontal, 8).frame(height: 23)
                                 .background(props.filter == filter ? Color.primary.opacity(0.09) : .clear, in: Capsule())
@@ -55,7 +34,7 @@ struct WorkspaceQueue: View {
                 }
                 .padding(3).modifier(WorkspaceGlassCapsule())
                 Menu {
-                    Toggle("Show Completed", isOn: $showCompleted)
+                    Toggle("Show Completed", isOn: Binding(get: { props.showCompleted }, set: { send(.changedShowCompleted($0)) }))
                 } label: {
                     Image(systemName: "ellipsis").frame(width: 30, height: 30)
                 }
@@ -67,15 +46,14 @@ struct WorkspaceQueue: View {
             .frame(height: 52)
 
             SwiftUI.Group {
-                let groups = self.groups
-                if groups.isEmpty {
+                if props.groups.isEmpty {
                     ContentUnavailableView("No matching tasks", systemImage: "checklist",
                                            description: Text("Try another view or due date."))
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: 20) {
-                            ForEach(groups) { group in checklist(group) }
+                            ForEach(props.groups) { group in checklist(group) }
                         }
                         .padding(.leading, 25).padding(.trailing, 34).padding(.vertical, 12)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -84,10 +62,10 @@ struct WorkspaceQueue: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
 
-            if let document = doneDocument {
+            if let id = doneDocumentID {
                 HStack(spacing: 8) {
-                    Text("\(document.title) is done").foregroundStyle(.secondary).lineLimit(1)
-                    Button("Archive") { send("archive", document.id) }
+                    Text("\(props.selectedTitle) is done").foregroundStyle(.secondary).lineLimit(1)
+                    Button("Archive") { send(.archivedDocument(id)) }
                         .buttonStyle(.plain).fontWeight(.semibold)
                 }
                 .font(.system(size: 12))
@@ -105,12 +83,12 @@ struct WorkspaceQueue: View {
                     .frame(width: 166, height: 31)
             }
             .modifier(WorkspaceGlassButton())
-            .disabled(props.selectedDocument == nil)
+            .disabled(props.documentID.isEmpty)
             .popover(isPresented: $adding, arrowEdge: .top) {
                 VStack(alignment: .leading, spacing: 12) {
                     Text("New Task").font(.headline)
-                    if let document = props.selectedDocument {
-                        Text(document.title).font(.subheadline).foregroundStyle(.secondary)
+                    if !props.documentID.isEmpty {
+                        Text(props.selectedTitle).font(.subheadline).foregroundStyle(.secondary)
                     }
                     TextField("Task title", text: $draft)
                         .textFieldStyle(.roundedBorder).focused($titleFocused).onSubmit(addTask)
@@ -128,25 +106,25 @@ struct WorkspaceQueue: View {
             .padding(.vertical, 12)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: doneDocument?.id)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: doneDocumentID)
     }
 
     private func addTask() {
         let title = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !title.isEmpty, props.selectedDocument != nil else { return }
-        send("add", title)
+        guard !title.isEmpty, !props.documentID.isEmpty else { return }
+        send(.addedTask(title))
         adding = false
     }
 
-    private func checklist(_ group: Group) -> some View {
+    private func checklist(_ group: QueueProps.Group) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Button {
-                send("document", group.id)
+                send(.openedDocument(group.id))
             } label: {
                 HStack(spacing: 12) {
-                    CompletionRing(fraction: completion(group.id, in: props.tasks),
-                                   documentID: group.id, localRing: $localRing).frame(width: 16, height: 16)
-                    Text(group.document.title).font(.system(size: 15, weight: .semibold)).lineLimit(1)
+                    CompletionRing(fraction: group.fraction,
+                                   documentID: group.id, localRing: $children.localRing).frame(width: 16, height: 16)
+                    Text(group.title).font(.system(size: 15, weight: .semibold)).lineLimit(1)
                     Spacer(minLength: 0)
                 }
                 .frame(minHeight: 30).contentShape(Rectangle())
@@ -154,37 +132,33 @@ struct WorkspaceQueue: View {
             .buttonStyle(.plain)
             .accessibilityAddTraits(group.id == props.documentID ? .isSelected : [])
 
-            ForEach(group.tasks) { task in
-                WorkspaceTaskRow(task: task, textSize: 13.5, toggle: {
-                    localRing = group.id
-                    send("toggle", task.id)
-                }, open: { send("document", group.id) })
-            }
+            ForEach(group.taskIDs, id: \.self) { id in children.slot(id) }
         }
     }
 }
 
 struct WorkspaceReader: View {
-    let props: WorkspaceProps
-    let send: (String, String) -> Void
+    var props: ReaderProps
+    let send: WorkspaceSend
+    @ObservedObject var children: NotebookChildren
     @State private var textSize: CGFloat = 15
     @State private var showDetails = false
-    @State private var localRing: String?
 
-    init(props: WorkspaceProps, send: @escaping (String, String) -> Void) {
+    init(props: ReaderProps, send: @escaping WorkspaceSend, children: NotebookChildren) {
         self.props = props
         self.send = send
+        self.children = children
     }
 
     var body: some View {
         VStack(spacing: 0) {
-            if let document = props.selectedDocument {
+            if let document = props.document {
                 ScrollViewReader { scroll in
                     VStack(spacing: 0) {
                         readerToolbar(document, scroll: scroll)
                         GeometryReader { viewport in
                             ScrollView {
-                                article(document, tasks: props.tasks.filter { $0.documentID == document.id })
+                                article(document)
                                     .padding(.horizontal, min(60, max(24, viewport.size.width * 0.072)))
                                     .padding(.top, 26).padding(.bottom, 50)
                                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -205,7 +179,7 @@ struct WorkspaceReader: View {
 
     private func readerToolbar(_ document: WorkspaceDocument, scroll: ScrollViewProxy) -> some View {
         HStack(spacing: 8) {
-            Button { send("document", "") } label: {
+            Button { send(.closedDocument) } label: {
                 Image(systemName: "xmark").frame(width: 30, height: 30)
             }
             .modifier(WorkspaceGlassCapsule())
@@ -226,7 +200,7 @@ struct WorkspaceReader: View {
                 Button { scroll.scrollTo("checklist", anchor: .top) } label: {
                     Image(systemName: "checklist").frame(width: 29, height: 30)
                 }
-                .disabled(!props.tasks.contains { $0.documentID == document.id })
+                .disabled(props.taskIDs.isEmpty)
                 .accessibilityLabel("Go to checklist").help("Go to checklist")
             }
             .modifier(WorkspaceGlassCapsule())
@@ -248,7 +222,7 @@ struct WorkspaceReader: View {
                         NSPasteboard.general.clearContents()
                         NSPasteboard.general.setString(document.title, forType: .string)
                     }
-                    Button("Close Document") { send("document", "") }
+                    Button("Close Document") { send(.closedDocument) }
                 } label: {
                     Image(systemName: "ellipsis").frame(width: 29, height: 30)
                 }
@@ -261,27 +235,22 @@ struct WorkspaceReader: View {
         .padding(.horizontal, 10).frame(height: 52)
     }
 
-    private func article(_ document: WorkspaceDocument, tasks: [WorkspaceTask]) -> some View {
+    private func article(_ document: WorkspaceDocument) -> some View {
         return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 9) {
-                CompletionRing(fraction: completion(document.id, in: tasks),
-                               documentID: document.id, localRing: $localRing).frame(width: 24, height: 24)
+                CompletionRing(fraction: props.fraction,
+                               documentID: document.id, localRing: $children.localRing).frame(width: 24, height: 24)
                 Text(document.title).font(.system(size: textSize + 13, weight: .bold)).tracking(-0.5)
             }
             .accessibilityAddTraits(.isHeader)
 
-            if !tasks.isEmpty {
+            if !props.taskIDs.isEmpty {
                 Text(document.nextStop.isEmpty ? "Checklist" : "Before we go")
                     .font(.system(size: textSize + 3, weight: .semibold))
                     .accessibilityAddTraits(.isHeader).padding(.top, 40).padding(.bottom, 7)
                     .id("checklist")
                 VStack(alignment: .leading, spacing: 0) {
-                    ForEach(tasks) { task in
-                        WorkspaceTaskRow(task: task, textSize: textSize, toggle: {
-                            localRing = document.id
-                            send("toggle", task.id)
-                        })
-                    }
+                    ForEach(props.taskIDs, id: \.self) { id in children.slot(id, textSize: textSize) }
                 }
                 .padding(.leading, -2)
             }
@@ -292,7 +261,7 @@ struct WorkspaceReader: View {
                     if !document.lead.isEmpty { Text(document.lead).fontWeight(.bold) }
                     if !document.body.isEmpty { Text(document.body) }
                 }
-                .padding(.top, tasks.isEmpty ? 36 : 56)
+                .padding(.top, props.taskIDs.isEmpty ? 36 : 56)
             }
 
             if !document.nextStop.isEmpty {
@@ -313,21 +282,40 @@ struct WorkspaceReader: View {
 
 }
 
-private struct WorkspaceTaskRow: View {
-    let task: WorkspaceTask
-    let textSize: CGFloat
-    let toggle: () -> Void
-    var open: (() -> Void)?
+// The renderer owns this visible host. Its controller measures multiline titles at
+// the actual scroll-column width, not at an unconstrained intrinsic width.
+@MainActor final class TaskRowHost: NSView {
+    let controller: NSHostingController<WorkspaceTaskRow>
+
+    init(props: RowProps, send: @escaping WorkspaceSend) {
+        controller = NSHostingController(rootView: WorkspaceTaskRow(props: props, send: send))
+        super.init(frame: .zero)
+        identifier = NSUserInterfaceItemIdentifier(props.task.id)
+        controller.sizingOptions = []
+        controller.safeAreaRegions = []
+        controller.view.frame = bounds
+        controller.view.autoresizingMask = [.width, .height]
+        addSubview(controller.view)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+}
+
+struct WorkspaceTaskRow: View {
+    var props: RowProps
+    var textSize: CGFloat
+    let send: WorkspaceSend
+    var markLocal: ((String) -> Void)?
+    private var task: WorkspaceTask { props.task }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var painted: Bool
     @State private var requested: Bool?
 
-    init(task: WorkspaceTask, textSize: CGFloat, toggle: @escaping () -> Void, open: (() -> Void)? = nil) {
-        self.task = task
-        self.textSize = textSize
-        self.toggle = toggle
-        self.open = open
-        _painted = State(initialValue: task.done)
+    init(props: RowProps, send: @escaping WorkspaceSend) {
+        self.props = props
+        self.send = send
+        textSize = props.inQueue ? 13.5 : 15
+        _painted = State(initialValue: props.task.done)
     }
 
     var body: some View {
@@ -335,15 +323,19 @@ private struct WorkspaceTaskRow: View {
         let binding = Binding(get: { task.done }, set: { value in
             guard value != task.done else { return }
             requested = value
-            toggle()
+            markLocal?(task.documentID)
+            send(.toggledTask(task.id))
         })
         HStack(spacing: 12) {
-            Toggle(isOn: binding) { title(checked: checked) }
-                .toggleStyle(WorkspaceCheckbox(checked: checked, showsLabel: open == nil))
+            Toggle(isOn: binding) {
+                if props.inQueue { title(checked: checked) }
+                else { title(checked: checked).textSelection(.enabled) }
+            }
+                .toggleStyle(WorkspaceCheckbox(checked: checked, showsLabel: !props.inQueue))
                 .accessibilityLabel(task.title)
                 .accessibilityHint(task.due)
-            if let open {
-                Button(action: open) {
+            if props.inQueue {
+                Button { send(.openedDocument(task.documentID)) } label: {
                     title(checked: checked)
                         .frame(maxWidth: .infinity, minHeight: 40.5, alignment: .leading)
                         .contentShape(Rectangle())
@@ -351,6 +343,8 @@ private struct WorkspaceTaskRow: View {
                 .buttonStyle(.plain).help("Open document")
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .lineSpacing(props.inQueue ? 0 : 3)
         .task(id: task.done) {
             // The toggle's binding and AX value always use the committed model.
             // Only the other pane's paint waits; a reversal cancels this sleep.
@@ -366,7 +360,7 @@ private struct WorkspaceTaskRow: View {
     }
 
     private func title(checked: Bool) -> some View {
-        let inQueue = open != nil
+        let inQueue = props.inQueue
         return HStack(alignment: .firstTextBaseline, spacing: inQueue ? 7 : 10) {
             Text(task.title).font(.system(size: textSize))
                 .lineLimit(inQueue ? 1 : nil).truncationMode(.tail)
@@ -441,15 +435,6 @@ private struct CheckboxGlyph: View, Animatable {
                 .stroke(.white, style: StrokeStyle(lineWidth: 1.95, lineCap: .round, lineJoin: .round))
         }
     }
-}
-
-private func completion(_ documentID: String, in tasks: [WorkspaceTask]) -> CGFloat {
-    var total = 0, checked = 0
-    for task in tasks where task.documentID == documentID {
-        total += 1
-        if task.done { checked += 1 }
-    }
-    return total == 0 ? 0 : CGFloat(checked) / CGFloat(total)
 }
 
 private struct CompletionRing: View {

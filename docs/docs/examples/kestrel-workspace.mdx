@@ -15,7 +15,7 @@ import { KestrelRecording } from './kestrel-recording'
 Open **From Naples to the Alps**. Its checklist appears twice: in the task queue beside **Postcards from Naples**, and inside the itinerary. Reserve the Courmayeur bunk in either place and both views update from the same task.
 
 <Frame caption="The trip checklist, recorded in Cap: filter the queue, tick off the bookings, then add a final packing reminder. The itinerary stays open through the switch from dark to light.">
-  <KestrelRecording />
+  <KestrelRecording video="kestrel-workspace.mp4" poster="kestrel-workspace.png" label="From Naples to the Alps: filters, bookings, and packing in dark and light mode" />
 </Frame>
 
 ## Run it offline
@@ -36,6 +36,8 @@ The window follows macOS appearance. Choose **View → Appearance → Light** or
 - Select **Naples** for a first-person journal entry, **Turin** for a market morning, or **Mont Blanc** for the planned walking stages.
 - Complete the six trip tasks. The progress ring becomes a checkmark and the list offers **Archive**. Uncheck a task to dismiss the offer.
 
+To inspect this example rather than just use it, follow [Pick a control in Travel Notebook](../guides/devtools.mdx#pick-a-control-in-travel-notebook). The recording there shows the running app and its official DevTools panel side by side.
+
 ## Test the running app with an agent
 
 Close the standalone demo first. From the repository root, run the following in **separate terminals**. Use the project's dev dependencies and Node (CI uses Node 24).
@@ -50,10 +52,10 @@ bun run devtools --dispatch
 EFFECT_APPKIT_DEVTOOLS=dispatch bun run demo:workspace
 ```
 
-Point your agent’s HTTP MCP client at `http://127.0.0.1:4774/mcp`. Ask it to find the connected, controllable `WorkspaceDemo` session, inspect the `Interact` schema on `/WorkspaceDemo`, and read the task whose ID is `hut`. Dispatch this message, read `get_state` to verify `done` flipped, then toggle again to restore the original state:
+Point your agent’s HTTP MCP client at `http://127.0.0.1:4774/mcp`. Choose the connected, controllable `TravelNotebook` session, inspect the `ToggledTask` schema on `/TravelNotebook`, and read the task whose ID is `hut`. With **Tasks → All** and **From Naples to the Alps** open, dispatch this message, check the root model and both mounted rows, then toggle again to restore the original state:
 
 ```json
-{ "_tag": "Interact", "action": "toggle", "value": "hut" }
+{ "_tag": "ToggledTask", "taskID": "hut" }
 ```
 
 You can run the exact round trip without configuring an agent:
@@ -67,13 +69,7 @@ The agent can drive model-backed actions while the debug session is connected. I
 
 ## Follow one click across the bridge
 
-The component in `examples/kestrel/workspace.ts` starts with bundled notes and tasks. It renders a single custom view. When you check the Courmayeur booking, Swift sends:
-
-```json
-{ "action": "toggle", "value": "hut" }
-```
-
-Effect UI updates the task with that ID. The adapter decodes the new props into the existing native view. SwiftUI reads the same `done` field in the queue and in the reader. There is no second Swift task store to keep in sync.
+The queue and reader each mount their own `TaskRow[hut]`. Check **Reserve a bunk near Courmayeur** in the queue: that row emits `ToggledTask` with `taskID: "hut"`. `TaskQueue` forwards it to `TravelNotebook`, which changes `done` on the shared task. Both rows receive new props; neither owns a second copy of the checklist. **Pick** alone selects a row without sending `ToggledTask`.
 
 ## Where the glass comes from
 

@@ -41,7 +41,7 @@ private enum EffectCounter {
             let example = url.deletingPathExtension().lastPathComponent
             let isWorkspace = example == "workspace"
             let surface = try EffectAppKitView(script: String(contentsOf: url, encoding: .utf8),
-                                               registrations: example == "desktop" ? [] : [presetPicker, workspaceRegistration])
+                                               registrations: example == "desktop" ? [] : [presetPicker] + workspaceRegistrations)
             let delegate = Delegate(surface: surface)
             app.delegate = delegate
             app.setActivationPolicy(.regular)
@@ -54,6 +54,15 @@ private enum EffectCounter {
                                   styleMask: mask, backing: .buffered, defer: false)
             window.isReleasedWhenClosed = false
             window.title = isWorkspace ? "Travel Notebook Example" : "Effect \(example.capitalized)"
+            let menu = NSMenu()
+            let application = NSMenu()
+            application.addItem(withTitle: "Quit \(window.title)", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+            menu.addItem(withTitle: window.title, action: nil, keyEquivalent: "").submenu = application
+            let edit = NSMenu(title: "Edit")
+            for (label, action, key) in [("Cut", "cut:", "x"), ("Copy", "copy:", "c"), ("Paste", "paste:", "v"), ("Select All", "selectAll:", "a")] {
+                edit.addItem(withTitle: label, action: Selector(action), keyEquivalent: key)
+            }
+            menu.addItem(withTitle: "Edit", action: nil, keyEquivalent: "").submenu = edit
             if isWorkspace {
                 window.titleVisibility = .hidden
                 window.isOpaque = false
@@ -65,15 +74,6 @@ private enum EffectCounter {
                 window.toolbar = toolbar
                 window.delegate = delegate
                 window.contentMinSize = NSSize(width: 930, height: 540)
-                let menu = NSMenu()
-                let application = NSMenu()
-                application.addItem(withTitle: "Quit \(window.title)", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
-                menu.addItem(withTitle: window.title, action: nil, keyEquivalent: "").submenu = application
-                let edit = NSMenu(title: "Edit")
-                for (label, action, key) in [("Cut", "cut:", "x"), ("Copy", "copy:", "c"), ("Paste", "paste:", "v"), ("Select All", "selectAll:", "a")] {
-                    edit.addItem(withTitle: label, action: Selector(action), keyEquivalent: key)
-                }
-                menu.addItem(withTitle: "Edit", action: nil, keyEquivalent: "").submenu = edit
                 let appearance = NSMenu(title: "Appearance")
                 for (title, name): (String, NSAppearance.Name?) in [("System", nil), ("Light", .aqua), ("Dark", .darkAqua)] {
                     let item = appearance.addItem(withTitle: title, action: #selector(Delegate.changeAppearance(_:)), keyEquivalent: "")
@@ -84,8 +84,8 @@ private enum EffectCounter {
                 let view = NSMenu(title: "View")
                 view.addItem(withTitle: "Appearance", action: nil, keyEquivalent: "").submenu = appearance
                 menu.addItem(withTitle: "View", action: nil, keyEquivalent: "").submenu = view
-                app.mainMenu = menu
             }
+            app.mainMenu = menu
             window.contentView = surface
             window.center()
             window.makeKeyAndOrderFront(nil)

@@ -1,6 +1,5 @@
-export function KestrelRecording() {
+export function KestrelRecording({ video, poster, label }: { video: string; poster: string; label: string }) {
   const images = `${import.meta.env.BASE_URL}images/`
   return <video controls playsInline preload="none" width="100%"
-    poster={`${images}kestrel-workspace.png`} src={`${images}kestrel-workspace.mp4`}
-    aria-label="From Naples to the Alps: filters, bookings, and packing in dark and light mode" />
+    poster={`${images}${poster}`} src={`${images}${video}`} aria-label={label} />
 }

@@ -6,9 +6,29 @@ description: "Watch native component updates in the Effect UI timeline, then use
 icon: "lucide:activity"
 ---
 
+import { KestrelRecording } from '../examples/kestrel-recording'
+
 This integration connects the native renderer to **`@effect/ui-devtools`**, the inspector for Effect UI component messages and models. It is not a general-purpose Effect fiber debugger or a SwiftUI view inspector. Start in read-only mode; you don’t need an MCP client to see the timeline.
 
-For the app featured on the homepage, [test the travel notebook with an agent](../examples/kestrel-workspace.mdx#test-the-running-app-with-an-agent). The smaller counter below isolates the same protocol in three messages.
+## Pick a control in Travel Notebook
+
+From a checkout containing the embedded panel (not the published `0.2.1`), run `bun run devtools` in one terminal and `EFFECT_APPKIT_DEVTOOLS=inspect bun run demo:workspace` in another. The server defaults to `127.0.0.1:4774`. No dispatch permission is needed.
+
+1. In the notebook, click **Open Effect UI DevTools**, then click **Pick** in the panel. Hover over a native control to see its Effect owner. Press Escape to cancel, or click to select it without activating it.
+2. Pick **Reserve a bunk near Courmayeur** in the queue. The path is `/TravelNotebook/TaskQueue[]/TaskRow[hut]`. Pick the same checkbox in the itinerary and its parent is `DocumentReader[]` instead.
+3. Click a checkbox **normally**. Both copies change. Select the row’s **ToggledTask** entry and open **Message** for `taskID: "hut"`. **Picked native control** describes the control at pick time; pick again to refresh it.
+
+<Frame caption="Travel Notebook and its embedded official inspector. Follow a native checklist interaction into its component tree and timeline.">
+  <KestrelRecording video="travel-notebook-devtools.mp4" poster="travel-notebook-devtools.jpg" label="Travel Notebook and the Effect UI inspector side by side on macOS" />
+</Frame>
+
+## Use the picker in your own app
+
+Link `EffectAppKit`, bundle your component with the matching `effect-appkit` adapter, and mount it using `EffectAppKitView` or `EffectAppKitSurface`. Start the matching DevTools server (this repo’s `bun run devtools` starts the pinned version). In Xcode, set `EFFECT_APPKIT_DEVTOOLS=inspect` in the **Debug** Run scheme. The library adds the launcher and resolves the picked control to its mounted Effect instance; the app does not register a second inspector or draw its own panel.
+
+The tree reflects **Effect components**, not every private SwiftUI view. Use a stable key for each repeated child and a message name that describes the action. Use a [native container](./custom-views.mdx#native-containers-and-kept-children) when Swift lays out Effect-owned children. A native leaf can still expose a checkbox’s accessibility label and checked state, but picking it selects the nearest Effect owner. Swift-only drafts don’t become Effect models.
+
+For the MCP version of the checklist example, see [Test the running app with an agent](../examples/kestrel-workspace.mdx#test-the-running-app-with-an-agent).
 
 ## Watch one update
 
@@ -26,7 +46,7 @@ bun run bundle:counter
 EFFECT_APPKIT_DEVTOOLS=inspect swift run EffectCounter dist/counter.js
 ```
 
-Open the [local timeline](http://127.0.0.1:4774), then click **Count: 0** in the **Mac window**. The native button becomes **Count: 1**. In the Counter session, look for the `Count` message and the model’s `count` changing from `0` to `1`. There is no overlay inside the app. Read-only MCP clients can also use `list_sessions`, `list_instances`, and `get_state` at `http://127.0.0.1:4774/mcp`.
+Open the panel from the app or visit the [standalone timeline](http://127.0.0.1:4774), then click **Count: 0** in the Mac window. Look for the `Count` message and the model’s `count` changing from `0` to `1`. Only the embedded panel can point at controls in the Mac window. Read-only MCP clients can also use `list_sessions`, `list_instances`, and `get_state` at `http://127.0.0.1:4774/mcp`.
 
 ## Send a message from an MCP client
 

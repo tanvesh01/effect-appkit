@@ -112,6 +112,9 @@ private final class NativeNode: NSObject, EffectAppKitNodeExport {
     var isMounting = false
     // AppKit may temporarily detach arranged subviews. Keep the bridge's logical ancestry.
     var parent: NativeNode?
+    // Callback-based slots need logical order even before their shell receives its first props.
+    var arrangedChildren: [NSView] = []
+    var laidOutChildren = 0
     var view: NSView? { builtin ?? mounted?.view }
     let isCheckbox: Bool
     var input: FormInput?
@@ -121,8 +124,20 @@ private final class NativeNode: NSObject, EffectAppKitNodeExport {
     var sizeConstraints: [NSLayoutConstraint] = []
 
     func detachFromContainer() {
+        guard let parent else { return }
+        self.parent = nil
         guard let view else { return }
-        (parent?.view as? WorkspaceContainer)?.removeWorkspaceChild(view)
+        if parent.registration?.children == .callbacks {
+            if let i = parent.arrangedChildren.firstIndex(of: view) {
+                parent.arrangedChildren.remove(at: i)
+                if i < parent.laidOutChildren {
+                    parent.laidOutChildren -= 1
+                    parent.mounted?.layout?.remove(view)
+                }
+            }
+        } else if parent.registration == nil {
+            (parent.view as? WorkspaceContainer)?.removeWorkspaceChild(view)
+        }
     }
 
     init(_ view: NSView, isCheckbox: Bool = false) {
@@ -136,7 +151,7 @@ private final class NativeNode: NSObject, EffectAppKitNodeExport {
 
     init(_ registration: NativeViewRegistration) {
         self.registration = registration
-        self.slot = registration.isContainer ? Self.stack() : nil
+        self.slot = registration.children == .stack ? Self.stack() : nil
         self.builtin = nil
         self.isCheckbox = false
         super.init()
@@ -208,6 +223,7 @@ public final class EffectAppKitView: NSView {
 #if DEBUG
     private var devTools = AppKitDevTools()
     private var inspector: NativeInspector?
+    private var inspectedNodes: NSMapTable<NSView, NativeNode>?
 #endif
 
     public init(script: String, registrations: [NativeViewRegistration] = [], services: [NativeAppService] = []) throws {
@@ -297,7 +313,8 @@ public final class EffectAppKitView: NSView {
 #if DEBUG
         inspector?.close()
         inspector = nil
-        devTools?.close()
+        inspectedNodes = nil
+        devTools?.tearDown()
         devTools = nil
 #endif
         for timer in timers.values { timer.source.cancel() }
@@ -336,9 +353,13 @@ public final class EffectAppKitView: NSView {
 
     private func dismantle(_ node: NativeNode) {
         listeners.removeValue(forKey: node)
-        node.parent = nil
+        node.detachFromContainer()
         let mounted = node.mounted
         node.mounted = nil
+        let children = node.arrangedChildren.prefix(node.laidOutChildren)
+        node.laidOutChildren = 0
+        node.arrangedChildren.removeAll()
+        if let layout = mounted?.layout { for child in children { layout.remove(child) } }
         mounted?.dismantle()
         mounted?.view.removeFromSuperview()
     }
@@ -383,13 +404,12 @@ public final class EffectAppKitView: NSView {
             self.pendingFocus = nil
         }
         if let view = node.view { resignFocus(in: view) }
-        node.detachFromContainer()
         navigation.invalidateOrder()
-        node.parent = nil
         // Include nested registrations even when the shell isn't an NSStackView.
         let removed = customNodes.filter { $0 === node || $0.descends(from: node) }
         customNodes.subtract(removed)
         let view = node.view
+        node.detachFromContainer()
         for child in removed { dismantle(child) }
         view?.removeFromSuperview()
     }
@@ -425,6 +445,14 @@ public final class EffectAppKitView: NSView {
                 mounted.view.translatesAutoresizingMaskIntoConstraints = false
                 node.mounted = mounted
                 node.applyInitialAttributes()
+                if let layout = mounted.layout {
+                    while node.laidOutChildren < node.arrangedChildren.count {
+                        // The callback may remove a child or close the surface before the next insertion.
+                        let index = node.laidOutChildren
+                        node.laidOutChildren += 1
+                        layout.insert(node.arrangedChildren[index], index)
+                    }
+                }
             }
         } catch {
             registrationError("Invalid props for custom:\(registration.name): \(error)")
@@ -436,7 +464,26 @@ public final class EffectAppKitView: NSView {
             context.setObject(value, forKeyedSubscript: key as NSString)
         }
 #if DEBUG
-        devTools?.install(bind)
+        if let devTools {
+            devTools.install(bind)
+            inspectedNodes = .weakToWeakObjects()
+            devTools.picker = AppKitPicker(surface: self, root: root, owner: { [weak self, weak devTools] view in
+                guard let devTools, let session = devTools.inspectedSession,
+                      let node = self?.inspectedNodes?.object(forKey: view),
+                      let result = devTools.inspectLookup?.call(withArguments: [node]), !result.isNull, !result.isUndefined,
+                      let owner = result.toDictionary(),
+                      let instance = owner["instance"] as? Int, let path = owner["path"] as? String,
+                      let component = owner["component"] as? String else { return nil }
+                return AppKitPick(session: session, instance: instance, path: path, component: component,
+                                  tag: node.registration?.name ?? String(describing: type(of: view)))
+            }, views: { [weak self, weak devTools] session, instance in
+                guard let self, let devTools, session == devTools.inspectedSession,
+                      let nodes = devTools.inspectViews?.call(withArguments: [instance])?.toArray() as? [NativeNode]
+                else { return [] }
+                return nodes.compactMap(\.view).filter { $0.isDescendant(of: self.root) }
+            }, finish: { [weak devTools] in devTools?.finishPick($0) })
+            devTools.addLauncher(to: self)
+        }
         if devTools?.dispatch == true {
             let inspector = NativeInspector(live: root)
             inspector.install(bind) { value in
@@ -461,7 +508,7 @@ public final class EffectAppKitView: NSView {
                     self?.registrationError("Unregistered custom AppKit node: \(kind)")
                     return nil
                 }
-                guard registration.isContainer == container else {
+                guard (registration.children != .none) == container else {
                     self?.registrationError("Leaf/container registration mismatch: \(kind)")
                     return nil
                 }
@@ -504,7 +551,6 @@ public final class EffectAppKitView: NSView {
             }
         } as @convention(block) (String, String) -> NSObject?)
         bind("__akInsert", { [weak self] (parent: NativeNode, node: NativeNode, anchor: JSValue) in
-            guard let container = parent.slot ?? (parent.registration == nil ? parent.view : nil) else { return bridgeError("Node has no child slot") }
             guard let view = node.view else { return bridgeError("Custom AppKit node requires props before insertion") }
             guard node !== parent, !parent.descends(from: node) else { return bridgeError("Cannot insert an ancestor") }
             let before = anchor.toObject() as? NativeNode
@@ -512,6 +558,9 @@ public final class EffectAppKitView: NSView {
                 guard let before, before.parent === parent, before.view != nil else { return bridgeError("Invalid insertion reference") }
                 if before === node { return }
             }
+            let container = parent.slot ?? (parent.registration == nil ? parent.view : nil)
+            let callbacks = parent.registration?.children == .callbacks
+            guard container != nil || callbacks else { return bridgeError("Node has no child slot") }
             let sameStack = node.parent === parent && container is NSStackView
             if sameStack, let stack = container as? NSStackView {
                 // Change the arrangement without removing the view from its window's responder chain.
@@ -520,13 +569,32 @@ public final class EffectAppKitView: NSView {
                 node.detachFromContainer()
                 view.removeFromSuperview()
             }
-            do { try WorkspaceLayout.insert(view, into: container, before: before?.view) }
-            catch { return bridgeError(error.localizedDescription) }
+            if callbacks {
+                guard self?.customNodes.contains(parent) == true else { return bridgeError("Removed custom container") }
+                let index: Int
+                if let before {
+                    guard let sibling = before.view, let i = parent.arrangedChildren.firstIndex(of: sibling)
+                    else { return bridgeError("Invalid custom container anchor") }
+                    index = i
+                } else { index = parent.arrangedChildren.count }
+                parent.arrangedChildren.insert(view, at: index)
+                node.parent = parent
+                if let layout = parent.mounted?.layout, index <= parent.laidOutChildren {
+                    parent.laidOutChildren += 1
+                    layout.insert(view, index)
+                }
+            } else if let container {
+                do { try WorkspaceLayout.insert(view, into: container, before: before?.view) }
+                catch { return bridgeError(error.localizedDescription) }
+                node.parent = parent
+            }
             if !sameStack, node.fillsSurface, let self, container === self.root {
                 NSLayoutConstraint.activate([view.widthAnchor.constraint(equalTo: self.widthAnchor),
                                              view.heightAnchor.constraint(equalTo: self.heightAnchor)])
             }
-            node.parent = parent
+#if DEBUG
+            self?.inspectedNodes?.setObject(node, forKey: view)
+#endif
             self?.navigation.invalidateOrder()
             if let pending = self?.pendingFocus?.focusView { self?.applyPendingFocus(to: pending) }
         } as @convention(block) (NativeNode, NativeNode, JSValue) -> Void)
@@ -537,7 +605,6 @@ public final class EffectAppKitView: NSView {
                 view.removeFromSuperview()
             }
             self?.navigation.invalidateOrder()
-            node.parent = nil
         } as @convention(block) (NativeNode) -> Void)
         bind("__akAttribute", { (node: NativeNode, key: String, value: JSValue) in
             node.attribute(key, value.isNull ? nil : value.toString())
