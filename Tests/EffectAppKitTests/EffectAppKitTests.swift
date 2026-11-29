@@ -117,6 +117,14 @@ final class EffectAppKitTests: XCTestCase {
         guard history == "history" else { return }
         XCTAssertTrue(meter.isHiddenOrHasHiddenAncestor)
         XCTAssertEqual(meter.title, "Units: 7", "live tree must continue rendering while its historical copy is visible")
+        func traceGrid(_ stage: String) {
+            let grid = find(NSGridView.self, in: panel) { !$0.isHiddenOrHasHiddenAncestor }
+            let title = grid.flatMap { find(NSButton.self, in: $0)?.title } ?? "absent"
+            print("[meter-probe] \(stage) rows=\(grid?.numberOfRows ?? -1) title=\(title)")
+        }
+        traceGrid("before layout")
+        panel.layoutSubtreeIfNeeded()
+        traceGrid("after layout")
         XCTAssertNotNil(find(NSButton.self, in: panel) { $0.title == "Units: 0" && !$0.isHiddenOrHasHiddenAncestor })
         XCTAssertNotNil(find(NSGridView.self, in: panel) { !$0.isHiddenOrHasHiddenAncestor })
         XCTAssertEqual(meterWindow.title, "Live meter")

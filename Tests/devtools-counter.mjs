@@ -85,6 +85,9 @@ await Effect.runPromise(Effect.gen(function*() {
   assert.ok(!JSON.stringify(secret).includes("native-test-edit"))
   assert.match(JSON.stringify(yield* read("get_message_schema", { ...meter, tag: "SetUnits" })), /units/)
   const seq = (yield* read("list_entries", { session })).rows.at(-1).seq
+  const selected = yield* read("get_entry", { session, seq })
+  const recorded = yield* read("get_state", { ...meter, at: seq })
+  console.error(`[meter-probe] selected=${seq} tag=${selected._tag}/${selected.message?._tag} edit=${secret.seq} meterUnits=${recorded.model.units}`)
   console.log("pick")
   while ((yield* read("get_picked", { session }))?.instance !== child.instance) yield* Effect.sleep("20 millis")
   const tap = { _tag: "Tap" }

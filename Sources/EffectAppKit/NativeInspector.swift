@@ -98,6 +98,11 @@ final class NativeInspector: NSObject {
         surface.addSubview(panel)
         NSLayoutConstraint.activate([panel.centerXAnchor.constraint(equalTo: surface.centerXAnchor), panel.centerYAnchor.constraint(equalTo: surface.centerYAnchor)])
         overlay = panel
+        func traceGrid(_ view: NSView) {
+            if let grid = view as? NSGridView { print("[meter-probe] preview #\(seq) attached; rows=\(grid.numberOfRows)") }
+            for child in view.subviews { traceGrid(child) }
+        }
+        traceGrid(drawing)
         return true
     }
 
