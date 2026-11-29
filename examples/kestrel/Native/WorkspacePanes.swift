@@ -4,9 +4,7 @@ import SwiftUI
 struct WorkspaceQueue: View {
     let props: WorkspaceProps
     let send: (String, String) -> Void
-    @State private var adding = false
     @State private var draft = ""
-    @State private var showCompleted = true
     @State private var localRing: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var titleFocused: Bool
@@ -25,7 +23,7 @@ struct WorkspaceQueue: View {
     private var groups: [Group] {
         props.visibleDocuments.compactMap { document in
             let visible = props.visibleTasks(for: document.id)
-            let tasks = showCompleted ? visible : visible.filter { !$0.done }
+            let tasks = props.showCompleted ? visible : visible.filter { !$0.done }
             guard !tasks.isEmpty || (props.section != "Tasks" && props.filter == "All") else { return nil }
             return Group(document: document, tasks: tasks)
         }
@@ -55,7 +53,7 @@ struct WorkspaceQueue: View {
                 }
                 .padding(3).modifier(WorkspaceGlassCapsule())
                 Menu {
-                    Toggle("Show Completed", isOn: $showCompleted)
+                    Toggle("Show Completed", isOn: Binding(get: { props.showCompleted }, set: { send("showCompleted", String($0)) }))
                 } label: {
                     Image(systemName: "ellipsis").frame(width: 30, height: 30)
                 }
@@ -97,8 +95,7 @@ struct WorkspaceQueue: View {
             }
 
             Button {
-                draft = ""
-                adding = true
+                send("newTask", "")
             } label: {
                 Label("New Task", systemImage: "plus")
                     .font(.system(size: 13, weight: .semibold))
@@ -106,7 +103,7 @@ struct WorkspaceQueue: View {
             }
             .modifier(WorkspaceGlassButton())
             .disabled(props.selectedDocument == nil)
-            .popover(isPresented: $adding, arrowEdge: .top) {
+            .popover(isPresented: Binding(get: { props.addingTask }, set: { if !$0 { send("dismissTask", "") } }), arrowEdge: .top) {
                 VStack(alignment: .leading, spacing: 12) {
                     Text("New Task").font(.headline)
                     if let document = props.selectedDocument {
@@ -116,14 +113,14 @@ struct WorkspaceQueue: View {
                         .textFieldStyle(.roundedBorder).focused($titleFocused).onSubmit(addTask)
                     HStack {
                         Spacer()
-                        Button("Cancel") { adding = false }.keyboardShortcut(.cancelAction)
+                        Button("Cancel") { send("dismissTask", "") }.keyboardShortcut(.cancelAction)
                         Button("Add Task", action: addTask)
                             .keyboardShortcut(.defaultAction)
                             .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     }
                 }
                 .padding(16).frame(width: 280)
-                .onAppear { titleFocused = true }
+                .onAppear { draft = ""; titleFocused = true }
             }
             .padding(.vertical, 12)
         }
@@ -135,7 +132,6 @@ struct WorkspaceQueue: View {
         let title = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !title.isEmpty, props.selectedDocument != nil else { return }
         send("add", title)
-        adding = false
     }
 
     private func checklist(_ group: Group) -> some View {
@@ -182,6 +178,7 @@ struct WorkspaceReader: View {
                 ScrollViewReader { scroll in
                     VStack(spacing: 0) {
                         readerToolbar(document, scroll: scroll)
+                        if props.copyFailed { Text("Could not copy the document title.").font(.caption) }
                         GeometryReader { viewport in
                             ScrollView {
                                 article(document, tasks: props.tasks.filter { $0.documentID == document.id })
@@ -244,10 +241,7 @@ struct WorkspaceReader: View {
                     .padding(14)
                 }
                 Menu {
-                    Button("Copy Document Title") {
-                        NSPasteboard.general.clearContents()
-                        NSPasteboard.general.setString(document.title, forType: .string)
-                    }
+                    Button("Copy Document Title") { send("copyTitle", "") }
                     Button("Close Document") { send("document", "") }
                 } label: {
                     Image(systemName: "ellipsis").frame(width: 29, height: 30)

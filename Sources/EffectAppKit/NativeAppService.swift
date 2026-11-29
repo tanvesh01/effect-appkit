@@ -28,9 +28,14 @@ public final class NativeAppService {
     }
 
     let name: String
-    let install: @MainActor () throws -> Endpoint
-    public init(_ name: String, install: @escaping @MainActor () throws -> Endpoint) {
-        self.name = name; self.install = install
+    let install: @MainActor (EffectAppKitView) throws -> Endpoint
+
+    init(_ name: String, onSurface: @escaping @MainActor (EffectAppKitView) throws -> Endpoint) {
+        self.name = name; self.install = onSurface
+    }
+
+    public convenience init(_ name: String, install: @escaping @MainActor () throws -> Endpoint) {
+        self.init(name, onSurface: { _ in try install() })
     }
 }
 
@@ -40,6 +45,7 @@ final class NativeServiceBridge {
         let callback: JSValue
         var cancel: NativeAppService.Cancel?
     }
+    weak var surface: EffectAppKitView?
     private var endpoints: [String: NativeAppService.Endpoint] = [:]
     private var subscriptions: [Int: Subscription] = [:]
     private var nextID = 0
@@ -57,11 +63,12 @@ final class NativeServiceBridge {
 
     func install(_ services: [NativeAppService], in context: JSContext) throws {
         guard !services.isEmpty else { return }
+        guard let surface else { throw NativeServiceError("Native surface closed") }
         for service in services {
             guard !service.name.isEmpty, endpoints[service.name] == nil else {
                 throw NativeServiceError("Empty or duplicate native service: \(service.name)")
             }
-            endpoints[service.name] = try service.install()
+            endpoints[service.name] = try service.install(surface)
         }
         let call: @convention(block) (String, String, String) -> NSArray = { [weak self] name, method, json in
             guard let self else { return [false, "Native surface closed"] }

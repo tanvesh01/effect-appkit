@@ -11,7 +11,9 @@ const commands: readonly WorkspaceAction[] = [
   { id: "checklist", title: "Show checklist", symbol: "checklist", key: "2" }
 ]
 const columns = [{ id: "title", title: "Document", width: 190 }, { id: "space", title: "Place", width: 95 }]
-const filters = ["All", "Today", "Upcoming"].map(title => ({ id: title, title }))
+const filterNames = ["All", "Today", "Upcoming"] as const
+const filterMenus = Object.fromEntries(filterNames.map(selected =>
+  [selected, filterNames.map(title => ({ id: title, title, checked: title === selected }))]))
 const archive = [{ id: "cancel", title: "Cancel" }, { id: "archive", title: "Archive" }]
 const send = (action: string, value = "") => Message.Interact({ action, value })
 const Desktop = component({ name: "DesktopNotebook", model: DesktopModel, message: Message }).make({
@@ -50,7 +52,7 @@ const Desktop = component({ name: "DesktopNotebook", model: DesktopModel, messag
               h.label.prop("value", doc?.body ?? "").prop("textStyle", { wrap: true }),
               h.grid.prop("columns", 2).prop("spacing", 4).children(...(doc?.tags ?? []).map(tag => small.prop("value", tag))))),
             h.stack.prop("alignment", "fill").children(
-              h.menuButton.prop("title", `Filter: ${model.filter}`).prop("items", filters).on("action", filter => send("filter", filter)),
+              h.menuButton.prop("title", `Filter: ${model.filter}`).prop("items", filterMenus[model.filter]!).on("action", filter => send("filter", filter)),
               h.scroll.children(...tasks.map(t => h.checkbox.key(t.id).prop("title", t.title).prop("checked", t.done).on("change", send("toggle", t.id)))),
               h.alert.prop("title", "Archive…").prop("message", "Archive this document?").prop("detail", "Only documents with a completed checklist can be archived.")
                 .prop("items", archive).on("action", id => id === "archive" && doc ? send("archive", doc.id) : undefined))),

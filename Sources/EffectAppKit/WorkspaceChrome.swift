@@ -3,6 +3,7 @@ import AppKit
 private struct ChromeAction: Decodable, Equatable {
     let id, title: String
     let symbol, key: String?
+    let checked, disabled: Bool?
 
     @MainActor var image: NSImage? {
         symbol.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: title) }
@@ -64,7 +65,11 @@ final class WorkspaceChrome: NSView, WorkspaceContainer, WorkspaceProperties, Wo
     private var trigger: NSButton?
     private var sheet: NSWindow?
     private var popover: NSPopover?
-    private var popoverFocus: PresentationFocus?
+    weak var surface: EffectAppKitView?
+    private var presented: Bool?
+    private var presentationFocus: PresentationFocus?
+    private var suppressDismiss = false
+    private weak var waitingWindow: NSWindow?
 
     init(kind: String) {
         self.kind = kind
@@ -147,6 +152,10 @@ final class WorkspaceChrome: NSView, WorkspaceContainer, WorkspaceProperties, Wo
         case ("popover", "title"), ("sheet", "title"), ("alert", "title"), ("menuButton", "title"):
             title = try decode(String.self)
             if kind == "menuButton" { refreshMenuButton() } else { trigger?.title = title ?? "" }
+        case ("sheet", "presented"), ("popover", "presented"):
+            presented = try decode(Bool.self)
+            trigger?.isEnabled = presented == nil
+            if presented == true { schedulePresentation() } else { reconcilePresentation() }
         case ("desktop", "toolbar"):
             let actions = try decode([ChromeAction].self) ?? []
             if actions != toolbarActions {
@@ -177,17 +186,22 @@ final class WorkspaceChrome: NSView, WorkspaceContainer, WorkspaceProperties, Wo
 
     private func actionMenu(_ actions: [ChromeAction], title: String = "") -> NSMenu {
         let menu = NSMenu(title: title)
+        menu.autoenablesItems = false // The Effect model owns item availability.
         for action in actions {
             let item = menu.addItem(withTitle: action.title, action: #selector(menuAction(_:)), keyEquivalent: action.key ?? "")
             item.target = self
             item.representedObject = action.id
             item.image = action.image
+            item.state = action.checked == true ? .on : .off
+            item.isEnabled = action.disabled != true
         }
         return menu
     }
 
     private func refreshMenuButton() {
         guard let button = trigger as? NSPopUpButton else { return }
+        button.autoenablesItems = false
+        (button.cell as? NSPopUpButtonCell)?.altersStateOfSelectedItem = false
         let menu = actionMenu(items)
         // Pull-down buttons reserve the first item as their non-selectable title.
         menu.insertItem(withTitle: title ?? "", action: nil, keyEquivalent: "", at: 0)
@@ -195,7 +209,7 @@ final class WorkspaceChrome: NSView, WorkspaceContainer, WorkspaceProperties, Wo
     }
 
     @objc private func menuAction(_ item: NSMenuItem) {
-        guard window != nil, let id = item.representedObject as? String else { return }
+        guard item.isEnabled, window != nil, let id = item.representedObject as? String else { return }
         emit?("action", id)
     }
 
@@ -212,16 +226,18 @@ final class WorkspaceChrome: NSView, WorkspaceContainer, WorkspaceProperties, Wo
                 installedToolbar = nil
                 boundWindow = nil
             }
-            dismissPresentation(nil)
-            // An animated popover can finish closing after its trigger has been unmounted.
-            popoverFocus?.restore()
-            popoverFocus = nil
+            stopWaitingForWindow()
+            closePresentation(notify: false)
+            if kind == "sheet" || kind == "popover" { body.removeFromSuperview() }
+            presentationFocus?.restore()
+            presentationFocus = nil
         }
         super.viewWillMove(toWindow: newWindow)
     }
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
+        if presented == true { schedulePresentation() }
         guard kind == "desktop", let window, window !== boundWindow else { return }
         boundWindow = window
         NotificationCenter.default.addObserver(self, selector: #selector(becameKey(_:)), name: NSWindow.didBecomeKeyNotification, object: window)
@@ -336,8 +352,44 @@ final class WorkspaceChrome: NSView, WorkspaceContainer, WorkspaceProperties, Wo
         fallbackMenu = nil
     }
 
+    private func stopWaitingForWindow() {
+        if let waitingWindow {
+            NotificationCenter.default.removeObserver(self, name: NSWindow.didUpdateNotification, object: waitingWindow)
+            NotificationCenter.default.removeObserver(self, name: NSWindow.didEndSheetNotification, object: waitingWindow)
+            self.waitingWindow = nil
+        }
+    }
+
+    private func schedulePresentation() {
+        guard window != nil else { return }
+        if let surface { surface.schedulePresentation(self) }
+        else { DispatchQueue.main.async { [weak self] in self?.reconcilePresentation() } }
+    }
+
+    @objc func reconcilePresentation() {
+        guard presented == true else {
+            stopWaitingForWindow()
+            if presented == false { closePresentation(notify: false) }
+            return
+        }
+        guard let window, let trigger, sheet == nil, popover == nil else { return }
+        guard window.isVisible, window.attachedSheet == nil else {
+            if waitingWindow !== window {
+                waitingWindow = window
+                for name in [NSWindow.didUpdateNotification, NSWindow.didEndSheetNotification] {
+                    NotificationCenter.default.addObserver(self, selector: #selector(reconcilePresentation), name: name, object: window)
+                }
+            }
+            return
+        }
+        stopWaitingForWindow()
+        window.contentView?.layoutSubtreeIfNeeded()
+        present(trigger)
+    }
+
     @objc private func present(_ sender: NSButton) {
-        guard let window, sheet == nil, popover == nil, window.attachedSheet == nil else { return }
+        guard presented != false, let window, sheet == nil, popover == nil, window.attachedSheet == nil else { return }
+        if let surface, !surface.ownsPresentationAnchor(self) { return }
         let focus = PresentationFocus(window)
         if kind == "alert" {
             let alert = NSAlert()
@@ -360,6 +412,8 @@ final class WorkspaceChrome: NSView, WorkspaceContainer, WorkspaceProperties, Wo
             }
             return
         }
+        presentationFocus = focus
+        suppressDismiss = false
         let done = NSButton(title: "Done", target: self, action: #selector(dismissPresentation(_:)))
         done.keyEquivalent = "\u{1b}"
         let content = NSStackView(views: [body, done])
@@ -376,7 +430,6 @@ final class WorkspaceChrome: NSView, WorkspaceContainer, WorkspaceProperties, Wo
             bubble.contentViewController = controller
             bubble.behavior = .transient
             bubble.delegate = self
-            popoverFocus = focus
             popover = bubble
             bubble.show(relativeTo: sender.bounds, of: sender, preferredEdge: .minY)
         } else {
@@ -385,24 +438,51 @@ final class WorkspaceChrome: NSView, WorkspaceContainer, WorkspaceProperties, Wo
             panel.title = title ?? ""
             sheet = panel
             window.beginSheet(panel) { [weak self, weak panel] _ in
-                focus.restore()
                 guard let self, let panel, self.sheet === panel else { return }
                 self.sheet = nil
-                self.emit?("dismiss", NSNull())
+                self.finishedPresentation()
             }
         }
+        surface?.didPresent(body, from: self)
     }
 
-    @objc private func dismissPresentation(_ sender: Any?) {
+    @objc private func dismissPresentation(_ sender: NSButton) {
+        guard let window = body.window, sender.window === window, !suppressDismiss else { return }
+        if presented == true { emit?("dismiss", NSNull()) }
+        else { closePresentation(notify: true) }
+    }
+
+    private func closePresentation(notify: Bool) {
+        guard sheet != nil || popover != nil else { return }
+        if !notify { suppressDismiss = true }
+        surface?.didDismiss(body)
         if let sheet { sheet.sheetParent?.endSheet(sheet) }
         popover?.close()
+    }
+
+    func popoverShouldClose(_ popover: NSPopover) -> Bool {
+        guard popover === self.popover, presented == true, !suppressDismiss else { return true }
+        emit?("dismiss", NSNull())
+        return false
+    }
+
+    func popoverWillClose(_ notification: Notification) {
+        if let bubble = notification.object as? NSPopover, bubble === popover { surface?.didDismiss(body) }
     }
 
     func popoverDidClose(_ notification: Notification) {
         guard let bubble = notification.object as? NSPopover, bubble === popover else { return }
         popover = nil
-        popoverFocus?.restore()
-        popoverFocus = nil
-        emit?("dismiss", NSNull())
+        finishedPresentation()
+    }
+
+    private func finishedPresentation() {
+        surface?.didDismiss(body)
+        body.removeFromSuperview()
+        presentationFocus?.restore()
+        presentationFocus = nil
+        if !suppressDismiss { emit?("dismiss", NSNull()) }
+        // A false → true update may arrive during the native closing animation.
+        if presented == true { DispatchQueue.main.async { [weak self] in self?.reconcilePresentation() } }
     }
 }

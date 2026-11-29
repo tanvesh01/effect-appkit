@@ -40,7 +40,7 @@ final class WorkspaceChromeTests: XCTestCase {
         a.emit = { name, value in received.append("\(name):\(value)") }
         b.emit = a.emit
         XCTAssertTrue(try a.setWorkspaceProperty("commands", json: #"[{"id":"first","title":"First","key":"k"}]"#))
-        XCTAssertTrue(try b.setWorkspaceProperty("commands", json: #"[{"id":"second","title":"Second","key":"k"}]"#))
+        XCTAssertTrue(try b.setWorkspaceProperty("commands", json: #"[{"id":"second","title":"Second","key":"k","checked":true,"disabled":true}]"#))
         first.contentView = a
         second.contentView = b
         bringWorkspaceWindowForward(first)
@@ -50,6 +50,14 @@ final class WorkspaceChromeTests: XCTestCase {
         let secondCommands = try XCTUnwrap(menu.item(withTitle: "Commands")?.submenu)
         XCTAssertFalse(firstCommands === secondCommands)
         firstCommands.performActionForItem(at: 0) // A stale item must never target the inactive window.
+        secondCommands.update()
+        let disabled = try XCTUnwrap(secondCommands.item(at: 0))
+        XCTAssertFalse(disabled.isEnabled)
+        XCTAssertEqual(disabled.state, .on)
+        _ = try menu.performKeyEquivalent(with: shortcut(in: second))
+        XCTAssertEqual(received, ["action:first"])
+        XCTAssertTrue(try b.setWorkspaceProperty("commands", json: #"[{"id":"second","title":"Second","key":"k","checked":false}]"#))
+        XCTAssertEqual(menu.item(withTitle: "Commands")?.submenu?.item(at: 0)?.state, .off)
         XCTAssertTrue(try menu.performKeyEquivalent(with: shortcut(in: second)))
         XCTAssertEqual(received, ["action:first", "action:second"])
         second.contentView = NSView()

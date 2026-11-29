@@ -8,6 +8,7 @@ export type StackProps = { size: ViewSize; spacing: number; padding: number; ali
 export type TextStyle = { font?: "body" | "headline" | "title" | "caption" | "monospaced"; color?: "label" | "secondary" | "accent" | "red"; wrap?: boolean }
 export type CollectionRow = { readonly id: string; readonly title: string; readonly cells?: Readonly<Record<string, string>>; readonly children?: readonly CollectionRow[] }
 export type WorkspaceAction = { readonly id: string; readonly title: string; readonly symbol?: string; readonly key?: string }
+export type WorkspaceMenuAction = WorkspaceAction & { readonly checked?: boolean; readonly disabled?: boolean }
 export type InputModifiers = { shift: boolean; command: boolean; option: boolean; control: boolean }
 export type PointerInput = InputModifiers & { phase: "down" | "up" | "move" | "drag"; x: number; y: number; button: number; clicks: number }
 export type KeyInput = InputModifiers & { phase: "down" | "up"; characters: string; code: number; repeat: boolean }
@@ -34,11 +35,11 @@ export type WorkspaceTags<M> = {
   list: Leaf<M, Rows, Selection>
   table: Leaf<M, Rows & Columns, Selection>
   outline: Leaf<M, Rows & Columns, Selection>
-  desktop: Box<M, { title: string; toolbar: readonly WorkspaceAction[]; commands: readonly WorkspaceAction[]; contextMenu: readonly WorkspaceAction[]; windowAction: {id: string; action: "minimize" | "zoom" | "close"} }, Actions>
+  desktop: Box<M, { title: string; toolbar: readonly WorkspaceAction[]; commands: readonly WorkspaceMenuAction[]; contextMenu: readonly WorkspaceMenuAction[]; windowAction: {id: string; action: "minimize" | "zoom" | "close"} }, Actions>
   navigation: Box<M, { page: number }>
-  menuButton: Leaf<M, { title: string; items: readonly WorkspaceAction[] }, Actions>
-  popover: Box<M, { title: string }, Dismiss>
-  sheet: Box<M, { title: string }, Dismiss>
+  menuButton: Leaf<M, { title: string; items: readonly WorkspaceMenuAction[] }, Actions>
+  popover: Box<M, { title: string; presented: boolean }, Dismiss>
+  sheet: Box<M, { title: string; presented: boolean }, Dismiss>
   alert: Leaf<M, { title: string; message: string; detail: string; items: readonly WorkspaceAction[] }, Actions>
   inputArea: Box<M, { label: string; dragText: string }, {
     hover: boolean; pointer: PointerInput; key: KeyInput; resize: { width: number; height: number }; drop: { files: readonly string[]; text: string | null }

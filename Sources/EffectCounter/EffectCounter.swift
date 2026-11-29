@@ -41,7 +41,8 @@ private enum EffectCounter {
             let example = url.deletingPathExtension().lastPathComponent
             let isWorkspace = example == "workspace"
             let surface = try EffectAppKitView(script: String(contentsOf: url, encoding: .utf8),
-                                               registrations: example == "desktop" ? [] : [presetPicker, workspaceRegistration])
+                                               registrations: example == "desktop" ? [] : [presetPicker, workspaceRegistration],
+                                               services: isWorkspace ? [.clipboardWrite()] : [])
             let delegate = Delegate(surface: surface)
             app.delegate = delegate
             app.setActivationPolicy(.regular)

@@ -18,6 +18,7 @@ struct WorkspaceProps: Decodable {
     let tasks: [WorkspaceTask]
     let documents: [WorkspaceDocument]
     let documentID, section, filter, query: String
+    let addingTask, showCompleted, copyFailed: Bool
 
     var selectedDocument: WorkspaceDocument? { documents.first { $0.id == documentID } }
 
