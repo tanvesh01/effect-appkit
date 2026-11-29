@@ -157,6 +157,10 @@ final class ServiceTests: XCTestCase {
                     default: throw NativeServiceError(method) }
                 })
             }]
+        // The fresh process receives a launch URL before the window's router exists.
+        if childSuite != nil {
+            XCTAssertTrue(history.open(URL(string: "notebook://app/note/41")!))
+        }
         let bundle = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("dist/services.js")
         let view = try EffectAppKitView(script: String(contentsOf: bundle), services: services); defer { view.close() }
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 360, height: 180), styleMask: [.titled], backing: .buffered, defer: false)
@@ -164,7 +168,15 @@ final class ServiceTests: XCTestCase {
         func has(_ value: String) -> Bool { views(NSTextField.self, under: view).contains { $0.stringValue == value } }
         if childSuite != nil {
             // New OS process, new JS VM, server always fails: there is no in-memory way to see this value.
-            try await until { has("Failure: native inbox") }; XCTAssertEqual(server.chunks, 0); return
+            try await until { has("Failure: native inbox") }; XCTAssertEqual(server.chunks, 0)
+            XCTAssertTrue(has("Route: /note/41"))
+            XCTAssertFalse(history.canGoBack, "The launch URL is the first entry, not a push from home")
+            XCTAssertTrue(history.open(URL(string: "notebook://app/note/42")!))
+            try await until { has("Route: /note/42") }
+            history.goBack(nil)
+            try await until { has("Route: /note/41") }
+            XCTAssertFalse(history.canGoBack)
+            return
         }
         try await until { has("Failure: no summary") }
         NSApp.setActivationPolicy(.regular)

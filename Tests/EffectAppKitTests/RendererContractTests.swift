@@ -5,9 +5,9 @@ import XCTest
 
 @MainActor
 final class RendererContractTests: XCTestCase {
-    private func script() throws -> String {
+    private func script(_ name: String = "renderer") throws -> String {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        return try String(contentsOf: root.appendingPathComponent("dist/renderer.js"), encoding: .utf8)
+        return try String(contentsOf: root.appendingPathComponent("dist/\(name).js"), encoding: .utf8)
     }
 
     private func find<V: NSView>(_ view: NSView, _ condition: (V) -> Bool) -> V? {
@@ -20,6 +20,44 @@ final class RendererContractTests: XCTestCase {
         let deadline = ContinuousClock.now + .seconds(2)
         while !condition(), ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(5)) }
         XCTAssertTrue(condition(), file: file, line: line)
+    }
+
+    func testFocusedKeyedButtonMovesAndHandlesSpaceOnce() async throws {
+        _ = NSApplication.shared
+        let policy = NSApp.activationPolicy()
+        NSApp.setActivationPolicy(.regular)
+        defer { NSApp.setActivationPolicy(policy) }
+        let view = try EffectAppKitView(script: script("keyed-focus"))
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 360, height: 160), styleMask: [.titled], backing: .buffered, defer: false)
+        window.contentView = view
+        bringWorkspaceWindowForward(window)
+        defer { view.close(); window.orderOut(nil) }
+
+        try await waitFor { window.firstResponder is NSButton }
+        let row = try XCTUnwrap(find(view) { (s: NSStackView) in s.identifier?.rawValue == "buttons" })
+        let presses = try XCTUnwrap(find(view) { (f: NSTextField) in f.identifier?.rawValue == "presses" })
+        func displayedButtons() -> [NSButton] {
+            view.layoutSubtreeIfNeeded()
+            return row.arrangedSubviews.compactMap { $0 as? NSButton }.filter { !$0.visibleRect.isEmpty }
+                .sorted { $0.convert($0.bounds, to: row).midX < $1.convert($1.bounds, to: row).midX }
+        }
+        let initial = displayedButtons()
+        XCTAssertEqual(initial.map(\.title), ["A", "B", "C"])
+        let a = try XCTUnwrap(initial.first)
+        XCTAssertTrue(window.firstResponder === a)
+        try view.updateProps(["rotated": true])
+        try await waitFor { displayedButtons().map(\.title) == ["B", "C", "A"] }
+        XCTAssertTrue(displayedButtons().last === a)
+        XCTAssertTrue(window.firstResponder === a)
+        XCTAssertEqual(presses.stringValue, "")
+
+        for type in [NSEvent.EventType.keyDown, .keyUp] {
+            let space = try XCTUnwrap(NSEvent.keyEvent(with: type, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                windowNumber: window.windowNumber, context: nil, characters: " ", charactersIgnoringModifiers: " ", isARepeat: false, keyCode: 49))
+            window.sendEvent(space)
+        }
+        try await waitFor { !presses.stringValue.isEmpty }
+        XCTAssertEqual(presses.stringValue, "A")
     }
 
     func testParkedPagesPendingFallbackLivePropsCommandsAndWindow() async throws {

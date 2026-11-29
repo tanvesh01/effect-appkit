@@ -1,5 +1,13 @@
 # Effect UI → Effect AppKit: compatibility inventory
 
+## Focused keyed buttons (0.2.1 pin)
+
+Effect AppKit 0.2.1 pins Effect UI `dec1ca9f98b9ab7687cd962bf70e488607239fa3`. The [upstream focus test at the inspected main revision](https://github.com/Effect-TS/ui/blob/94271bbaf86296c35a92c40b19beb35766ccf4d7/packages/ui/test/html/BrowserHost.test.ts#L965-L979) expects a focused keyed item to keep its identity and focus when it moves. Only the shipped dependency pin was tested on Mac.
+
+**Broken on the unmodified adapter; fix verified on Mac in [draft PR #18](https://github.com/tanvesh01/effect-appkit/pull/18).** [Before](https://github.com/tanvesh01/effect-appkit/actions/runs/46181525576), A moved from first to last and retained its `NSButton`, but lost first responder. Space invoked no action. [After](https://github.com/tanvesh01/effect-appkit/actions/runs/46181692131), the same native test observed B/C/A, the original A as first responder, and exactly one A action from Space. This is a same-stack move, not removal or reparenting.
+
+## Historical 0.1.x inventory
+
 **Snapshot: 2026-11-28.** The shipped pair is Swift `EffectAppKit` **0.1.0** and npm `effect-appkit` **0.1.1** (a README-only patch). It embeds upstream **`82a1750`**, not an arbitrary `@effect/ui` release. This is a source-and-test-coverage audit, not a fresh runtime certification. An upstream test, the existence of a TypeScript method, and a successful interaction inside a hand-written SwiftUI leaf are not proof of an AppKit bridge feature.
 
 **Verdict:** Effect AppKit is a native host for the Effect UI component model with its **own** view vocabulary. It is neither an HTML interpreter nor an implementation of the upstream React Native Fabric host. Upstream [explicitly says to change the view elements, mount host, and platform effects when changing targets](https://ui.effect.website/#web-terminal-and-native). The same model/update logic can be valuable across hosts; the same view function is portable only if its vocabulary and effects are portable.

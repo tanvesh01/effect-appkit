@@ -106,8 +106,17 @@ jobs:
           elif [[ "$existing" != "$integrity" ]]; then
             echo 'npm already has different bytes for this version'; exit 1
           fi
-          # Only tag Swift once the exact package is visible publicly as latest.
-          npm view --prefer-online --registry "$registry" effect-appkit@latest version dist.integrity --json | jq -e --arg v "$VERSION" --arg hash "$integrity" '.version == $v and .["dist.integrity"] == $hash'
+          # npm can accept the upload before the public registry changes latest.
+          deadline=$((SECONDS + 900))
+          while true; do
+            if metadata=$(curl -fsSL --max-time 15 "$registry/effect-appkit") &&
+               jq -e --arg v "$VERSION" '.["dist-tags"].latest == $v' <<< "$metadata" >/dev/null; then
+              jq -e --arg v "$VERSION" --arg hash "$integrity" '.versions[$v].dist.integrity == $hash' <<< "$metadata" >/dev/null || { echo 'Public package has unexpected integrity'; exit 1; }
+              break
+            fi
+            (( SECONDS < deadline )) || { echo 'Timed out waiting for the published package to become latest'; exit 1; }
+            sleep 15
+          done
           if [[ -z "${target:-}" ]]; then
             gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$VERSION" -f sha="$GITHUB_SHA" > /dev/null
           fi

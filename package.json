@@ -24,7 +24,7 @@
     "bundle:inspector": "bun build Tests/inspector.ts --target=browser --format=iife --conditions=production --minify --outfile=dist/inspector.js",
     "bundle:form": "bun build src/form.ts --target=browser --format=iife --conditions=production --minify --outfile=dist/form.js",
     "demo:form": "bun run bundle:form && swift run EffectCounter dist/form.js",
-    "bundle:renderer": "bun build Tests/renderer.ts --target=browser --format=iife --conditions=production --minify --outfile=dist/renderer.js",
+    "bundle:renderer": "bun build Tests/renderer.ts Tests/keyed-focus.ts --target=browser --format=iife --conditions=production --minify --outdir=dist",
     "bundle:workspace": "bun build examples/kestrel/workspace.ts --target=browser --format=iife --conditions=production --minify --outfile=dist/workspace.js",
     "demo:workspace": "bun run bundle:workspace && swift run EffectCounter dist/workspace.js",
     "bundle:desktop": "bun build examples/kestrel/desktop.ts --target=browser --format=iife --conditions=production --minify --outfile=dist/desktop.js",
