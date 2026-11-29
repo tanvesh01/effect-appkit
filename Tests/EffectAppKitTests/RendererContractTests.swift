@@ -38,7 +38,9 @@ final class RendererContractTests: XCTestCase {
         let presses = try XCTUnwrap(find(view) { (f: NSTextField) in f.identifier?.rawValue == "presses" })
         func displayedButtons() -> [NSButton] {
             view.layoutSubtreeIfNeeded()
-            return row.arrangedSubviews.compactMap { $0 as? NSButton }.filter { !$0.visibleRect.isEmpty }
+            return row.arrangedSubviews.compactMap { child in
+                find(child) { (button: NSButton) in !button.visibleRect.isEmpty }
+            }
                 .sorted { $0.convert($0.bounds, to: row).midX < $1.convert($1.bounds, to: row).midX }
         }
         let initial = displayedButtons()
