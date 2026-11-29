@@ -97,6 +97,47 @@ final class FormTests: XCTestCase {
         try await wait("Escape shortcut reset the controlled field") { editor.string == "Ada" && status.stringValue == "Cancelled" }
     }
 
+    func testGlassFieldKeepsItsNativeEditorWhenItsStyleIsRemoved() throws {
+        _ = NSApplication.shared
+        let surface = try EffectAppKitView(script: """
+            const search = __akCreate('searchField', ''), code = __akCreate('secureField', ''), status = __akCreate('label', '');
+            for (const [node, id] of [[search, 'query'], [code, 'secret'], [status, 'result']]) {
+              __akAttribute(node, 'data-testid', id);
+              if (node !== status) __akSet(node, 'controlStyle', '"glass"');
+              __akInsert(__akRoot, node, null);
+            }
+            __akSet(search, 'value', 'notes');
+            __akListen(search, (payload, name) => {
+              if (name === 'submit') {
+                __akSet(status, 'value', payload);
+                __akSet(search, 'controlStyle', 'null');
+              }
+            });
+            """)
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 360, height: 200),
+                              styleMask: [.titled], backing: .buffered, defer: false)
+        defer { surface.close(); window.orderOut(nil) }
+        window.contentView = surface
+        window.makeKeyAndOrderFront(nil)
+        surface.layoutSubtreeIfNeeded()
+        let controls = views(surface)
+        let search = try XCTUnwrap(controls.first { $0.identifier?.rawValue == "query" } as? NSSearchField)
+        let code = try XCTUnwrap(controls.first { $0.identifier?.rawValue == "secret" } as? NSSecureTextField)
+        let result = try XCTUnwrap(controls.first { $0.identifier?.rawValue == "result" } as? NSTextField)
+        XCTAssertEqual(code.accessibilitySubrole(), .secureTextField)
+        XCTAssertFalse(search.isBezeled)
+        XCTAssertTrue(window.makeFirstResponder(search))
+        let editor = try XCTUnwrap(search.currentEditor() as? NSTextView)
+        editor.setSelectedRange(NSRange(location: 5, length: 0))
+        editor.insertText("!", replacementRange: editor.selectedRange())
+        XCTAssertFalse(search.cancelButtonBounds.isEmpty)
+        editor.keyDown(with: try key(window, "\r", 36))
+        XCTAssertEqual(result.stringValue, "notes!")
+        XCTAssertEqual(search.isBezeled, NSSearchField().isBezeled)
+        XCTAssertTrue(window.firstResponder === editor)
+        XCTAssertEqual(editor.selectedRange(), NSRange(location: 6, length: 0))
+    }
+
     func testNativeTabLoopRolesSearchSecureAndMultiline() async throws {
         let (window, surface) = try mount()
         defer { surface.close(); window.orderOut(nil) }

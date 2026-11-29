@@ -1,6 +1,6 @@
 import * as Query from "@effect/ui/Query"
 import * as Router from "@effect/ui/Router"
-import { Cause, Context, Effect, Layer, Queue, Result, Stream } from "effect"
+import { Cause, Context, Effect, Layer, Option, Queue, Result, Stream } from "effect"
 import * as Base64 from "effect/encoding/Base64"
 import * as KeyValueStore from "effect/persistence/KeyValueStore"
 
@@ -44,6 +44,34 @@ export const nativeStream = (name: string, method: string, input: unknown = null
       else if (!Queue.offerUnsafe(queue, JSON.parse(data))) fail("consumer exceeded native stream buffer")
     }), catch: cause => new NativeServiceError(name, method, cause)
   }), stop => Effect.sync(stop)), { bufferSize: 64 })
+
+/** A read-only, single-consumer grant from this surface's picker or fileDrop event; never a path. */
+export interface UserFile { readonly token: string; readonly name: string }
+
+const fileReply = <A>(method: "pick" | "next", input: unknown, decode: (value: unknown) => A) =>
+  nativeStream("userFiles", method, input).pipe(Stream.runHead, Effect.flatMap(reply => Effect.try({
+    try: () => decode(Option.getOrThrow(reply)),
+    catch: cause => new NativeServiceError("userFiles", method, cause)
+  })))
+
+/** Ask the owning window for one local file. Dismissing its panel returns null. */
+export const pickUserFile = () => fileReply("pick", null, (value): UserFile | null => {
+  if (value === null) return null
+  if (typeof value === "object" && "token" in value && typeof value.token === "string" &&
+    "name" in value && typeof value.name === "string") return { token: value.token, name: value.name }
+  throw new Error("Invalid file grant")
+})
+
+/** Revoke an unused grant. Releasing a grant twice is harmless. */
+export const releaseUserFile = (file: UserFile) => nativeCall("userFiles", "release", file.token).pipe(Effect.asVoid)
+
+/** Consume the grant in chunks of at most 64 KiB; EOF, failure and interruption revoke access. */
+export const readUserFile = (file: UserFile) => Stream.unfold(undefined, () =>
+  fileReply("next", file.token, value => {
+    if (typeof value !== "string") throw new Error("Invalid file chunk")
+    return value.length ? [Result.getOrThrow(Base64.decode(value)), undefined] as const : undefined
+  })
+).pipe(Stream.ensuring(releaseUserFile(file).pipe(Effect.ignore)))
 
 export const keyValueStoreLayer = Layer.sync(KeyValueStore.KeyValueStore)(() => {
   const kv = <A>(method: string, input: unknown = null) => Effect.try({

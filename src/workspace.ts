@@ -1,11 +1,12 @@
 import * as View from "@effect/ui/View"
 import type * as Renderer from "@effect/ui/Renderer"
 import type { NativeNode } from "./appkit.js"
+import type { UserFile } from "./services.js"
 
 /** Sizes are AppKit points, not pixels. Omitted constraints are removed. */
 export type ViewSize = { width?: number; height?: number; minWidth?: number; minHeight?: number }
 export type StackProps = { size: ViewSize; spacing: number; padding: number; alignment: "leading" | "center" | "trailing" | "fill" }
-export type TextStyle = { font?: "body" | "headline" | "title" | "caption" | "monospaced"; color?: "label" | "secondary" | "accent" | "red"; wrap?: boolean }
+export type TextStyle = { font?: "body" | "headline" | "title" | "caption" | "monospaced" | "display" | "eyebrow"; color?: "label" | "secondary" | "accent" | "red"; wrap?: boolean }
 export type CollectionRow = { readonly id: string; readonly title: string; readonly cells?: Readonly<Record<string, string>>; readonly children?: readonly CollectionRow[] }
 export type WorkspaceAction = { readonly id: string; readonly title: string; readonly symbol?: string; readonly key?: string }
 export type InputModifiers = { shift: boolean; command: boolean; option: boolean; control: boolean }
@@ -30,23 +31,26 @@ export type WorkspaceTags<M> = {
   split: Box<M, { axis: "horizontal" | "vertical" }>
   scroll: Box<M, {}, { scroll: { x: number; y: number } }>
   material: Box<M, { material: "sidebar" | "content" | "header" | "popover" }>
+  glass: Box<M, {}>
   image: Leaf<M, { source: ({ symbol: string } | { fileURL: string }) & { description: string } }>
   list: Leaf<M, Rows, Selection>
   table: Leaf<M, Rows & Columns, Selection>
   outline: Leaf<M, Rows & Columns, Selection>
   desktop: Box<M, { title: string; toolbar: readonly WorkspaceAction[]; commands: readonly WorkspaceAction[]; contextMenu: readonly WorkspaceAction[]; windowAction: {id: string; action: "minimize" | "zoom" | "close"} }, Actions>
   navigation: Box<M, { page: number }>
-  menuButton: Leaf<M, { title: string; items: readonly WorkspaceAction[] }, Actions>
+  menuButton: Leaf<M, { title: string; items: readonly WorkspaceAction[]; controlStyle: "glass" }, Actions>
   popover: Box<M, { title: string }, Dismiss>
-  sheet: Box<M, { title: string }, Dismiss>
+  sheet: Box<M, { title: string; controlStyle: "glass" | "glassProminent" }, Dismiss>
   alert: Leaf<M, { title: string; message: string; detail: string; items: readonly WorkspaceAction[] }, Actions>
   inputArea: Box<M, { label: string; dragText: string }, {
     hover: boolean; pointer: PointerInput; key: KeyInput; resize: { width: number; height: number }; drop: { files: readonly string[]; text: string | null }
+    fileDrop: UserFile
   }>
 }
 export const workspaceTags = {
   grid: new View.ContainerBuilder("grid"), split: new View.ContainerBuilder("split"), scroll: new View.ContainerBuilder("scroll"),
   material: new View.ContainerBuilder("material"), image: new View.ElementBuilder("image"),
+  glass: new View.ContainerBuilder("glass"),
   list: new View.ElementBuilder("list"), table: new View.ElementBuilder("table"), outline: new View.ElementBuilder("outline"),
   desktop: new View.ContainerBuilder("desktop"), navigation: new View.ContainerBuilder("navigation"), menuButton: new View.ElementBuilder("menuButton"),
   popover: new View.ContainerBuilder("popover"), sheet: new View.ContainerBuilder("sheet"), alert: new View.ElementBuilder("alert"),
@@ -61,7 +65,7 @@ export function workspaceProp(kind: string, key: string) {
 }
 const events: Partial<Record<Tag, readonly string[]>> = {
   list: ["select"], table: ["select"], outline: ["select"], desktop: ["action"], menuButton: ["action"],
-  popover: ["dismiss"], sheet: ["dismiss"], alert: ["action"], scroll: ["scroll"], inputArea: ["pointer", "key", "hover", "resize", "drop"]
+  popover: ["dismiss"], sheet: ["dismiss"], alert: ["action"], scroll: ["scroll"], inputArea: ["pointer", "key", "hover", "resize", "drop", "fileDrop"]
 }
 export interface WorkspaceBridge {
   __akWorkspaceEvents(node: NativeNode, names: string, callback: ((name: string, value: unknown) => void) | null): void

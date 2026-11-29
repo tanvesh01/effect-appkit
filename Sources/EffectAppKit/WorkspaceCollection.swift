@@ -48,7 +48,11 @@ final class WorkspaceCollection: NSScrollView, WorkspaceEventSource, WorkspacePr
         table.allowsColumnReordering = false
         table.usesAlternatingRowBackgroundColors = kind == "table"
         table.autoresizingMask = [.width]
-        if kind != "table" { table.headerView = nil }
+        if kind != "table" {
+            table.headerView = nil
+            table.backgroundColor = .clear
+            drawsBackground = false
+        }
         if let outline {
             outline.dataSource = self
             outline.delegate = self

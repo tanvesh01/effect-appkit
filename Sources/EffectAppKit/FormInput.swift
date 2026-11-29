@@ -63,7 +63,7 @@ final class FormInput: NSObject, NSTextFieldDelegate, NSTextViewDelegate, NSSear
             control.usesSingleLineMode = true
             if kind == "secureField" { control.setAccessibilitySubrole(.secureTextField) }
             if kind == "searchField" { control.setAccessibilitySubrole(.searchField) }
-            view = control; responder = control; field = control; area = nil
+            view = ControlGlass(control); responder = control; field = control; area = nil
         }
         super.init()
         view.widthAnchor.constraint(greaterThanOrEqualToConstant: 210).isActive = true

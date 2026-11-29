@@ -73,6 +73,7 @@ final class WorkspaceChromeTests: XCTestCase {
         XCTAssertTrue(try desktop.setWorkspaceProperty("toolbar", json: actions))
         XCTAssertTrue(try desktop.setWorkspaceProperty("contextMenu", json: actions))
         XCTAssertTrue(try menuButton.setWorkspaceProperty("title", json: #""Tools""#))
+        XCTAssertTrue(try menuButton.setWorkspaceProperty("controlStyle", json: #""glass""#))
         XCTAssertTrue(try menuButton.setWorkspaceProperty("items", json: actions))
         var received: [String] = []
         desktop.emit = { name, value in received.append("desktop:\(name):\(value)") }
@@ -84,7 +85,7 @@ final class WorkspaceChromeTests: XCTestCase {
         XCTAssertEqual(item.label, "Build")
         XCTAssertTrue(NSApp.sendAction(try XCTUnwrap(item.action), to: item.target, from: item))
         try XCTUnwrap(desktop.menu).performActionForItem(at: 0)
-        let button = try XCTUnwrap(menuButton.subviews.first as? NSPopUpButton)
+        let button = try XCTUnwrap(menuButton.styledTrigger as? NSPopUpButton)
         let menu = try XCTUnwrap(button.menu)
         XCTAssertEqual(menu.item(at: 0)?.title, "Tools")
         menu.performActionForItem(at: 1)
@@ -153,6 +154,7 @@ final class WorkspaceChromeTests: XCTestCase {
             let child = NSTextField(string: "Editable content")
             try chrome.insertWorkspaceChild(child, before: nil)
             XCTAssertTrue(try chrome.setWorkspaceProperty("title", json: #""Show""#))
+            if kind == "sheet" { XCTAssertTrue(try chrome.setWorkspaceProperty("controlStyle", json: #""glassProminent""#)) }
             window.makeKeyAndOrderFront(nil)
             XCTAssertTrue(window.makeFirstResponder(prior))
             let didDismiss = expectation(description: "\(kind) dismissed")

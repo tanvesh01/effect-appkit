@@ -62,6 +62,7 @@ final class WorkspaceChrome: NSView, WorkspaceContainer, WorkspaceProperties, Wo
     private weak var fallbackMenu: NSMenu?
 
     private var trigger: NSButton?
+    var styledTrigger: NSButton? { kind == "sheet" || kind == "menuButton" ? trigger : nil }
     private var sheet: NSWindow?
     private var popover: NSPopover?
     private var popoverFocus: PresentationFocus?
@@ -79,11 +80,12 @@ final class WorkspaceChrome: NSView, WorkspaceContainer, WorkspaceProperties, Wo
             let button = NSPopUpButton(frame: .zero, pullsDown: true)
             trigger = button
             refreshMenuButton()
-            pin(button)
+            pin(ControlGlass(button))
         default:
-            let button = NSButton(title: "", target: self, action: #selector(present(_:)))
+            let button = kind == "sheet" ? GlassPushButton(title: "", target: self, action: #selector(present(_:)))
+                : NSButton(title: "", target: self, action: #selector(present(_:)))
             trigger = button
-            pin(button)
+            pin(kind == "sheet" ? ControlGlass(button) : button)
         }
     }
 
@@ -147,6 +149,8 @@ final class WorkspaceChrome: NSView, WorkspaceContainer, WorkspaceProperties, Wo
         case ("popover", "title"), ("sheet", "title"), ("alert", "title"), ("menuButton", "title"):
             title = try decode(String.self)
             if kind == "menuButton" { refreshMenuButton() } else { trigger?.title = title ?? "" }
+        case ("sheet", "controlStyle"), ("menuButton", "controlStyle"):
+            try (trigger?.superview as? ControlGlass)?.apply(json)
         case ("desktop", "toolbar"):
             let actions = try decode([ChromeAction].self) ?? []
             if actions != toolbarActions {

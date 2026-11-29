@@ -148,7 +148,7 @@ final class ServiceTests: XCTestCase {
         let server = try CatalogServer(); defer { server.close() }
         try await until { server.ready }
         let connectivity = AppKitConnectivity(networkEnabled: false)
-        let history = AppKitNavigation(scheme: "notebook", host: "app")
+        let history = AppKitNavigation(initialPath: "/note/23", scheme: "notebook", host: "app")
         let services: [NativeAppService] = [history.service(), connectivity.service(), .keyValueStore(namespace: "notebook", defaults: defaults),
             .visibility(),
             .http(allowedOrigins: [server.url]), NativeAppService("catalog") {
@@ -187,7 +187,8 @@ final class ServiceTests: XCTestCase {
         server.available = true; connectivity.networkEnabled = true
         try await until("requests=\(server.requests) chunks=\(server.chunks) labels=\(views(NSTextField.self, under: view).map { $0.stringValue })") { has("Success: native inbox") }
         XCTAssertGreaterThanOrEqual(server.chunks, 2)
-        XCTAssertTrue(has("Route: /"))
+        // Startup props read the restored route from the same scoped Router that handles later pushes.
+        XCTAssertTrue(has("Route: /note/23"))
         let button = try XCTUnwrap(views(NSButton.self, under: view).first { $0.title == "Open first note" }); button.performClick(nil)
         try await until { has("Route: /note/1") }; XCTAssertEqual(history.currentURL, "/note/1")
         XCTAssertFalse(history.open(URL(string: "notebook://another-host/note/7")!))
@@ -211,6 +212,9 @@ final class ServiceTests: XCTestCase {
         try await until { server.peerCancelled } // The peer sees interruption while the surface is still alive.
         XCTAssertTrue(has("Route: /note/7"))
         view.close() // Flush QueryPersistence before tearing down the KVS capability.
+        // With the root scope closed, opening a URL resets this history instead of sending to a stale listener.
+        XCTAssertTrue(history.open(URL(string: "notebook://app/note/42")!))
+        XCTAssertEqual(history.currentURL, "/note/42"); XCTAssertFalse(history.canGoBack)
         let child = Process(), pipe = Pipe(); child.executableURL = URL(fileURLWithPath: "/usr/bin/xcrun")
         child.arguments = ["xctest", "-XCTest", "EffectAppKitTests.ServiceTests/testQueryReconnectWindowHistoryAndFreshProcessRestore", Bundle(for: Self.self).bundlePath]
         child.environment = ProcessInfo.processInfo.environment.merging([envKey: suite]) { _, new in new }

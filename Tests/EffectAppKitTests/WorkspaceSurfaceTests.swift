@@ -74,6 +74,25 @@ final class WorkspaceSurfaceTests: XCTestCase {
         XCTAssertEqual(notes.selectedRow, 1)
     }
 
+    @MainActor func testScrollToOffsetWithoutMountedDestination() throws {
+        _ = NSApplication.shared
+        let surface = try EffectAppKitView(script: """
+            const scroll = __akCreate('scroll', ''), spacer = __akCreate('stack', ''), jump = __akCreate('button', '');
+            __akSet(scroll, 'size', '{"width":200,"height":80}');
+            __akSet(spacer, 'size', '{"height":100000}');
+            __akInsert(scroll, spacer, null);
+            __akInsert(__akRoot, scroll, null);
+            __akInsert(__akRoot, jump, null);
+            __akListen(jump, () => __akScrollTo(scroll, 0, 50000));
+            """)
+        let w = window(surface)
+        defer { surface.close(); w.close() }
+        let scroll = try XCTUnwrap(find(NSScrollView.self, in: surface))
+        XCTAssertEqual(scroll.contentView.bounds.minY, 0)
+        try XCTUnwrap(find(NSButton.self, in: surface)).performClick(nil)
+        XCTAssertEqual(scroll.contentView.bounds.minY, 50_000, accuracy: 0.5)
+    }
+
     @MainActor func testAppKitEventsReachJSCAndScrollDocumentHasARealViewport() async throws {
         _ = NSApplication.shared
         let policy = NSApp.activationPolicy()

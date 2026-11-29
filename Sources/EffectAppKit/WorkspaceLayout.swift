@@ -59,6 +59,7 @@ private func decode<T: Decodable>(_ type: T.Type, _ json: String) throws -> T? {
         case "split": let split = WorkspaceSplit(); split.isVertical = true; split.dividerStyle = .thin; return split
         case "scroll": return WorkspaceScroll()
         case "material": return WorkspaceMaterial()
+        case "glass": return WorkspaceGlass()
         case "image": return WorkspaceImage()
         case "inputArea": return WorkspaceInputArea()
         case "list", "table", "outline": return WorkspaceCollection(kind: kind)
@@ -87,7 +88,7 @@ private func decode<T: Decodable>(_ type: T.Type, _ json: String) throws -> T? {
 
     private struct Size: Decodable { let width, height, minWidth, minHeight: CGFloat? }
     private struct Style: Decodable {
-        enum Font: String, Decodable { case body, headline, title, caption, monospaced }
+        enum Font: String, Decodable { case body, headline, title, caption, monospaced, display, eyebrow }
         enum Color: String, Decodable { case label, secondary, accent, red }
         let font: Font?; let color: Color?; let wrap: Bool?
     }
@@ -114,6 +115,10 @@ private func decode<T: Decodable>(_ type: T.Type, _ json: String) throws -> T? {
 
     static func set(_ key: String, json: String, view: NSView) throws -> Bool {
         if let props = view as? WorkspaceProperties, try props.setWorkspaceProperty(key, json: json) { return true }
+        if key == "controlStyle", let shell = view as? ControlGlass {
+            try shell.apply(json)
+            return true
+        }
         if let stack = view as? WorkspaceStack {
             switch key {
             case "spacing", "padding":
@@ -149,6 +154,10 @@ private func decode<T: Decodable>(_ type: T.Type, _ json: String) throws -> T? {
             case .title: label.font = .preferredFont(forTextStyle: .title1)
             case .caption: label.font = .preferredFont(forTextStyle: .caption1)
             case .monospaced: label.font = .monospacedSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
+            case .display:
+                let base = NSFont.systemFont(ofSize: 48, weight: .semibold)
+                label.font = base.fontDescriptor.withDesign(.rounded).flatMap { NSFont(descriptor: $0, size: 48) } ?? base
+            case .eyebrow: label.font = .systemFont(ofSize: NSFont.smallSystemFontSize, weight: .semibold)
             }
             switch style?.color ?? .label {
             case .label: label.textColor = .labelColor
@@ -251,8 +260,9 @@ private final class TopClip: NSClipView { override var isFlipped: Bool { true } 
     var emit: ((String, Any) -> Void)?
     override init(frame: NSRect) {
         super.init(frame: frame)
-        hasVerticalScroller = true; drawsBackground = false
+        hasVerticalScroller = true
         contentView = TopClip()
+        drawsBackground = false
         contentStack.orientation = .vertical; contentStack.alignment = .leading; contentStack.fillCrossAxis = true
         contentStack.setHuggingPriority(.required, for: .vertical)
         contentStack.translatesAutoresizingMaskIntoConstraints = false
@@ -289,6 +299,37 @@ private final class TopClip: NSClipView { override var isFlipped: Bool { true } 
         }
         return true
     }
+}
+
+@MainActor private final class WorkspaceGlass: NSView, StackContainer {
+    let contentStack = WorkspaceStack()
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        contentStack.orientation = .vertical
+        contentStack.alignment = .leading
+        contentStack.fillCrossAxis = true
+        #if compiler(>=6.2)
+        if #available(macOS 26, *) {
+            let glass = NSGlassEffectView()
+            glass.cornerRadius = 18
+            glass.contentView = contentStack
+            WorkspaceLayout.pin(glass, to: self)
+            contentStack.translatesAutoresizingMaskIntoConstraints = false
+            NSLayoutConstraint.activate([contentStack.widthAnchor.constraint(equalTo: glass.widthAnchor),
+                                         contentStack.heightAnchor.constraint(equalTo: glass.heightAnchor)])
+            return
+        }
+        #endif
+        let panel = NSVisualEffectView()
+        panel.material = .contentBackground
+        panel.blendingMode = .withinWindow
+        panel.wantsLayer = true
+        panel.layer?.cornerRadius = 18
+        panel.layer?.masksToBounds = true
+        WorkspaceLayout.pin(panel, to: self)
+        WorkspaceLayout.pin(contentStack, to: panel)
+    }
+    required init?(coder: NSCoder) { nil }
 }
 
 @MainActor private final class WorkspaceImage: NSImageView, WorkspaceProperties {
