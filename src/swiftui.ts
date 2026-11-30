@@ -2,9 +2,11 @@ import "./runtime.js"
 import * as Component from "@effect/ui/Component"
 import * as Renderer from "@effect/ui/Renderer"
 import * as View from "@effect/ui/View"
+import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
+import * as Fiber from "effect/Fiber"
 import * as Scope from "effect/Scope"
 
 /** JavaScriptCore exports native objects, not indexes into a node registry. */
@@ -22,6 +24,7 @@ export interface Bridge {
   __suInsert(parent: NativeNode, node: NativeNode, before: NativeNode | null): void
   __suRemove(node: NativeNode): void
   __suSet(node: NativeNode, key: string, value: string): void
+  __suOnClose?(release: () => Promise<void>): () => void
   __suListen(node: NativeNode, callback: ((payload?: boolean | number | string) => void) | null): void
 }
 
@@ -300,42 +303,70 @@ export function makeHost(bridge: Bridge): Renderer.Host<NativeNode> {
   }
 }
 
-/** Closing the caller's Effect Scope unmounts its views and releases their targets. */
-export function mount<Name extends string, Props, Model, Msg, Events, R>(
+function renderRoot<Name extends string, Props, Model, Msg, Events, R>(
   bridge: Bridge,
   root: Component.Members<Name, Props, Model, Msg, Events, R, Elements, any>,
   props: NoInfer<Props>
 ) {
-  return Renderer.mount(root, props, bridge.__suRoot).pipe(
+  return Renderer.mount(root, props, bridge.__suRoot, {
+    fallback: (failure, h) => h.label.prop("value",
+      `EffectSwiftUI: ${root.definition.name} failed\n${String(Cause.squash(failure.cause))}`)
+  }).pipe(
     Effect.provideService(Renderer.Renderer, { host: makeHost(bridge) }),
     Effect.provideService(SwiftUI, bridge)
   )
 }
 
+/** The caller's scope or the native surface can end this mount, but neither owns the other's resources. */
+export function mount<Name extends string, Props, Model, Msg, Events, R>(
+  bridge: Bridge,
+  root: Component.Members<Name, Props, Model, Msg, Events, R, Elements, any>,
+  props: NoInfer<Props>
+) {
+  const tree = renderRoot(bridge, root, props)
+  const onClose = bridge.__suOnClose
+  if (!onClose) return tree
+  return Effect.gen(function*() {
+    const scope = Scope.makeUnsafe()
+    let reason: Exit.Exit<unknown, unknown> = Exit.void
+    // Closing an already-closing Scope is a no-op. Both owners must join the first release.
+    const release = yield* Effect.cached(Effect.suspend(() => Scope.close(scope, reason)))
+    yield* Effect.acquireRelease(
+      Effect.sync(() => onClose(() => Effect.runPromise(release))),
+      (unsubscribe, exit) => {
+        reason = exit
+        return Effect.ensuring(release, Effect.sync(unsubscribe))
+      }
+    )
+    return yield* Scope.provide(tree, scope)
+  })
+}
+
 /**
  * Mounts a root in the current EffectSwiftUISurface and replaces its previous root.
- * The view calls the returned unmount function on close; callers can also stop early.
+ * The returned stop function resolves after the root's scoped resources have been released.
  * Provide application-specific services on the component or use scoped `mount`.
  */
 export function start<Name extends string, Props, Model, Msg, Events>(
   root: Component.Members<Name, Props, Model, Msg, Events, SwiftUI | Renderer.Renderer | Scope.Scope, Elements, any>,
   props: NoInfer<Props>
-): () => void {
-  const bridge = globalThis as typeof globalThis & Bridge & { __suUnmount?: () => void }
+): () => Promise<void> {
+  const bridge = globalThis as typeof globalThis & Bridge & { __suUnmount?: () => Promise<void> | void }
   if (!bridge.__suRoot) throw new Error("effect-swiftui: start() requires an EffectSwiftUISurface")
-  bridge.__suUnmount?.()
-  const scope = Scope.makeUnsafe()
-  const unmount = () => {
-    if (bridge.__suUnmount !== unmount) return
-    delete bridge.__suUnmount
-    Effect.runSync(Scope.close(scope, Exit.void))
-  }
+  const previous = bridge.__suUnmount?.()
+  const lifetime = Effect.scoped(Effect.andThen(renderRoot(bridge, root, props), Effect.never))
+  // Even a replacement cancelled before it mounts must wait for its predecessor's release.
+  const fiber = Effect.runFork(previous === undefined ? lifetime :
+    Effect.andThen(Effect.uninterruptible(Effect.promise(() => previous)), lifetime))
+  const exit = fiber.pollUnsafe()
+  if (exit?._tag === "Failure") throw Cause.squash(exit.cause)
+  fiber.addObserver(exit => {
+    if (exit._tag === "Failure" && !Cause.hasInterruptsOnly(exit.cause)) console.error(Cause.pretty(exit.cause))
+  })
+  let closing: Promise<void> | undefined
+  const unmount = () => closing ??= Effect.runPromise(Fiber.interrupt(fiber)).finally(() => {
+    if (bridge.__suUnmount === unmount) delete bridge.__suUnmount
+  })
   bridge.__suUnmount = unmount
-  try {
-    Effect.runSync(mount(bridge, root, props).pipe(Scope.provide(scope)))
-  } catch (error) {
-    unmount()
-    throw error
-  }
   return unmount
 }

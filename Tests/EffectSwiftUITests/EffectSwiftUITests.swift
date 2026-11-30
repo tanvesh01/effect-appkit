@@ -8,12 +8,16 @@ final class EffectSwiftUITests: XCTestCase {
         return try String(contentsOf: directory.appendingPathComponent("dist/\(name).js"), encoding: .utf8)
     }
 
-    private func child(_ kind: String, in node: NativeNode) -> NativeNode? {
-        if node.kind == kind { return node }
+    private func find(in node: NativeNode, where matches: (NativeNode) -> Bool) -> NativeNode? {
+        if matches(node) { return node }
         for element in node.children {
-            if let found = child(kind, in: element) { return found }
+            if let found = find(in: element, where: matches) { return found }
         }
         return nil
+    }
+
+    private func child(_ kind: String, text: String? = nil, in node: NativeNode) -> NativeNode? {
+        find(in: node) { $0.kind == kind && (text == nil || $0.text == text) }
     }
 
     private func settle(_ condition: () -> Bool, file: StaticString = #filePath, line: UInt = #line) async throws {
@@ -71,5 +75,73 @@ final class EffectSwiftUITests: XCTestCase {
         runtime.close()
         XCTAssertEqual(label.text, "1")
         XCTAssertTrue(runtime.root.children.isEmpty)
+    }
+
+    func testCloseFinishesTimerBackedCommandReleaseOnceAfterOwnerDropsRuntime() async throws {
+        var runtime: EffectSwiftUIRuntime? = try EffectSwiftUIRuntime(script: fixture("lifetime"))
+        let disposed = { [weak runtime] in runtime == nil }
+        let root = try XCTUnwrap(runtime?.root)
+        XCTAssertNotNil(child("button", text: "Replace root (previous: none)", in: root))
+        let trace = try XCTUnwrap(child("label", in: root))
+        try await settle { trace.text == "acquire 1" }
+
+        runtime?.close()
+        runtime?.close()
+        runtime = nil
+
+        try await settle { trace.text == "acquire 1, release 1" && root.children.isEmpty && disposed() }
+    }
+
+    func testCloseDisposesScopedMountWithoutClosingUnrelatedCallerResources() async throws {
+        let script = try "globalThis.callerOwnedScope = true;\n" + fixture("lifetime")
+        let runtime = try EffectSwiftUIRuntime(script: script)
+        let trace = try XCTUnwrap(child("label", in: runtime.root))
+        try await settle { trace.text == "acquire caller, acquire 1" }
+
+        var traceAtDisposal: String?
+        runtime.close {
+            traceAtDisposal = trace.text
+            XCTAssertTrue(runtime.root.children.isEmpty)
+        }
+        try await settle { traceAtDisposal != nil }
+        XCTAssertEqual(traceAtDisposal, "acquire caller, acquire 1, release 1")
+    }
+
+    func testReplacingRootInSameContextWaitsForPreviousCommandRelease() async throws {
+        let runtime = try EffectSwiftUIRuntime(script: fixture("lifetime"))
+        defer { runtime.close() }
+        let trace = try XCTUnwrap(child("label", in: runtime.root))
+        let replace = try XCTUnwrap(child("button", in: runtime.root))
+        try await settle { trace.text == "acquire 1" }
+        replace.press()
+
+        try await settle { self.child("button", text: "Replace root (previous: acquire 1, release 1)", in: runtime.root) != nil }
+        try await settle { trace.text == "acquire 1, release 1, acquire 2" }
+        runtime.close()
+        try await settle { trace.text == "acquire 1, release 1, acquire 2, release 2" && runtime.root.children.isEmpty }
+    }
+
+    func testUnhandledRootCommandDisplaysDiagnosticInsteadOfBlankSurface() async throws {
+        let runtime = try EffectSwiftUIRuntime(script: fixture("failures"))
+        defer { runtime.close() }
+        try XCTUnwrap(child("button", text: "Fail root", in: runtime.root)).press()
+        try await settle { self.find(in: runtime.root) { $0.text.contains("root command failed") } != nil }
+        XCTAssertNotNil(find(in: runtime.root) { $0.text.contains("EffectSwiftUI") })
+        XCTAssertNil(child("button", in: runtime.root))
+    }
+
+    func testMatchedErrorAndFailedChildLeaveParentInteractive() async throws {
+        let runtime = try EffectSwiftUIRuntime(script: fixture("failures"))
+        defer { runtime.close() }
+        try XCTUnwrap(child("button", text: "Try save", in: runtime.root)).press()
+        try await settle { self.child("label", text: "Save failed: offline", in: runtime.root) != nil }
+        try XCTUnwrap(child("button", text: "Count: 0", in: runtime.root)).press()
+        try await settle { self.child("button", text: "Count: 1", in: runtime.root) != nil }
+
+        try XCTUnwrap(child("button", text: "Fail child", in: runtime.root)).press()
+        try await settle { self.child("label", text: "Child unavailable", in: runtime.root) != nil }
+        XCTAssertNil(child("button", text: "Fail child", in: runtime.root))
+        try XCTUnwrap(child("button", text: "Count: 1", in: runtime.root)).press()
+        try await settle { self.child("button", text: "Count: 2", in: runtime.root) != nil }
     }
 }

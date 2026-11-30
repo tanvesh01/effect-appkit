@@ -29,13 +29,15 @@ final class NativeNode: NSObject, EffectSwiftUINodeExport {
     func press() { runtime?.send(self, []) }
 
     func change(checked: Bool) {
+        guard let runtime, runtime.acceptsInput else { return }
         self.checked = checked
-        runtime?.send(self, [checked])
+        runtime.send(self, [checked])
     }
 
     func change(value: Double) {
+        guard let runtime, runtime.acceptsInput else { return }
         self.value = value
-        runtime?.send(self, [value])
+        runtime.send(self, [value])
     }
 
     func applyFocusRequest(_ setFocused: (Bool) -> Void) {
@@ -54,8 +56,9 @@ final class NativeNode: NSObject, EffectSwiftUINodeExport {
     }
 }
 
-private struct ScriptFailure: LocalizedError {
+struct ScriptFailure: LocalizedError {
     let message: String
+    weak var closingRuntime: EffectSwiftUIRuntime?
     var errorDescription: String? { message }
 }
 
@@ -69,6 +72,11 @@ final class EffectSwiftUIRuntime {
     let root = NativeNode("root")
     fileprivate weak var pendingFocus: NativeNode?
     private var context: JSContext?
+    private var closeSurface: JSValue?
+    // A disappearing surface or throwing initializer can drop the last external owner.
+    private var closingOwner: EffectSwiftUIRuntime?
+    private var closeCompletions: [() -> Void] = []
+    fileprivate var acceptsInput: Bool { context != nil && closingOwner == nil }
     private var lastException: String?
     // A JSValue retains its context; never put callbacks on nodes exported into that context.
     private var listeners: [NativeNode: JSValue] = [:]
@@ -93,20 +101,29 @@ final class EffectSwiftUIRuntime {
             NSLog("EffectSwiftUI: %@", message)
         }
         installBridge(in: context, registrations: byName)
-        context.evaluateScript(Self.bootstrap)
+        closeSurface = context.evaluateScript(Self.bootstrap)
         if lastException == nil { context.evaluateScript(script) }
         if let lastException {
             close()
-            throw ScriptFailure(message: lastException)
+            throw ScriptFailure(message: lastException, closingRuntime: self)
         }
     }
 
-    func close() {
-        guard let context else { return }
-        self.context = nil // Consume ownership before the finalizer can reenter.
-        if let unmount = context.objectForKeyedSubscript("__suUnmount"), !unmount.isUndefined, !unmount.isNull {
-            unmount.call(withArguments: [])
+    func close(completion: (() -> Void)? = nil) {
+        guard context != nil else { completion?(); return }
+        if let completion { closeCompletions.append(completion) }
+        guard closingOwner == nil else { return }
+        closingOwner = self
+        if let pending = closeSurface?.call(withArguments: []), pending.isObject {
+            let done: @convention(block) () -> Void = { [weak self] in self?.dispose() }
+            pending.invokeMethod("then", withArguments: [done, done])
+        } else {
+            dispose()
         }
+    }
+
+    private func dispose() {
+        guard let context else { return }
         for timer in timers.values { timer.source.cancel() }
         timers.removeAll()
         listeners.removeAll()
@@ -117,10 +134,16 @@ final class EffectSwiftUIRuntime {
         for child in root.children { child.parent = nil }
         root.children.removeAll()
         context.exceptionHandler = nil
+        closeSurface = nil
+        self.context = nil
+        closingOwner = nil
+        let completions = closeCompletions
+        closeCompletions.removeAll()
+        for complete in completions { complete() }
     }
 
     fileprivate func send(_ node: NativeNode, _ arguments: [Any]) {
-        guard context != nil else { return }
+        guard acceptsInput else { return }
         listeners[node]?.call(withArguments: arguments)
     }
 
@@ -332,6 +355,25 @@ final class EffectSwiftUIRuntime {
             const log = (...args) => __suLog(args.map(String).join(' '));
             g.console = { log, debug: log, info: log, warn: log, error: log };
           }
+          const stops = new Set();
+          g.__suOnClose = stop => {
+            stops.add(stop);
+            return () => stops.delete(stop);
+          };
+          return g.__suCloseSurface = () => {
+            const pending = [];
+            const close = stop => {
+              try {
+                const result = stop();
+                if (typeof result?.then === 'function') pending.push(result);
+              } catch (error) { __suLog(String(error)); }
+            };
+            close(() => g.__suUnmount?.());
+            for (const stop of stops) close(stop);
+            if (pending.length) return Promise.allSettled(pending).then(results => {
+              for (const result of results) if (result.status === 'rejected') __suLog(String(result.reason));
+            });
+          };
         })();
         """
 }

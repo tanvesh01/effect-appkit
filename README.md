@@ -16,6 +16,10 @@ Try checking “Reserve a bunk near Courmayeur” in the notebook. The task appe
 
 `effect-swiftui` (TypeScript) runs Effect UI in JavaScriptCore. `EffectSwiftUI` (Swift) translates its host operations into a tree rendered by SwiftUI. To embed it, pass a trusted bundled script to `EffectSwiftUISurface(script:registrations:)`. Registrations supply SwiftUI views for decoded props and send typed events back to Effect; they no longer mount `NSView` instances.
 
+`start` owns the mounted Effect scope. When the surface disappears or its script changes, input stops and the JavaScript context stays alive until scoped cleanup finishes. A replacement waits for that cleanup. To stop early from JavaScript, call the function returned by `start` and await its promise. With lower-level `mount`, closing either the caller’s scope or the native surface releases the tree; the surface does not close unrelated caller resources.
+
+An unhandled root failure renders a diagnostic in the surface. A child with its own fallback still recovers locally, and a Command error matched to a message remains normal model behavior.
+
 `bun run test` type-checks the adapter, bundles fixtures, and runs the native host tests. `bun run test:windows` exercises the actual counter, notebook, and Work Brief windows; install the backend dependencies first and run from an Accessibility-authorized macOS terminal.
 
 ## Local sync demo: Mac notebook, iPhone simulator, and Next Stop widget
