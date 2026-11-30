@@ -94,20 +94,16 @@ export const component = Component.withElements(vocabulary)
 export function defineNativeView<Props, Event = never>(name: string) {
   if (!name) throw new Error("SwiftUI: a custom view needs a name")
   const base = new View.ElementBuilder<never, never, { event: Event }, NativeNode>(`custom:${name}`)
-  return <Msg = never>(props: Props, onEvent?: (event: Event) => Msg | undefined) => {
-    const view: Control<Msg, { props: Props }, { event: Event }> = base.prop("props", props)
-    return onEvent === undefined ? view : view.on("event", onEvent)
-  }
+  return <Msg = never>(props: Props, onEvent?: (event: Event) => Msg | undefined): Control<Msg, { props: Props }, { event: Event }> =>
+    View.withFields(base, { props: { props }, handlers: onEvent === undefined ? base.handlers : { event: onEvent } })
 }
 
 /** A native layout whose child views and their lifetimes belong to the Effect renderer. */
 export function defineNativeContainer<Props, Event = never>(name: string) {
   if (!name) throw new Error("SwiftUI: a custom container needs a name")
   const base = new View.ContainerBuilder<never, never, { event: Event }, NativeNode>(`custom:${name}`)
-  return <Msg = never>(props: Props, onEvent?: (event: Event) => Msg | undefined) => {
-    const view: View.ContainerBuilder<Msg, never, { event: Event }, NativeNode> = base.prop("props", props)
-    return onEvent === undefined ? view : view.on("event", onEvent)
-  }
+  return <Msg = never>(props: Props, onEvent?: (event: Event) => Msg | undefined): View.ContainerBuilder<Msg, never, { event: Event }, NativeNode> =>
+    View.withFields(base, { props: { props }, handlers: onEvent === undefined ? base.handlers : { event: onEvent } })
 }
 
 function encodeProps(kind: CustomKind, props: unknown): string {
