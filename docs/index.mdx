@@ -9,18 +9,18 @@ icon: "lucide:home"
 
 Keep the model, messages and updates in TypeScript. The `effect-swiftui` adapter runs that component in JavaScriptCore; the `EffectSwiftUI` Swift package renders its view with SwiftUI. A button press sends a message back to the same model. No web view or separate JavaScript process is involved.
 
-[Install Effect SwiftUI 1.0 and build a counter](./docs/quickstart.mdx) for macOS 14+ or iOS 17+.
+[Install Effect SwiftUI 0.3 and build a counter](./docs/quickstart.mdx) for macOS 14+ or iOS 17+.
 
 ## What can I render?
 
-Use stacks and rows to arrange text, buttons, toggles and sliders. For a control the renderer doesn't provide, register a SwiftUI view with the surface. The [preset picker](https://github.com/tanvesh01/effect-swiftui/blob/1.0.0/src/presets.ts) shows how a native selection becomes a TypeScript message.
+Use stacks and rows to arrange text, buttons, toggles and sliders. For a control the renderer doesn't provide, register a SwiftUI view with the surface. The [preset picker](https://github.com/tanvesh01/effect-swiftui/blob/0.3.0/src/presets.ts) shows how a native selection becomes a TypeScript message.
 
 ## Run the notebook
 
-For a larger example, see the [Travel Notebook setup](https://github.com/tanvesh01/effect-swiftui/tree/1.0.0#local-sync-demo-mac-notebook-iphone-simulator-and-next-stop-widget). The Mac and iPhone apps share checklist state through a local server; the widget displays a saved snapshot without running the renderer.
+For a larger example, see the [Travel Notebook setup](https://github.com/tanvesh01/effect-swiftui/tree/0.3.0#local-sync-demo-mac-notebook-iphone-simulator-and-next-stop-widget). The Mac and iPhone apps share checklist state through a local server; the widget displays a saved snapshot without running the renderer.
 
 ## Coming from Effect AppKit?
 
-`effect-appkit` and the `EffectAppKit` Swift product are deprecated. SwiftUI 1.0 is a new renderer, not a new name for the old API. It does not implement AppKit’s controlled text editing, selection and IME handling, native services, test driver or DevTools integration. Custom native views must return SwiftUI views rather than mount `NSView` instances.
+`effect-appkit` and the `EffectAppKit` Swift product are deprecated. SwiftUI 0.3 is a new renderer, not a new name for the old API. It does not implement AppKit’s controlled text editing, selection and IME handling, native services, test driver or DevTools integration. Custom native views must return SwiftUI views rather than mount `NSView` instances.
 
 Maintaining an existing app? Keep the Swift and npm versions paired and use the [AppKit 0.2.x installation guide](./docs/guides/embedding.mdx). The [0.2.1 release and its assets](https://github.com/tanvesh01/effect-swiftui/releases/tag/0.2.1) remain separate from SwiftUI.
