@@ -1,0 +1,30 @@
+---
+$schema: https://holocron.so/frontmatter.json
+title: "Distribute your app from Xcode"
+sidebarTitle: Distribute your app
+description: Archive your Effect SwiftUI app for TestFlight, the App Store, or direct Mac distribution.
+---
+
+## Create an archive
+
+1. Rebuild your TypeScript bundle and make sure it’s in the app target’s **Copy Bundle Resources**. If you followed the [SwiftUI quickstart](./quickstart.mdx), this file is `dist/counter.js`.
+2. In the target’s **Signing & Capabilities**, select your Apple Developer Program team and set a unique bundle identifier. In **General**, set the version and build number.
+3. Select the app scheme and a non-simulator destination, then choose **Product → Archive**. In the Organizer, select the archive and click **Distribute App**.
+
+<Frame caption="In Organizer, select the archive, then click Distribute App.">
+  <img src="https://developer.apple.com/tutorials/images/com.apple.Xcode/distributing-your-app-for-beta-testing-and-releases-1@2x.png" alt="Xcode Organizer with an iOS archive selected and the Distribute App button at the top right" />
+</Frame>
+
+## TestFlight or the App Store
+
+Create an app record in [App Store Connect](https://appstoreconnect.apple.com/) with the same bundle identifier. In Xcode’s distribution dialog, choose **TestFlight & App Store**, then click **Distribute** to upload the build. Once processing finishes, select the build in App Store Connect for TestFlight testing or submit it for App Review. Uploading alone does not publish the app.
+
+<Frame caption="Use TestFlight & App Store if you plan to submit this build for App Review. TestFlight Internal Only limits the build to your team.">
+  <img src="https://developer.apple.com/tutorials/images/com.apple.Xcode/distributing-your-app-for-beta-testing-and-releases-2@2x.png" alt="Xcode’s distribution dialog with TestFlight & App Store selected and the Distribute button at the bottom right" />
+</Frame>
+
+Screenshots from [Apple’s Xcode distribution guide](https://developer.apple.com/documentation/xcode/distributing-your-app-for-beta-testing-and-releases).
+
+## Direct Mac distribution
+
+To distribute outside the Mac App Store, choose **Direct Distribution** instead. Sign with a Developer ID Application certificate and export the notarized app from the Organizer.
