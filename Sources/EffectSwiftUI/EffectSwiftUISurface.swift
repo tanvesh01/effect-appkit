@@ -3,7 +3,7 @@ import SwiftUI
 /// Runs one trusted, self-mounting JavaScriptCore bundle for the lifetime of this surface.
 @MainActor
 public struct EffectSwiftUISurface: View {
-    private struct Source: Equatable {
+    fileprivate struct Source: Equatable {
         let script: String
         let registrations: [NativeViewRegistration]
 
@@ -14,8 +14,7 @@ public struct EffectSwiftUISurface: View {
     }
 
     private let source: Source
-    @State private var runtime: EffectSwiftUIRuntime?
-    @State private var errorMessage: String?
+    @State private var lifetime = Lifetime()
 
     public init(script: String, registrations: [NativeViewRegistration] = []) {
         source = Source(script: script, registrations: registrations)
@@ -23,27 +22,54 @@ public struct EffectSwiftUISurface: View {
 
     public var body: some View {
         ZStack {
-            if let runtime { NodeView(node: runtime.root) }
-            else if let errorMessage { Text(verbatim: errorMessage).textSelection(.enabled) }
+            if let runtime = lifetime.runtime { NodeView(node: runtime.root) }
+            else if let message = lifetime.errorMessage { Text(verbatim: message).textSelection(.enabled) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .onAppear { load() }
-        .onChange(of: source) { load() }
-        .onDisappear {
-            runtime?.close()
-            runtime = nil
-            errorMessage = nil
-        }
+        .onAppear { lifetime.replace(with: source) }
+        .onChange(of: source) { if lifetime.isVisible { lifetime.replace(with: source) } }
+        .onDisappear { lifetime.replace(with: nil) }
     }
 
-    private func load() {
-        runtime?.close()
-        do {
-            runtime = try EffectSwiftUIRuntime(script: source.script, registrations: source.registrations)
+    @MainActor @Observable
+    fileprivate final class Lifetime {
+        private(set) var runtime: EffectSwiftUIRuntime?
+        private(set) var errorMessage: String?
+        @ObservationIgnored private(set) var isVisible = false
+        @ObservationIgnored private var pending: Source?
+        @ObservationIgnored private var closing = false
+
+        func replace(with source: Source?) {
+            isVisible = source != nil
+            pending = source
             errorMessage = nil
-        } catch {
-            runtime = nil
-            errorMessage = "EffectSwiftUI: \(error.localizedDescription)"
+            guard !closing else { return }
+            if let runtime {
+                self.runtime = nil
+                close(runtime)
+            } else {
+                mountPending()
+            }
+        }
+
+        private func close(_ runtime: EffectSwiftUIRuntime) {
+            closing = true
+            runtime.close { [weak self] in
+                guard let self else { return }
+                self.closing = false
+                self.mountPending()
+            }
+        }
+
+        private func mountPending() {
+            guard let source = pending else { return }
+            pending = nil
+            do {
+                runtime = try EffectSwiftUIRuntime(script: source.script, registrations: source.registrations)
+            } catch {
+                errorMessage = "EffectSwiftUI: \(error.localizedDescription)"
+                if let runtime = (error as? ScriptFailure)?.closingRuntime { close(runtime) }
+            }
         }
     }
 }
