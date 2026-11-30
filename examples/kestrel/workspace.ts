@@ -1,24 +1,39 @@
-import "effect-appkit/runtime"
+import "effect-swiftui/runtime"
 import * as UiSchema from "@effect/ui/UiSchema"
-import { component, defineNativeContainer, defineNativeView, start } from "effect-appkit"
+import { component, defineNativeContainer, defineNativeView, start } from "effect-swiftui"
 import { identity } from "effect/Function"
 import * as Schema from "effect/Schema"
+import { itinerary } from "../pocket/itinerary"
+import { TripSnapshot } from "../sync/snapshot"
 
-import { belongsTo, Document, initialNotebook, interact, Model as NotebookModel, Task } from "./notebook.js"
-
-const Model = Schema.Struct({ ...NotebookModel.fields, showSidebar: Schema.Boolean, showCompleted: Schema.Boolean })
-const rowActions = { ToggledTask: { taskID: Schema.String }, OpenedDocument: { documentID: Schema.String } }
+const Document = Schema.Struct({
+  id: Schema.String, title: Schema.String, space: Schema.String, tags: Schema.Array(Schema.String),
+  pinned: Schema.Boolean, archived: Schema.Boolean, lead: Schema.String, body: Schema.String, nextStop: Schema.String
+})
+const Task = Schema.Struct({
+  id: Schema.String, documentID: Schema.String, title: Schema.String, due: Schema.String, done: Schema.Boolean
+})
+const Model = Schema.Struct({
+  documents: Schema.Array(Document), tasks: Schema.Array(Task), documentID: Schema.String,
+  revision: Schema.Int,
+  section: Schema.String, filter: Schema.String, query: Schema.String, showSidebar: Schema.Boolean, showCompleted: Schema.Boolean
+})
+const rowActions = {
+  SetLocalTaskDone: { documentID: Schema.String, taskID: Schema.String, done: Schema.Boolean },
+  OpenedDocument: { documentID: Schema.String }
+}
 const sidebarActions = { ChangedSearch: { query: Schema.String }, SelectedSection: { section: Schema.String }, CreatedNote: { text: Schema.String } }
 const queueActions = {
   ...rowActions, SelectedFilter: { filter: Schema.String }, ChangedShowCompleted: { showCompleted: Schema.Boolean },
-  AddedTask: { title: Schema.String }, ArchivedDocument: { documentID: Schema.String }
+  AddedTask: { documentID: Schema.String, title: Schema.String }, ArchivedDocument: { documentID: Schema.String }
 }
 const readerActions = { ...rowActions, ClosedDocument: {} }
 const RowMessage = UiSchema.TaggedEnum(rowActions)
 const SidebarMessage = UiSchema.TaggedEnum(sidebarActions)
 const QueueMessage = UiSchema.TaggedEnum(queueActions)
 const ReaderMessage = UiSchema.TaggedEnum(readerActions)
-const Message = UiSchema.TaggedEnum({ ...sidebarActions, ...queueActions, ...readerActions, ToggledSidebar: {} })
+const windowActions = { ToggledSidebar: {}, TripCommitted: { snapshot: TripSnapshot } }
+const Message = UiSchema.TaggedEnum({ ...sidebarActions, ...queueActions, ...readerActions, ...windowActions })
 
 const EmptyModel = Schema.Struct({})
 const empty = () => ({})
@@ -59,8 +74,8 @@ const TaskQueue = component({
   update: ($, message) => $.emit(message),
   view: h => {
     const { groups, ...props } = h.props
-    return QueueView(h, { ...props, groups: groups.map(({ tasks, ...group }) => ({ ...group, taskIDs: tasks.map(t => t.id) })) }).on("event", identity)
-      .children(groups.flatMap(group => group.tasks.map(task => TaskRow(h, { key: task.id, props: { task, inQueue: true }, onEmit: identity }))))
+    return QueueView({ ...props, groups: groups.map(({ tasks, ...group }) => ({ ...group, taskIDs: tasks.map(t => t.id) })) }, identity)
+      .children(groups.flatMap(group => group.tasks.map(task => TaskRow(h, { key: `${group.id}:${task.id}`, props: { task, inQueue: true }, onEmit: identity }))))
   }
 })
 
@@ -74,12 +89,63 @@ const DocumentReader = component({
   update: ($, message) => $.emit(message),
   view: h => {
     const { tasks, ...props } = h.props
-    return ReaderView(h, { ...props, taskIDs: tasks.map(t => t.id) }).on("event", identity)
+    return ReaderView({ ...props, taskIDs: tasks.map(t => t.id) }, identity)
       .children(tasks.map(task => TaskRow(h, { key: task.id, props: { task, inQueue: false }, onEmit: identity })))
   }
 })
 
-const WindowView = defineNativeContainer<{ showSidebar: boolean }, Extract<typeof Message.Type, { _tag: "ToggledSidebar" }>>("NotebookWindow")
+const WindowView = defineNativeContainer<{ showSidebar: boolean }, Extract<typeof Message.Type, { _tag: keyof typeof windowActions }>>("NotebookWindow")
+
+function note(id: string, title: string, space: string, tags: string[], lead: string, body: string): typeof Document.Type {
+  return { id, title, space, tags, lead, body, nextStop: "", pinned: false, archived: false }
+}
+
+const documents: typeof Model.Type.documents = [
+  note("naples", "Postcards from Naples", "Naples", ["#journal", "#food"], "I still have the paper bag from that first sfogliatella.",
+    "I ate it standing outside the station and got crumbs all over my map. By the third morning the man at the bar knew I wanted my espresso there, not to go. I meant to write down his name. I drew the little blue cups instead."),
+  {
+    ...note("alpine-trip", itinerary.title, "Itineraries", ["#rail", "#hiking"], itinerary.article.lead, itinerary.article.body),
+    pinned: true,
+    nextStop: "Cinque Terre — I’m looking for a room in Levanto so I can leave the bag behind. One day for the villages by train, one for a walk, and a spare afternoon for whichever beach I want to go back to."
+  },
+  note("hut-reply", "A reply from the rifugio", "Inbox", ["#hut-nights"], "Ask which nights still have two bunks together.",
+    "I pencilled the hut into the map, not the calendar. Once they write back I can decide how long to stay in Courmayeur."),
+  note("turin", "A market morning in Turin", "Turin", ["#markets", "#food"], "Leave the first morning for Porta Palazzo.",
+    "I want to buy peaches for the train and find a café under the arcades. The Egyptian Museum can have the afternoon; I don’t want to carry a museum ticket around while I’m choosing tomatoes."),
+  note("milan", "Milan between trains", "Milan", ["#rail"], "Stay the night instead of calling Milan a connection.",
+    "Leave the bag near Centrale, take a notebook to Brera, and walk until it’s time for dinner. I’ve left the next train unbooked so there’s room for a second coffee."),
+  note("coast", "Five villages, no rush", "Cinque Terre", ["#coast", "#rail"], "Base in Levanto and travel light.",
+    "Start with a swim, check which paths are open, then pick a village for lunch. Bring the little notebook: I want to sketch the boats pulled up in Riomaggiore."),
+  note("tmb", "Tour du Mont Blanc", "Mont Blanc", ["#hiking", "#hut-nights"], "Walk a few stages from Courmayeur, not the whole loop this time.",
+    "Choose the overnight stops before the daily distances. I’ve marked Val Ferret on the paper map and left a spare day in town if the weather turns."),
+  note("zermatt", "Three nights in Zermatt", "Zermatt", ["#hiking", "#rail"], "A room near the station, with space to dry two pairs of boots.",
+    "I want at least one unhurried morning in the valley. If the sky is clear I’ll take the Gornergrat train; if it’s low cloud, there’s a bakery I’d like to find again."),
+  { ...note("ferry", "The ferry ticket I kept", "Naples", ["#journal"], "The ink has almost faded off the ticket.",
+    "I tucked it beside a drawing of the bay. Next time I’ll take the same early boat and sit on the other side."), archived: true }
+]
+
+function task(id: string, documentID: string, title: string, due = "", done = false): typeof Task.Type {
+  return { id, documentID, title, due, done }
+}
+const itineraryDue: Partial<Record<string, string>> = {
+  "trail-map": "Jun 12", "milan-night": "Jun 14", "zermatt-train": "Jun 16"
+}
+const tasks = [
+  task("postcards", "naples", "Post the cards from the old town", "", true),
+  task("film", "naples", "Develop the roll from the bay", "", true),
+  task("notebook", "naples", "Paste the ferry ticket into my journal", "Today"),
+  task("recipe", "naples", "Write down Rosa’s pasta recipe", "", true)
+]
+
+function belongsTo(section: string, doc: typeof Document.Type, hasTasks: boolean) {
+  if (section === "Archive") return doc.archived
+  if (doc.archived) return false
+  switch (section) {
+    case "Tasks": return hasTasks
+    case "Pinned": return doc.pinned
+    default: return doc.space === section || doc.tags.includes(section)
+  }
+}
 
 type TasksByDocument = Map<string, (typeof Task.Type)[]>
 
@@ -108,7 +174,7 @@ function queueGroups(model: typeof Model.Type, byDocument: TasksByDocument) {
   const query = model.query.toLocaleLowerCase()
   for (const doc of model.documents) {
     const tasks = byDocument.get(doc.id) ?? []
-    if (!belongsTo(model.section, doc, model, tasks)) continue
+    if (!belongsTo(model.section, doc, tasks.length > 0)) continue
     const titleMatches = doc.title.toLocaleLowerCase().includes(query)
     const matches = tasks.filter(t => (titleMatches || t.title.toLocaleLowerCase().includes(query)) &&
       (model.filter === "All" || (!t.done && (model.filter === "Today" ? t.due === "Today" : t.due !== "" && t.due !== "Today"))))
@@ -121,20 +187,48 @@ function queueGroups(model: typeof Model.Type, byDocument: TasksByDocument) {
   return groups
 }
 
+function firstDocument(model: typeof Model.Type, section: string) {
+  return model.documents.find(d => belongsTo(section, d, section === "Tasks" && model.tasks.some(t => t.documentID === d.id)))?.id ?? ""
+}
+
 const TravelNotebook = component({ name: "TravelNotebook", model: Model, message: Message }).make({
-  init: () => ({ ...initialNotebook(), showSidebar: true, showCompleted: true }),
+  init: () => ({
+    documents, tasks, revision: -1, documentID: "alpine-trip", section: "Tasks", filter: "All", query: "", showSidebar: true, showCompleted: true
+  }),
   update: {
+    TripCommitted: ({ model }, { snapshot }) => snapshot.revision <= model.revision ? model : ({
+      ...model, revision: snapshot.revision,
+      documents: model.documents.map(d => d.id === "alpine-trip" ? { ...d, title: snapshot.title } : d),
+      tasks: [...model.tasks.filter(t => t.documentID !== "alpine-trip"),
+        ...snapshot.tasks.map(t => task(t.id, "alpine-trip", t.title, Object.hasOwn(itineraryDue, t.id) ? itineraryDue[t.id] : "", t.done))]
+    }),
     ToggledSidebar: ({ model }) => ({ ...model, showSidebar: !model.showSidebar }),
+    SelectedSection: ({ model }, { section }) => ({ ...model, section, filter: "All", query: "", documentID: firstDocument(model, section) }),
+    SelectedFilter: ({ model }, { filter }) => ["All", "Today", "Upcoming"].includes(filter) ? { ...model, filter } : model,
     ChangedShowCompleted: ({ model }, { showCompleted }) => ({ ...model, showCompleted }),
-    ClosedDocument: (ctx) => interact(ctx, { action: "document", value: "" }),
-    SelectedSection: (ctx, { section }) => interact(ctx, { action: "section", value: section }),
-    SelectedFilter: (ctx, { filter }) => interact(ctx, { action: "filter", value: filter }),
-    ChangedSearch: (ctx, { query }) => interact(ctx, { action: "query", value: query }),
-    OpenedDocument: (ctx, { documentID }) => interact(ctx, { action: "document", value: documentID }),
-    ToggledTask: (ctx, { taskID }) => interact(ctx, { action: "toggle", value: taskID }),
-    AddedTask: (ctx, { title }) => interact(ctx, { action: "add", value: title }),
-    CreatedNote: (ctx, { text }) => interact(ctx, { action: "note", value: text }),
-    ArchivedDocument: (ctx, { documentID }) => interact(ctx, { action: "archive", value: documentID })
+    ChangedSearch: ({ model }, { query }) => ({ ...model, query }),
+    OpenedDocument: ({ model }, { documentID }) => model.documents.some(d => d.id === documentID) ? { ...model, documentID } : model,
+    ClosedDocument: ({ model }) => ({ ...model, documentID: "" }),
+    SetLocalTaskDone: ({ model }, { documentID, taskID, done }) => documentID === "alpine-trip" ? model : ({
+      ...model, tasks: model.tasks.map(t => t.documentID === documentID && t.id === taskID ? { ...t, done } : t)
+    }),
+    AddedTask: ({ model }, message) => {
+      const title = message.title.trim()
+      if (!title || !message.documentID || message.documentID === "alpine-trip") return model
+      return { ...model, tasks: [...model.tasks, task(`new-${model.tasks.length + 1}`, message.documentID, title)] }
+    },
+    CreatedNote: ({ model }, { text }) => {
+      const [title, ...lines] = text.trim().split("\n")
+      if (!title) return model
+      const added = note(`note-${model.documents.length + 1}`, title, "Inbox", [], "", lines.join("\n").trim())
+      return { ...model, documents: [...model.documents, added], documentID: added.id, section: "Inbox", filter: "All", query: "" }
+    },
+    ArchivedDocument: ({ model }, { documentID }) => {
+      const group = model.tasks.filter(t => t.documentID === documentID)
+      if (!group.length || group.some(t => !t.done)) return model
+      const next = { ...model, documents: model.documents.map(d => d.id === documentID ? { ...d, archived: true } : d) }
+      return { ...next, documentID: firstDocument(next, model.section) }
+    }
   },
   view: (h, model) => {
     const byDocument: TasksByDocument = new Map()
@@ -146,7 +240,7 @@ const TravelNotebook = component({ name: "TravelNotebook", model: Model, message
     const document = model.documents.find(d => d.id === model.documentID) ?? null
     const tasks = byDocument.get(model.documentID) ?? []
     const completed = fraction(tasks)
-    return WindowView(h, { showSidebar: model.showSidebar }).on("event", identity).children(
+    return WindowView<typeof Message.Type>({ showSidebar: model.showSidebar }, identity).children(
       model.showSidebar && Sidebar(h, { props: sidebarProps(model, byDocument), onEmit: identity }),
       TaskQueue(h, { props: {
         section: model.section, filter: model.filter, documentID: model.documentID, selectedTitle: document?.title ?? "",

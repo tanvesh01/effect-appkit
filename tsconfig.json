@@ -4,11 +4,12 @@
     "module": "ESNext",
     "moduleResolution": "Bundler",
     "lib": ["ES2022", "DOM"],
+    "types": ["bun"],
     "strict": true,
     "exactOptionalPropertyTypes": true,
     "allowJs": true,
     "noEmit": true,
     "skipLibCheck": true
   },
-  "include": ["src", "examples/kestrel/*.ts", "Tests/*.ts"]
+  "include": ["src", "examples/kestrel/workspace.ts", "examples/pocket", "examples/sync", "apps/work-brief/ui.ts", "Tests/compatibility/*.ts"]
 }

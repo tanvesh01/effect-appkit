@@ -1,52 +1,45 @@
 {
-  "name": "effect-appkit",
-  "version": "0.2.1",
-  "description": "Render Effect UI components as native AppKit controls on macOS.",
+  "name": "effect-swiftui",
+  "version": "1.0.0",
+  "description": "Render Effect UI components with SwiftUI on macOS and iOS.",
+  "repository": { "type": "git", "url": "git+https://github.com/tanvesh01/effect-swiftui.git" },
   "license": "MIT",
-  "repository": { "type": "git", "url": "git+https://github.com/tanvesh01/effect-appkit.git" },
   "type": "module",
   "packageManager": "bun@1.3.14",
   "exports": {
-    ".": "./src/appkit.ts",
-    "./services": "./src/services.ts",
-    "./testing": "./src/testing.ts",
+    ".": "./src/swiftui.ts",
     "./runtime": "./src/runtime.js"
   },
-  "files": ["src/appkit.ts", "src/devtools.ts", "src/native-inspection.ts", "src/workspace.ts", "src/testing.ts", "src/services.ts", "src/runtime.js"],
+  "files": ["src/swiftui.ts", "src/runtime.js"],
   "scripts": {
     "check": "tsc --noEmit",
-    "devtools": "effect-ui-devtools",
-    "bundle:devtools": "bun scripts/bundle-devtools.mjs",
-    "test": "bun run check && bun test Tests/inspector.test.js && bun run bundle:counter && bun run bundle:presets && bun run bundle:form && bun run bundle:controlled && bun run bundle:workspace && bun run bundle:desktop && bun run bundle:renderer && bun run bundle:inspector && bun run bundle:native-test && bun run bundle:services && swift test",
-    "bundle:controlled": "bun build Tests/controlled-text.ts Tests/controlled-choice.ts --target=browser --format=iife --conditions=production --minify --outdir=dist",
-    "bundle:services": "bun build src/services-fixture.ts --target=browser --format=iife --conditions=production --minify --outfile=dist/services.js",
-    "bundle:native-test": "mkdir -p dist && bun Tests/counter.native.ts > dist/counter.native.json",
-    "bundle:inspector": "bun build Tests/inspector.ts --target=browser --format=iife --conditions=production --minify --outfile=dist/inspector.js",
-    "bundle:form": "bun build src/form.ts --target=browser --format=iife --conditions=production --minify --outfile=dist/form.js",
-    "demo:form": "bun run bundle:form && swift run EffectCounter dist/form.js",
-    "bundle:renderer": "bun build Tests/renderer.ts Tests/keyed-focus.ts --target=browser --format=iife --conditions=production --minify --outdir=dist",
+    "trip:server": "bun examples/sync/server.ts",
+    "pocket:ios": "sh scripts/pocket.sh ios",
+    "pocket:mac": "sh scripts/pocket.sh mac",
+    "demo": "bun run bundle:counter && sh scripts/package-app.sh EffectCounter \"$PWD/dist/counter.js\"",
+    "test": "bun run check && bun test examples/sync/server.test.ts && bun run bundle:counter && bun run bundle:compat && bun run bundle:presets && swift test --filter EffectSwiftUITests",
+    "test:windows": "bun run bundle:counter && bun run bundle:workspace && bun run bundle:work-brief && sh scripts/package-app.sh EffectCounter && sh scripts/package-app.sh WorkBrief && sh scripts/test-windows.sh",
+    "bundle:compat": "node Tests/compatibility/report.mjs && bun build Tests/compatibility/form.ts --target=browser --format=iife --conditions=production --minify --outfile=dist/compat-form.js",
+    "demo:presets": "bun run bundle:presets && sh scripts/package-app.sh EffectCounter \"$PWD/dist/presets.js\"",
+    "bundle:work-brief": "bun build apps/work-brief/ui.ts --target=browser --format=iife --conditions=production --minify --outfile=dist/work-brief.js",
+    "work-brief": "bun run bundle:work-brief && WORK_BRIEF_HOME=\"${WORK_BRIEF_HOME:-$PWD/.build/work-brief-home}\" sh scripts/package-app.sh WorkBrief \"$PWD/dist/work-brief.js\" \"$PWD/apps/work-brief/backend/main.ts\"",
     "bundle:workspace": "bun build examples/kestrel/workspace.ts --target=browser --format=iife --conditions=production --minify --outfile=dist/workspace.js",
-    "demo:workspace": "bun run bundle:workspace && swift run EffectCounter dist/workspace.js",
-    "bundle:desktop": "bun build examples/kestrel/desktop.ts --target=browser --format=iife --conditions=production --minify --outfile=dist/desktop.js",
-    "demo:desktop": "bun run bundle:desktop && swift run EffectCounter dist/desktop.js",
+    "demo:workspace": "sh scripts/pocket.sh mac",
     "bundle:presets": "bun build src/presets.ts --target=browser --format=iife --conditions=production --minify --outfile=dist/presets.js",
     "bundle:counter": "bun build src/counter.ts --target=browser --format=iife --conditions=production --minify --outfile=dist/counter.js"
   },
   "dependencies": {
-    "@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@dec1ca9",
+    "@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@82a1750",
     "text-encoding-utf-8": "1.0.2"
   },
   "overrides": {
-    "@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@dec1ca9",
-    "@effect/ui-kit": "https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@dec1ca9"
+    "@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@82a1750"
   },
   "peerDependencies": {
     "effect": "^4.1.7"
   },
   "devDependencies": {
-    "@effect/platform-node": "4.1.7",
-    "@effect/ui-devtools": "https://pkg.pr.new/Effect-TS/ui/@effect/ui-devtools@dec1ca9",
-    "@effect/ui-kit": "https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@dec1ca9",
+    "@types/bun": "1.3.14",
     "effect": "4.1.7",
     "typescript": "7.0.2"
   }

@@ -2,18 +2,23 @@
 import PackageDescription
 
 let package = Package(
-    name: "EffectAppKit",
-    platforms: [.macOS(.v14)],
+    name: "EffectSwiftUI",
+    platforms: [.macOS(.v14), .iOS(.v17)],
     products: [
-        .library(name: "EffectAppKit", targets: ["EffectAppKit"]),
-        .library(name: "EffectAppKitTesting", targets: ["EffectAppKitTesting"]),
-        .executable(name: "EffectCounter", targets: ["EffectCounter"])
+        .library(name: "EffectSwiftUI", targets: ["EffectSwiftUI"]),
+        .library(name: "NotebookUI", targets: ["NotebookUI"]),
+        .library(name: "NotebookSync", targets: ["NotebookSync"]),
+        .library(name: "KestrelExample", targets: ["KestrelExample"]),
+        .executable(name: "EffectCounter", targets: ["EffectCounter"]),
+        .executable(name: "WorkBrief", targets: ["WorkBrief"])
     ],
     targets: [
-        .target(name: "EffectAppKit", resources: [.copy("Resources/AppKitDevTools.html")]),
-        .target(name: "EffectAppKitTesting"),
-        .target(name: "KestrelExample", dependencies: ["EffectAppKit"], path: "examples/kestrel/Native"),
-        .executableTarget(name: "EffectCounter", dependencies: ["EffectAppKit", "KestrelExample"]),
-        .testTarget(name: "EffectAppKitTests", dependencies: ["EffectAppKit", "EffectAppKitTesting"])
+        .target(name: "EffectSwiftUI"),
+        .target(name: "NotebookUI"),
+        .target(name: "NotebookSync"),
+        .target(name: "KestrelExample", dependencies: ["EffectSwiftUI", "NotebookUI", "NotebookSync"], path: "examples/kestrel/Native"),
+        .executableTarget(name: "EffectCounter", dependencies: ["EffectSwiftUI", "KestrelExample", "NotebookSync"]),
+        .executableTarget(name: "WorkBrief", dependencies: ["EffectSwiftUI"], path: "apps/work-brief/Native"),
+        .testTarget(name: "EffectSwiftUITests", dependencies: ["EffectSwiftUI"])
     ]
 )

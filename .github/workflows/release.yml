@@ -20,6 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
+      package: ${{ steps.version.outputs.package }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -30,12 +31,14 @@ jobs:
           BEFORE: ${{ github.event.before }}
         run: |
           set -euo pipefail
+          jq -e '.private == true' package.json >/dev/null && exit 0
           version=$(jq -er '.version' package.json)
           if [[ -n "$BEFORE" ]]; then
             previous=$(git show "$BEFORE:package.json" | jq -er '.version')
             [[ "$version" != "$previous" ]] || exit 0
           fi
           [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || { echo 'Expected a stable SwiftPM version'; exit 1; }
+          echo "package=$(jq -er '.name' package.json)" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
   test:
@@ -58,7 +61,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: npm-release
-          path: effect-appkit-${{ needs.candidate.outputs.version }}.tgz
+          path: ${{ needs.candidate.outputs.package }}-${{ needs.candidate.outputs.version }}.tgz
           if-no-files-found: error
 
   publish:
@@ -74,6 +77,7 @@ jobs:
       id-token: write
     env:
       VERSION: ${{ needs.candidate.outputs.version }}
+      PACKAGE: ${{ needs.candidate.outputs.package }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7
@@ -95,12 +99,18 @@ jobs:
           if target=$(git rev-parse --verify --quiet "refs/tags/$VERSION^{commit}"); then
             [[ "$target" == "$GITHUB_SHA" ]] || { echo 'Swift tag belongs to another commit'; exit 1; }
           fi
-          file="effect-appkit-$VERSION.tgz"
+          file="$PACKAGE-$VERSION.tgz"
           registry=https://registry.npmjs.org
           integrity="sha512-$(openssl dgst -sha512 -binary "$file" | openssl base64 -A)"
-          metadata=$(curl -fsSL "$registry/effect-appkit")
-          existing=$(jq -r --arg v "$VERSION" '.versions[$v].dist.integrity // empty' <<< "$metadata")
-          jq -e --arg v "$VERSION" 'def parts: split(".") | map(tonumber); ($v | parts) >= (.["dist-tags"].latest | parts)' <<< "$metadata" > /dev/null || { echo 'Refusing to move latest backwards'; exit 1; }
+          status=$(curl -sSL -o metadata.json -w '%{http_code}' "$registry/$PACKAGE")
+          case "$status" in
+            200)
+              existing=$(jq -r --arg v "$VERSION" '.versions[$v].dist.integrity // empty' metadata.json)
+              jq -e --arg v "$VERSION" 'def parts: split(".") | map(tonumber); ($v | parts) >= (.["dist-tags"].latest | parts)' metadata.json >/dev/null || { echo 'Refusing to move latest backwards'; exit 1; }
+              ;;
+            404) existing='' ;;
+            *) echo "Registry lookup failed: HTTP $status"; exit 1 ;;
+          esac
           if [[ -z "$existing" ]]; then
             npm publish "$file" --ignore-scripts --access public --tag latest --registry "$registry"
           elif [[ "$existing" != "$integrity" ]]; then
@@ -109,7 +119,7 @@ jobs:
           # npm can accept the upload before the public registry changes latest.
           deadline=$((SECONDS + 900))
           while true; do
-            if metadata=$(curl -fsSL --max-time 15 "$registry/effect-appkit") &&
+            if metadata=$(curl -fsSL --max-time 15 "$registry/$PACKAGE") &&
                jq -e --arg v "$VERSION" '.["dist-tags"].latest == $v' <<< "$metadata" >/dev/null; then
               jq -e --arg v "$VERSION" --arg hash "$integrity" '.versions[$v].dist.integrity == $hash' <<< "$metadata" >/dev/null || { echo 'Public package has unexpected integrity'; exit 1; }
               break
@@ -124,5 +134,5 @@ jobs:
             digest="sha256:$(sha256sum "$file" | cut -d' ' -f1)"
             jq -e --arg f "$file" --arg d "$digest" '.isDraft == false and any(.assets[]; .name == $f and .digest == $d)' <<< "$release" || { echo 'Existing release is incomplete or contains a different asset; inspect it before retrying'; exit 1; }
           else
-            gh release create "$VERSION" "$file" --verify-tag --latest --title "Effect AppKit $VERSION" --generate-notes
+            gh release create "$VERSION" "$file" --verify-tag --latest --title "Effect SwiftUI $VERSION" --generate-notes
           fi

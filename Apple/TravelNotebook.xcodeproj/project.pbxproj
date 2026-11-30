@@ -1,0 +1,605 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 46;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		3AE227E3E76B0B26CB165C36 /* TripStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C484ED6981AFAE1053043354 /* TripStore.swift */; };
+		3D5681281EF5FDA652097969 /* TravelNotebookApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E1EEB997DB5315EAD6366A9 /* TravelNotebookApp.swift */; };
+		55F7E326EAFF7F7E7200FB6E /* NextStop.appex in Embed Widget */ = {isa = PBXBuildFile; fileRef = AEDDF806BE5A0E818FFE2CA7 /* NextStop.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		74D194285FBA5E4EC0E20BBE /* TripCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE222AAABAF0FAC89E8B9065 /* TripCard.swift */; };
+		926465B0B5F7736553A120B0 /* TripStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C484ED6981AFAE1053043354 /* TripStore.swift */; };
+		95B14D3F5FDC1E826CF966DF /* NextStopWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21322D1C8EF9323C90251E2C /* NextStopWidget.swift */; };
+		A90DC5BC66FDF7AFA323694B /* EffectSwiftUI in Frameworks */ = {isa = PBXBuildFile; productRef = E789083B44574EFDDF59264A /* EffectSwiftUI */; };
+		182FE354FC36436F86F6268C /* NotebookUI in Frameworks */ = {isa = PBXBuildFile; productRef = 82C73C88518E4F48A17ED1BB /* NotebookUI */; };
+		D07A27077CC64DC386295D53 /* NotebookUI in Frameworks */ = {isa = PBXBuildFile; productRef = EFB18D4069934DF8BD4F5F7E /* NotebookUI */; };
+		FF0E5D86F8224E49997483D6 /* NotebookSync in Frameworks */ = {isa = PBXBuildFile; productRef = 973A43385ADF4BB3A79A850E /* NotebookSync */; };
+		E77EA6EFA5854E52A911C8EA /* NotebookSync in Frameworks */ = {isa = PBXBuildFile; productRef = F9A5B267DB82414D854831BF /* NotebookSync */; };
+		718925A732A34783AA77B781 /* KestrelExample in Frameworks */ = {isa = PBXBuildFile; platformFilter = macos; productRef = 19F5958BF7684F7AAAE30454 /* KestrelExample */; };
+		D2CD08E1CD72900501D3B7CE /* TripCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE222AAABAF0FAC89E8B9065 /* TripCard.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		041C2664E8DD1ABFB5D021FF /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 597AE62659336AD3F309FDD4 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 8EA8CF09BDC3B6B2761C5B91;
+			remoteInfo = NextStop;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		433D54822084CAA42B0D2066 /* Embed Widget */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				55F7E326EAFF7F7E7200FB6E /* NextStop.appex in Embed Widget */,
+			);
+			name = "Embed Widget";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		21322D1C8EF9323C90251E2C /* NextStopWidget.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NextStopWidget.swift; sourceTree = "<group>"; };
+		4E1EEB997DB5315EAD6366A9 /* TravelNotebookApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TravelNotebookApp.swift; sourceTree = "<group>"; };
+		75AACCB8A3E8734B3D3676BB /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		9D683282FA8EAD59357B5FD9 /* TravelNotebook.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = TravelNotebook.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A2E414CAC520B5995039CE91 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		AEDDF806BE5A0E818FFE2CA7 /* NextStop.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = NextStop.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		C484ED6981AFAE1053043354 /* TripStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TripStore.swift; sourceTree = "<group>"; };
+		C716D8C01FBAF3FCA02BB860 /* Trip.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = Trip.entitlements; sourceTree = "<group>"; };
+		E6F6BA89B9A3733FD33F399D /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
+		EE222AAABAF0FAC89E8B9065 /* TripCard.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TripCard.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		AED194B92B3F47C487F18418 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D07A27077CC64DC386295D53 /* NotebookUI in Frameworks */,
+				E77EA6EFA5854E52A911C8EA /* NotebookSync in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		EC6A3853D62E9FB56A17CAF4 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A90DC5BC66FDF7AFA323694B /* EffectSwiftUI in Frameworks */,
+				182FE354FC36436F86F6268C /* NotebookUI in Frameworks */,
+				FF0E5D86F8224E49997483D6 /* NotebookSync in Frameworks */,
+				718925A732A34783AA77B781 /* KestrelExample in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		3767D6B512A4DACD4F8390B0 /* Widget */ = {
+			isa = PBXGroup;
+			children = (
+				21322D1C8EF9323C90251E2C /* NextStopWidget.swift */,
+				A2E414CAC520B5995039CE91 /* Info.plist */,
+			);
+			name = Widget;
+			path = Widget;
+			sourceTree = "<group>";
+		};
+		3D32A6017FC4F093EA87A1AC /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				9D683282FA8EAD59357B5FD9 /* TravelNotebook.app */,
+				AEDDF806BE5A0E818FFE2CA7 /* NextStop.appex */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		ED29F4A12BA4F9CF2EA6D25C /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				C484ED6981AFAE1053043354 /* TripStore.swift */,
+				EE222AAABAF0FAC89E8B9065 /* TripCard.swift */,
+			);
+			name = Shared;
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		F50F07A064C79D0FB07ECB1E /* App */ = {
+			isa = PBXGroup;
+			children = (
+				4E1EEB997DB5315EAD6366A9 /* TravelNotebookApp.swift */,
+				75AACCB8A3E8734B3D3676BB /* Info.plist */,
+			);
+			name = App;
+			path = App;
+			sourceTree = "<group>";
+		};
+		F73E3197DF0E5E2A8773076F = {
+			isa = PBXGroup;
+			children = (
+				3D32A6017FC4F093EA87A1AC /* Products */,
+				F50F07A064C79D0FB07ECB1E /* App */,
+				3767D6B512A4DACD4F8390B0 /* Widget */,
+				ED29F4A12BA4F9CF2EA6D25C /* Shared */,
+				C716D8C01FBAF3FCA02BB860 /* Trip.entitlements */,
+			);
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		8EA8CF09BDC3B6B2761C5B91 /* NextStop */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 88934D2C9D49A67B78976BFF /* Build configuration list for PBXNativeTarget "NextStop" */;
+			buildPhases = (
+				067BACD7C8B934C204100A92 /* Sources */,
+				AED194B92B3F47C487F18418 /* Frameworks */,
+				41D6D8EA01C853C46E39954A /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = NextStop;
+			packageProductDependencies = (
+				EFB18D4069934DF8BD4F5F7E /* NotebookUI */,
+				F9A5B267DB82414D854831BF /* NotebookSync */,
+			);
+			productName = NextStop;
+			productReference = AEDDF806BE5A0E818FFE2CA7 /* NextStop.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		B289ABB696D831870304EC82 /* TravelNotebook */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 11B9D262089C7166ADE5B97F /* Build configuration list for PBXNativeTarget "TravelNotebook" */;
+			buildPhases = (
+				6EA4DEDB732A0F89BC5E322A /* Sources */,
+				EC6A3853D62E9FB56A17CAF4 /* Frameworks */,
+				0A49E97568D6FE75073B820D /* Resources */,
+				67F67DB51FDD6D01D37C7E0D /* Bundle Effect UI */,
+				433D54822084CAA42B0D2066 /* Embed Widget */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				57299FD1BBF01BEF6BA5C480 /* PBXTargetDependency */,
+			);
+			name = TravelNotebook;
+			packageProductDependencies = (
+				E789083B44574EFDDF59264A /* EffectSwiftUI */,
+				82C73C88518E4F48A17ED1BB /* NotebookUI */,
+				973A43385ADF4BB3A79A850E /* NotebookSync */,
+				19F5958BF7684F7AAAE30454 /* KestrelExample */,
+			);
+			productName = TravelNotebook;
+			productReference = 9D683282FA8EAD59357B5FD9 /* TravelNotebook.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		597AE62659336AD3F309FDD4 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+			};
+			buildConfigurationList = 4B08A8F7043A33DEE1BECA13 /* Build configuration list for PBXProject "TravelNotebook" */;
+			compatibilityVersion = "Xcode 3.2";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = F73E3197DF0E5E2A8773076F;
+			minimizedProjectReferenceProxies = 0;
+			packageReferences = (
+				B83953716A41FDC8D6B36ACD /* XCLocalSwiftPackageReference ".." */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 3D32A6017FC4F093EA87A1AC /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				B289ABB696D831870304EC82 /* TravelNotebook */,
+				8EA8CF09BDC3B6B2761C5B91 /* NextStop */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		0A49E97568D6FE75073B820D /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		41D6D8EA01C853C46E39954A /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		67F67DB51FDD6D01D37C7E0D /* Bundle Effect UI */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Bundle Effect UI";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/$(NOTEBOOK_BUNDLE).js",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "set -eu\ncd \"$SRCROOT/..\"\nif command -v bun >/dev/null 2>&1; then bun=bun; else bun=\"${BUN_INSTALL:-$HOME/.bun}/bin/bun\"; fi\ncase \"$NOTEBOOK_BUNDLE\" in Workspace) entry=examples/kestrel/workspace.ts ;; Pocket) entry=examples/pocket/pocket.ts ;; *) exit 64 ;; esac\n\"$bun\" build \"$entry\" --target=browser --format=iife --conditions=production --minify --outfile=\"$SCRIPT_OUTPUT_FILE_0\"\n";
+			showEnvVarsInLog = 0;
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		067BACD7C8B934C204100A92 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				95B14D3F5FDC1E826CF966DF /* NextStopWidget.swift in Sources */,
+				3AE227E3E76B0B26CB165C36 /* TripStore.swift in Sources */,
+				74D194285FBA5E4EC0E20BBE /* TripCard.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6EA4DEDB732A0F89BC5E322A /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				3D5681281EF5FDA652097969 /* TravelNotebookApp.swift in Sources */,
+				926465B0B5F7736553A120B0 /* TripStore.swift in Sources */,
+				D2CD08E1CD72900501D3B7CE /* TripCard.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		57299FD1BBF01BEF6BA5C480 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = NextStop;
+			target = 8EA8CF09BDC3B6B2761C5B91 /* NextStop */;
+			targetProxy = 041C2664E8DD1ABFB5D021FF /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		10470BFBE5AA516909CB1705 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = Trip.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				"ENABLE_APP_SANDBOX[sdk=macosx*]" = YES;
+				"ENABLE_OUTGOING_NETWORK_CONNECTIONS[sdk=macosx*]" = YES;
+				NOTEBOOK_BUNDLE = Pocket;
+				"NOTEBOOK_BUNDLE[sdk=macosx*]" = Workspace;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = App/Info.plist;
+				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphone*]" = YES;
+				"INFOPLIST_KEY_UILaunchScreen_Generation[sdk=iphone*]" = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../Frameworks";
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = local.effectswiftui.tripnotebook;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "macosx iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		1ABF53A1D414B0BC66F803DD /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = Trip.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				"ENABLE_APP_SANDBOX[sdk=macosx*]" = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Widget/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../Frameworks";
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = local.effectswiftui.tripnotebook.NextStop;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "macosx iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		1EE3EA86F4657589D9261100 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = Trip.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				"ENABLE_APP_SANDBOX[sdk=macosx*]" = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Widget/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../Frameworks";
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = local.effectswiftui.tripnotebook.NextStop;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "macosx iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		64F651808866FDC448410B24 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = auto;
+				SUPPORTED_PLATFORMS = "macosx iphoneos iphonesimulator";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				TRIP_APP_GROUP = group.local.effectswiftui.tripnotebook;
+				"TRIP_APP_GROUP[sdk=macosx*]" = "$(DEVELOPMENT_TEAM).group.local.effectswiftui.tripnotebook";
+			};
+			name = Release;
+		};
+		C418EA50190853B1C4A7EF51 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = auto;
+				SUPPORTED_PLATFORMS = "macosx iphoneos iphonesimulator";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TRIP_APP_GROUP = group.local.effectswiftui.tripnotebook;
+				"TRIP_APP_GROUP[sdk=macosx*]" = "$(DEVELOPMENT_TEAM).group.local.effectswiftui.tripnotebook";
+			};
+			name = Debug;
+		};
+		FEDA4BF9E451DB68DAABDE02 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = Trip.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				"ENABLE_APP_SANDBOX[sdk=macosx*]" = YES;
+				"ENABLE_OUTGOING_NETWORK_CONNECTIONS[sdk=macosx*]" = YES;
+				NOTEBOOK_BUNDLE = Pocket;
+				"NOTEBOOK_BUNDLE[sdk=macosx*]" = Workspace;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = App/Info.plist;
+				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphone*]" = YES;
+				"INFOPLIST_KEY_UILaunchScreen_Generation[sdk=iphone*]" = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../Frameworks";
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = local.effectswiftui.tripnotebook;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "macosx iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		11B9D262089C7166ADE5B97F /* Build configuration list for PBXNativeTarget "TravelNotebook" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				10470BFBE5AA516909CB1705 /* Release */,
+				FEDA4BF9E451DB68DAABDE02 /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		4B08A8F7043A33DEE1BECA13 /* Build configuration list for PBXProject "TravelNotebook" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C418EA50190853B1C4A7EF51 /* Debug */,
+				64F651808866FDC448410B24 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		88934D2C9D49A67B78976BFF /* Build configuration list for PBXNativeTarget "NextStop" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				1ABF53A1D414B0BC66F803DD /* Release */,
+				1EE3EA86F4657589D9261100 /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		B83953716A41FDC8D6B36ACD /* XCLocalSwiftPackageReference ".." */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ..;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		973A43385ADF4BB3A79A850E /* NotebookSync */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = B83953716A41FDC8D6B36ACD /* XCLocalSwiftPackageReference ".." */;
+			productName = NotebookSync;
+		};
+		F9A5B267DB82414D854831BF /* NotebookSync */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = B83953716A41FDC8D6B36ACD /* XCLocalSwiftPackageReference ".." */;
+			productName = NotebookSync;
+		};
+		19F5958BF7684F7AAAE30454 /* KestrelExample */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = B83953716A41FDC8D6B36ACD /* XCLocalSwiftPackageReference ".." */;
+			productName = KestrelExample;
+		};
+		82C73C88518E4F48A17ED1BB /* NotebookUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = B83953716A41FDC8D6B36ACD /* XCLocalSwiftPackageReference ".." */;
+			productName = NotebookUI;
+		};
+		EFB18D4069934DF8BD4F5F7E /* NotebookUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = B83953716A41FDC8D6B36ACD /* XCLocalSwiftPackageReference ".." */;
+			productName = NotebookUI;
+		};
+		E789083B44574EFDDF59264A /* EffectSwiftUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = B83953716A41FDC8D6B36ACD /* XCLocalSwiftPackageReference ".." */;
+			productName = EffectSwiftUI;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 597AE62659336AD3F309FDD4 /* Project object */;
+}

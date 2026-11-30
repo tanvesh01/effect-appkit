@@ -1,8 +1,10 @@
 ---
-title: "Native workspace views"
+title: "AppKit 0.2.x: Native workspace views"
 sidebarTitle: Workspace
 description: Compose a macOS workspace with native layout, reusable collections, window chrome and input regions.
 ---
+
+**AppKit 0.2.x archive.** Use an [AppKit checkout](https://github.com/tanvesh01/effect-swiftui/tree/0.2.1) for this example. For current controls, see the [SwiftUI overview](../../index.mdx).
 
 From the repository checkout, `bun run demo:desktop` opens the travel notebook using **only built-in views**. Select a section, choose a document, then press **Show checklist** in the toolbar (or ⌘2). Check a task, navigate away and return: the notebook model, not a Swift shell, owns the checkmark. `bun run demo:workspace` opens the original custom SwiftUI rendering shown in the recording.
 
@@ -56,4 +58,4 @@ An action is `{ id, title, symbol?, key? }`. Handle `on("action", id => …)` to
 - `resize`: `{ width, height }` in points; successive frame changes during layout are coalesced.
 - `drop`: `{ files: string[], text: string | null }` for a copy from the dragging pasteboard. `files` contains **file URL strings**, not bytes, persistent permissions or security-scoped bookmarks. Set `dragText` to start native text drags from this region.
 
-The [TypeScript entry](https://github.com/tanvesh01/effect-appkit/blob/HEAD/examples/kestrel/desktop.ts) composes the split view, toolbar, library list, document table, reader, checklist, menus, presentations and note drop target. The same notebook model also runs the separately registered SwiftUI example.
+The [TypeScript entry](https://github.com/tanvesh01/effect-swiftui/blob/0.2.1/examples/kestrel/desktop.ts) composes the split view, toolbar, library list, document table, reader, checklist, menus, presentations and note drop target. The same notebook model also runs the separately registered SwiftUI example.

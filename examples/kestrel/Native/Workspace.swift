@@ -1,6 +1,53 @@
-import AppKit
-import EffectAppKit
+#if os(macOS)
+import EffectSwiftUI
+import NotebookSync
 import SwiftUI
+
+/// The standalone example and the widget-hosting app share the same window and appearance controls.
+public struct WorkspaceWindow<Content: View>: Scene {
+    private let title: String
+    private let isWorkspace: Bool
+    private let content: Content
+    @State private var appearance: ColorScheme?
+
+    public init(_ title: String = "Travel Notebook", isWorkspace: Bool = true, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.isWorkspace = isWorkspace
+        self.content = content()
+    }
+
+    public var body: some Scene {
+        Window(title, id: "notebook") {
+            if isWorkspace {
+                let surface = content.frame(minWidth: 930, maxWidth: .infinity, minHeight: 540, maxHeight: .infinity)
+                    .preferredColorScheme(appearance)
+                if #available(macOS 15, *) {
+                    surface.containerBackground(.regularMaterial, for: .window)
+                } else {
+                    surface.background(.regularMaterial)
+                }
+            } else {
+                content.frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .defaultSize(width: isWorkspace ? 1440 : 360, height: isWorkspace ? 810 : 180)
+        .windowStyle(.hiddenTitleBar)
+        .windowResizability(.contentMinSize)
+        .commands {
+            CommandGroup(after: .toolbar) {
+                if isWorkspace {
+                    Menu("Appearance") {
+                        Picker("Appearance", selection: $appearance) {
+                            Text("System").tag(nil as ColorScheme?)
+                            Text("Light").tag(ColorScheme.light as ColorScheme?)
+                            Text("Dark").tag(ColorScheme.dark as ColorScheme?)
+                        }.pickerStyle(.inline)
+                    }
+                }
+            }
+        }
+    }
+}
 
 struct WorkspaceTask: Decodable, Identifiable {
     let id, documentID, title, due: String
@@ -47,10 +94,12 @@ private struct WindowProps: Decodable { let showSidebar: Bool }
 enum WorkspaceEvent: Encodable {
     case toggledSidebar, closedDocument
     case changedSearch(String), selectedSection(String), createdNote(String), selectedFilter(String)
-    case changedShowCompleted(Bool), addedTask(String), archivedDocument(String), openedDocument(String), toggledTask(String)
+    case changedShowCompleted(Bool), addedTask(documentID: String, title: String), archivedDocument(String), openedDocument(String)
+    case setLocalTaskDone(documentID: String, taskID: String, done: Bool)
+    case tripCommitted(TripSnapshot)
 
     private enum Field: String, CodingKey {
-        case _tag, query, section, text, filter, showCompleted, title, documentID, taskID
+        case _tag, query, section, text, filter, showCompleted, title, documentID, taskID, done, snapshot
     }
 
     func encode(to encoder: Encoder) throws {
@@ -64,10 +113,18 @@ enum WorkspaceEvent: Encodable {
         case let .createdNote(text): tag = "CreatedNote"; try fields.encode(text, forKey: .text)
         case let .selectedFilter(filter): tag = "SelectedFilter"; try fields.encode(filter, forKey: .filter)
         case let .changedShowCompleted(value): tag = "ChangedShowCompleted"; try fields.encode(value, forKey: .showCompleted)
-        case let .addedTask(title): tag = "AddedTask"; try fields.encode(title, forKey: .title)
+        case let .addedTask(documentID, title):
+            tag = "AddedTask"
+            try fields.encode(documentID, forKey: .documentID)
+            try fields.encode(title, forKey: .title)
         case let .archivedDocument(id): tag = "ArchivedDocument"; try fields.encode(id, forKey: .documentID)
         case let .openedDocument(id): tag = "OpenedDocument"; try fields.encode(id, forKey: .documentID)
-        case let .toggledTask(id): tag = "ToggledTask"; try fields.encode(id, forKey: .taskID)
+        case let .setLocalTaskDone(documentID, taskID, done):
+            tag = "SetLocalTaskDone"
+            try fields.encode(documentID, forKey: .documentID)
+            try fields.encode(taskID, forKey: .taskID)
+            try fields.encode(done, forKey: .done)
+        case let .tripCommitted(snapshot): tag = "TripCommitted"; try fields.encode(snapshot, forKey: .snapshot)
         }
         try fields.encode(tag, forKey: ._tag)
     }
@@ -75,162 +132,82 @@ enum WorkspaceEvent: Encodable {
 
 typealias WorkspaceSend = @MainActor (WorkspaceEvent) -> Void
 
-@MainActor final class NotebookChildren: ObservableObject {
-    private struct Entry {
-        let view: NSView
-        let revision: Int
+@MainActor public let workspaceRegistrations: [NativeViewRegistration] = [
+    NativeViewRegistration(name: "NotebookWindow", container: { (props: WindowProps, send: @escaping WorkspaceSend, children: [AnyView]) in
+        Workspace(props: props, send: send, children: children)
+    }),
+    NativeViewRegistration(name: "NotebookSidebar") { (props: SidebarProps, send: @escaping WorkspaceSend) in
+        WorkspaceSidebar(props: props, send: send)
+    },
+    NativeViewRegistration(name: "NotebookQueue", container: { (props: QueueProps, send: @escaping WorkspaceSend, children: [AnyView]) in
+        WorkspaceQueue(props: props, send: send, children: children)
+    }),
+    NativeViewRegistration(name: "NotebookReader", container: { (props: ReaderProps, send: @escaping WorkspaceSend, children: [AnyView]) in
+        WorkspaceReader(props: props, send: send, children: children)
+    }),
+    NativeViewRegistration(name: "NotebookTaskRow") { (props: RowProps, send: @escaping WorkspaceSend) in
+        WorkspaceTaskRow(props: props, send: send)
     }
-
-    @Published private var views: [NSUserInterfaceItemIdentifier: Entry] = [:]
-    private var revision = 0
-    @Published var localRing: String?
-
-    func insert(_ view: NSView) {
-        guard let key = view.identifier else { preconditionFailure("A notebook child must identify its slot") }
-        if let row = view as? TaskRowHost { row.controller.rootView.markLocal = { [weak self] in self?.localRing = $0 } }
-        // Even a move of the same view detaches it in AppKit. Give SwiftUI a
-        // fresh slot to adopt it; the child (and its native state) stays alive.
-        revision += 1
-        views[key] = Entry(view: view, revision: revision)
-    }
-
-    func remove(_ view: NSView) {
-        guard let key = view.identifier, views[key]?.view === view else { return }
-        views.removeValue(forKey: key)
-        view.removeFromSuperview()
-    }
-
-    @ViewBuilder func slot(_ id: String, textSize: CGFloat? = nil) -> some View {
-        if let entry = views[NSUserInterfaceItemIdentifier(id)] {
-            NotebookSlot(child: entry.view, textSize: textSize).id(entry.revision)
-        }
-    }
-}
-
-// SwiftUI owns this slot, not the mounted view. Recreating a lazy scroll cell or
-// moving a keyed child can reparent the same native host without recreating it.
-private struct NotebookSlot: NSViewRepresentable {
-    let child: NSView
-    let textSize: CGFloat?
-
-    func makeNSView(context: Context) -> NSView {
-        let slot = NSView()
-        slot.clipsToBounds = true
-        return slot
-    }
-
-    func updateNSView(_ slot: NSView, context: Context) {
-        if child.superview !== slot {
-            child.removeFromSuperview()
-            child.frame = slot.bounds
-            child.autoresizingMask = [.width, .height]
-            child.translatesAutoresizingMaskIntoConstraints = true
-            slot.addSubview(child)
-        }
-        if let row = child as? TaskRowHost, let textSize, row.controller.rootView.textSize != textSize {
-            row.controller.rootView.textSize = textSize
-        }
-    }
-
-    func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSView, context: Context) -> CGSize? {
-        let size = proposal.replacingUnspecifiedDimensions()
-        guard size.width.isFinite, size.height.isFinite else { return nil }
-        guard let row = child as? TaskRowHost else { return size }
-        let measured = row.controller.sizeThatFits(in: CGSize(width: size.width, height: .greatestFiniteMagnitude))
-        return CGSize(width: size.width, height: measured.height)
-    }
-}
-
-// Intrinsic-size examples are centered by the renderer; this shell fills the window.
-@MainActor private final class WindowCanvas: NSHostingView<Workspace> {
-    private var edges: [NSLayoutConstraint] = []
-    override func viewDidMoveToWindow() {
-        super.viewDidMoveToWindow()
-        NSLayoutConstraint.deactivate(edges)
-        guard let container = window?.contentView, isDescendant(of: container) else { edges = []; return }
-        edges = [widthAnchor.constraint(equalTo: container.widthAnchor), heightAnchor.constraint(equalTo: container.heightAnchor)]
-        NSLayoutConstraint.activate(edges)
-    }
-}
-
-@MainActor private func pane<V: View>(_ name: String, _ root: V) -> NSHostingView<V> {
-    let view = NSHostingView(rootView: root)
-    view.identifier = NSUserInterfaceItemIdentifier(name)
-    view.sizingOptions = []
-    view.safeAreaRegions = []
-    return view
-}
-
-@MainActor package let workspaceRegistrations: [NativeViewRegistration] = [
-    NativeViewRegistration(name: "NotebookWindow", make: { (props: WindowProps, send: @escaping WorkspaceSend) -> WindowCanvas in
-        let view = WindowCanvas(rootView: Workspace(props: props, send: send, children: NotebookChildren()))
-        view.sizingOptions = []
-        view.safeAreaRegions = []
-        return view
-    }, update: { $0.rootView.props = $1 },
-       insertChild: { view, child, _ in view.rootView.children.insert(child) },
-       removeChild: { view, child in view.rootView.children.remove(child) }),
-    NativeViewRegistration(name: "NotebookSidebar", make: { (props: SidebarProps, send: @escaping WorkspaceSend) in
-        pane("NotebookSidebar", WorkspaceSidebar(props: props, send: send))
-    }, update: { $0.rootView.props = $1 }),
-    NativeViewRegistration(name: "NotebookQueue", make: { (props: QueueProps, send: @escaping WorkspaceSend) in
-        pane("NotebookQueue", WorkspaceQueue(props: props, send: send, children: NotebookChildren()))
-    }, update: { $0.rootView.props = $1 },
-       insertChild: { view, child, _ in view.rootView.children.insert(child) },
-       removeChild: { view, child in view.rootView.children.remove(child) }),
-    NativeViewRegistration(name: "NotebookReader", make: { (props: ReaderProps, send: @escaping WorkspaceSend) in
-        pane("NotebookReader", WorkspaceReader(props: props, send: send, children: NotebookChildren()))
-    }, update: { $0.rootView.props = $1 },
-       insertChild: { view, child, _ in view.rootView.children.insert(child) },
-       removeChild: { view, child in view.rootView.children.remove(child) }),
-    NativeViewRegistration(name: "NotebookTaskRow", make: { (props: RowProps, send: @escaping WorkspaceSend) in
-        TaskRowHost(props: props, send: send)
-    }, update: { view, props in view.controller.rootView.props = props })
 ]
-
-private struct WorkspaceBackdrop: NSViewRepresentable {
-    func makeNSView(context: Context) -> NSVisualEffectView {
-        let view = NSVisualEffectView()
-        view.material = .sidebar
-        view.blendingMode = .behindWindow
-        return view
-    }
-    func updateNSView(_ view: NSVisualEffectView, context: Context) {}
-}
 
 private struct Workspace: View {
     var props: WindowProps
     let send: WorkspaceSend
-    @ObservedObject var children: NotebookChildren
+    let children: [AnyView]
+    @Environment(NotebookClient.self) private var client
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    @ViewBuilder private func pane(_ index: Int) -> some View {
+        if children.indices.contains(index) { children[index] }
+    }
 
     var body: some View {
         GeometryReader { geometry in
             HStack(spacing: 0) {
                 if props.showSidebar {
-                    children.slot("NotebookSidebar").frame(width: max(174, min(244, geometry.size.width * 0.17)))
-                        .background(Color(nsColor: .windowBackgroundColor).opacity(0.10))
+                    pane(0)
+                        .safeAreaInset(edge: .top, spacing: 0) { toolbarClearance }
+                        .frame(width: max(174, min(244, geometry.size.width * 0.17)))
+                        .background(.background.opacity(0.22))
                     Divider().opacity(0.5)
                 }
-                children.slot("NotebookQueue")
-                    .padding(.top, props.showSidebar ? 0 : 36)
+                pane(props.showSidebar ? 1 : 0)
+                    .safeAreaInset(edge: .top, spacing: 0) {
+                        if !props.showSidebar { toolbarClearance }
+                    }
                     .frame(width: min(365, max(272, geometry.size.width * 0.255)))
-                children.slot("NotebookReader")
+                pane(props.showSidebar ? 2 : 1)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             .background {
-                ZStack {
-                    WorkspaceBackdrop()
-                    LinearGradient(colors: [.cyan.opacity(0.09), .clear, .orange.opacity(0.14)], startPoint: .topLeading, endPoint: .bottomTrailing)
-                }
-            }
-            .overlay(alignment: .topLeading) {
-                Button { send(.toggledSidebar) } label: { Image(systemName: "sidebar.left").frame(width: 28, height: 22) }
-                    .buttonStyle(.plain).foregroundStyle(.secondary)
-                    .accessibilityLabel(props.showSidebar ? "Hide sidebar" : "Show sidebar")
-                    .padding(.leading, 97).padding(.top, 15)
+                Color(white: scheme == .dark ? 0.13 : 0.96)
+                    .opacity(reduceTransparency ? 1 : 0.22)
             }
         }
-        .ignoresSafeArea()
+        .ignoresSafeArea(.container, edges: .top)
+        .toolbar {
+            ToolbarItem(placement: .navigation) {
+                Button { send(.toggledSidebar) } label: {
+                    Label(props.showSidebar ? "Hide sidebar" : "Show sidebar", systemImage: "sidebar.left")
+                }
+            }
+        }
+        .toolbarBackground(.hidden, for: .windowToolbar)
+        .safeAreaInset(edge: .bottom) {
+            if let error = client.errorMessage {
+                Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.secondary).padding(6)
+            } else if !client.isConnected {
+                Text("Connecting to the shared itinerary…").foregroundStyle(.secondary).padding(6)
+            }
+        }
+        .onChange(of: client.snapshot?.revision, initial: true) {
+            if let snapshot = client.snapshot { send(.tripCommitted(snapshot)) }
+        }
+    }
+
+    private var toolbarClearance: some View {
+        Color.clear.frame(height: 52).accessibilityHidden(true)
     }
 }
 
@@ -253,7 +230,7 @@ private struct WorkspaceSidebar: View {
                 }
             }
             .padding(7).background(.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 7))
-            .padding(.horizontal, 10).padding(.top, 52).padding(.bottom, 10)
+            .padding(.horizontal, 10).padding(.vertical, 10)
             ScrollView {
                 VStack(alignment: .leading, spacing: 1) {
                     Button { note = ""; composing = true } label: {
@@ -312,3 +289,4 @@ private struct WorkspaceSidebar: View {
         }.buttonStyle(.plain).accessibilityLabel(name).accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
+#endif

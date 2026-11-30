@@ -1,0 +1,19 @@
+import 'PACKAGE/runtime'
+import {component, defineNativeView, defineNativeContainer, start} from 'PACKAGE'
+import * as UI from '@effect/ui/UiSchema'
+import * as S from 'effect/Schema'
+const g = globalThis as any
+const stats = g.benchStats = {insert:0, create:0, checked:0}
+for (const [op,count] of [['Insert','insert'],['Create','create'],['Set','checked']]) {
+  const key='PREFIX'+op, original=g[key]; g[key]=(...args:any[])=>{if(op!=='Set'||args[1]==='checked') stats[count]++; return original(...args)}
+}
+const Driver=defineNativeView('Driver'), List=defineNativeContainer('List')
+const M=UI.TaggedEnum({Step:{}})
+const Row=component({name:'Row',props:S.Struct({id:S.Number,on:S.Boolean}), model:S.Struct({}), message:M}).make({init:()=>({}),update:{Step:({model})=>model},view:h=>h.checkbox.prop('title',`Item ${h.props.id}`).prop('checked',h.props.on)})
+const ids=Array.from({length:g.benchN},(_,i)=>i), rev=ids.toReversed()
+const Root=component({name:'Bench',model:S.Struct({b:S.Boolean}),message:M}).make({init:()=>({b:false}),update:{Step:({model})=>({b:!model.b})},view:(h,{b})=>{
+  const order=b && g.benchWork==='reverse'?rev:ids
+  const rows=order.map(id=>Row(h,{key:String(id),props:{id,on:b && id===0 && g.benchWork==='toggle'}}))
+  return h.stack.children(Driver({},()=>M.Step()),g.benchCustom?List({ids:order}).children(...rows):h.stack.children(...rows))
+}})
+start(Root,{})
