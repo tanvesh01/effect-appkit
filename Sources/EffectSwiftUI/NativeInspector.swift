@@ -73,7 +73,11 @@ final class NativeInspector {
             if let hit, !region.node.isInside(hit) { continue }
             hit = region.node
         }
-        guard let hit, hit.isInside(root) else { return }
+        if let hit { select(hit) }
+    }
+
+    fileprivate func select(_ hit: NativeNode) {
+        guard isPicking, hit.isInside(root) else { return }
         let contains: @convention(block) (JSValue) -> Bool = { [weak hit] candidate in
             guard let node = candidate.toObject() as? NativeNode else { return false }
             return hit?.isInside(node) == true
@@ -122,6 +126,53 @@ private struct PickRegions: PreferenceKey {
         value.append(contentsOf: nextValue())
     }
 }
+
+#if targetEnvironment(simulator)
+private struct SimulatorPickTargets: View {
+    let regions: [PickRegion]
+    let geometry: GeometryProxy
+    let inspector: NativeInspector
+    @State private var hovered: NativeNode?
+
+    private var frontToBack: [PickRegion] {
+        var ordered: [PickRegion] = [], ancestors: [PickRegion] = []
+        for region in regions.reversed() {
+            while let parent = ancestors.last, !region.node.isInside(parent.node) {
+                ordered.append(ancestors.removeLast())
+            }
+            ancestors.append(region)
+        }
+        ordered.append(contentsOf: ancestors.reversed())
+        return ordered
+    }
+
+    var body: some View {
+        let targets = frontToBack
+        ZStack(alignment: .topLeading) {
+            ForEach(targets.indices, id: \.self) { rank in
+                let region = targets[rank]
+                let rect = geometry[region.bounds]
+                Rectangle()
+                    .fill(.clear)
+                    .overlay {
+                        if hovered === region.node { Rectangle().strokeBorder(.tint, lineWidth: 2) }
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text(verbatim: region.node.kind))
+                    .accessibilityIdentifier("EffectSwiftUI.hoverTarget.\(rank)")
+                    .accessibilityAction(named: Text(verbatim: "Inspect Effect owner")) {
+                        hovered = region.node
+                        inspector.select(region.node)
+                    }
+                    .frame(width: rect.width, height: rect.height)
+                    .position(x: rect.midX, y: rect.midY)
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("EffectSwiftUI.hoverSurface")
+    }
+}
+#endif
 
 struct InspectionTarget: ViewModifier {
     let node: NativeNode
@@ -176,7 +227,13 @@ struct DevToolsSurface: View {
                 .overlayPreferenceValue(PickRegions.self) { regions in
                     if inspector.isPicking {
                         GeometryReader { geometry in
-                            Color.clear.contentShape(Rectangle())
+                            ZStack {
+                                Color.clear
+                                #if targetEnvironment(simulator)
+                                SimulatorPickTargets(regions: regions, geometry: geometry, inspector: inspector)
+                                #endif
+                            }
+                                .contentShape(Rectangle())
                                 .onTapGesture(coordinateSpace: .local) { point in
                                     inspector.pick(in: regions, at: point, geometry: geometry)
                                 }

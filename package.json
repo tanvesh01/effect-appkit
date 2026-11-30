@@ -14,6 +14,7 @@
   "scripts": {
     "check": "tsc --noEmit",
     "devtools": "effect-ui-devtools",
+    "devtools:hover": "swift scripts/simulator-hover.swift",
     "devtools:widget": "bun scripts/widget-devtools.ts",
     "test:devtools": "bun run bundle:counter && sh scripts/package-app.sh EffectCounter && node Tests/devtools.mjs",
     "trip:server": "bun examples/sync/server.ts",
