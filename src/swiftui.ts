@@ -25,7 +25,7 @@ export interface Bridge {
   __suRemove(node: NativeNode): void
   __suSet(node: NativeNode, key: string, value: string): void
   __suOnClose?(release: () => Promise<void>): () => void
-  __suListen(node: NativeNode, callback: ((payload?: boolean | number | string) => void) | null): void
+  __suListen(node: NativeNode, callback: ((payload?: unknown, direct?: true) => void) | null): void
 }
 
 export class SwiftUI extends Context.Service<SwiftUI, Bridge>()("effect-swiftui/SwiftUI") {}
@@ -170,8 +170,12 @@ export function makeHost(bridge: Bridge): Renderer.Host<NativeNode> {
   function updateListener(node: NativeNode, s: State) {
     const listen = s.send !== undefined || s.wanted !== undefined
     if (s.listening === listen) return
-    bridge.__suListen(node, !listen ? null : payload => {
+    bridge.__suListen(node, !listen ? null : (payload, direct) => {
       if (isCustom(s.kind)) {
+        if (direct === true) {
+          s.send?.(payload)
+          return
+        }
         if (typeof payload !== "string") throw new TypeError(`SwiftUI: expected a JSON event from <${s.kind}>`)
         s.send?.(JSON.parse(payload))
         return
@@ -181,8 +185,7 @@ export function makeHost(bridge: Bridge): Renderer.Host<NativeNode> {
         s.send?.()
         return
       }
-      if (payload === undefined || typeof payload === "string" ||
-        (s.kind === "checkbox" ? typeof payload !== "boolean" : !isNormalized(payload))) {
+      if (!(s.kind === "checkbox" && typeof payload === "boolean" || s.kind === "slider" && isNormalized(payload))) {
         throw new TypeError(`SwiftUI: invalid change payload on <${s.kind}>`)
       }
       s.actual = payload

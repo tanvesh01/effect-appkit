@@ -19,6 +19,7 @@ let package = Package(
         .target(name: "KestrelExample", dependencies: ["EffectSwiftUI", "NotebookUI", "NotebookSync"], path: "examples/kestrel/Native"),
         .executableTarget(name: "EffectCounter", dependencies: ["EffectSwiftUI", "KestrelExample", "NotebookSync"]),
         .executableTarget(name: "WorkBrief", dependencies: ["EffectSwiftUI"], path: "apps/work-brief/Native"),
-        .testTarget(name: "EffectSwiftUITests", dependencies: ["EffectSwiftUI"])
+        .testTarget(name: "EffectSwiftUITests", dependencies: ["EffectSwiftUI"]),
+        .testTarget(name: "NotebookSyncTests", dependencies: ["NotebookSync"])
     ]
 )

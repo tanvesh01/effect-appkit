@@ -147,6 +147,25 @@ final class EffectSwiftUIRuntime {
         listeners[node]?.call(withArguments: arguments)
     }
 
+    private func sendJSON(_ json: String, to node: NativeNode) {
+        // Avoid the arguments array for short JSON. Converting a large UTF-8 buffer here didn't beat the object bridge.
+        guard json.utf8.count <= 15 else {
+            send(node, [json])
+            return
+        }
+        guard acceptsInput, let listener = listeners[node], let context else { return }
+        let ctx = context.jsGlobalContextRef
+        var exception: JSValueRef?
+        if let function = JSValueToObject(ctx, listener.jsValueRef, &exception) {
+            // JSON escapes embedded NUL. JSC copies this UTF-8 string and receives one primitive JS argument.
+            let text = json.withCString { JSStringCreateWithUTF8CString($0)! }
+            defer { JSStringRelease(text) }
+            var argument = JSValueMakeString(ctx, text)
+            JSObjectCallAsFunction(ctx, function, nil, 1, &argument, &exception)
+        }
+        if let exception { context.exceptionHandler?(context, JSValue(jsValueRef: exception, in: context)) }
+    }
+
     private func registrationError(_ message: String) {
         // Effect may catch a renderer exception before JSContext sees it.
         lastException = message
@@ -207,8 +226,13 @@ final class EffectSwiftUIRuntime {
             guard key == "props" else { return bridgeError("Unsupported custom SwiftUI property: \(key)") }
             guard customNodes.contains(node) else { return bridgeError("Removed custom SwiftUI node: \(registration.name)") }
             do {
-                node.customContent = try registration.decode(Data(value.utf8)) { [weak self, weak node] payload in
-                    if let node { self?.send(node, [payload]) }
+                node.customContent = try registration.decode(Data(value.utf8)) { [weak self, weak node] encode in
+                    guard let self, let node, self.acceptsInput, self.listeners[node] != nil, let context = self.context else { return }
+                    // Encoding can synchronously remove the node or replace its listener. Both sends look it up again.
+                    switch try encode(context) {
+                    case .json(let text): self.sendJSON(text, to: node)
+                    case .direct(let value): self.send(node, [value, true])
+                    }
                 }
             } catch {
                 registrationError("Invalid props for custom:\(registration.name): \(error)")
