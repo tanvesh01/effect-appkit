@@ -195,6 +195,12 @@ final class ServiceTests: XCTestCase {
         let back = NSMenuItem(title: "Back", action: #selector(AppKitNavigation.goBack(_:)), keyEquivalent: "["); back.target = history
         let forward = NSMenuItem(title: "Forward", action: #selector(AppKitNavigation.goForward(_:)), keyEquivalent: "]"); forward.target = history
         let menu = NSMenu(); menu.addItem(back); menu.addItem(forward)
+        let edit = try XCTUnwrap(views(NSButton.self, under: view).first { $0.title == "Edit note" })
+        edit.performClick(nil); try await until { edit.title == "Discard edits" }
+        menu.performActionForItem(at: 0)
+        try await until { history.currentURL == "/note/7" && has("Route: /note/7") }
+        XCTAssertFalse(history.canGoForward)
+        edit.performClick(nil); try await until { edit.title == "Edit note" }
         menu.performActionForItem(at: 0); try await until { has("Route: /note/1") }; XCTAssertTrue(history.canGoForward)
         menu.performActionForItem(at: 1); try await until { has("Route: /note/7") }; XCTAssertFalse(history.canGoForward)
         server.available = false

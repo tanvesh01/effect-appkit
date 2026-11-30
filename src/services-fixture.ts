@@ -21,21 +21,23 @@ class Summary extends Query.Service<Summary>()("notes/Summary", {
     }).pipe(Effect.mapError(String))
   }))
 }
-const Message = UiSchema.TaggedEnum({ ChangedRoute: { route: routes }, OpenNote: {}, ToggleWatch: {} })
+const Message = UiSchema.TaggedEnum({ ChangedRoute: { route: routes }, OpenNote: {}, ToggleWatch: {}, ToggledDirty: {} })
 const Inbox = component({
-  name: "Inbox", props: Schema.Struct({ route: routes }), model: Schema.Struct({ route: routes, watching: Schema.Boolean }), message: Message,
+  name: "Inbox", props: Schema.Struct({ route: routes }), model: Schema.Struct({ route: routes, watching: Schema.Boolean, dirty: Schema.Boolean }), message: Message,
   queries: { summary: { query: Summary, args: ({ model }) => model.watching ? {} : undefined } }
 }).make({
-  init: ({ props }) => ({ ...props, watching: true }),
+  init: ({ props }) => ({ ...props, watching: true, dirty: false }),
   update: {
     ChangedRoute: ({ model }, { route }) => ({ ...model, route }),
     ToggleWatch: ({ model }) => ({ ...model, watching: !model.watching }),
+    ToggledDirty: ({ model }) => ({ ...model, dirty: !model.dirty }),
     OpenNote: $ => $.run(Router.push(routes, routes.Note({ params: { id: 1 } })).pipe(Command.asNoop))
   },
-  subscriptions: ({ model }) => [Router.subscription(routes, model.route, route => Message.ChangedRoute({ route }))],
+  subscriptions: ({ model }) => [Router.subscription(routes, model.route, route => Message.ChangedRoute({ route })), model.dirty && Router.blocked("note")],
   view: (h, model) => h.stack.children(
     h.label.prop("value", `Route: ${routes.print(model.route)}`),
     h.label.prop("value", `${h.queries.summary._tag}: ${Option.getOrElse(AsyncResult.value(h.queries.summary), () => "no summary")}`),
+    h.button.prop("title", model.dirty ? "Discard edits" : "Edit note").on("press", Message.ToggledDirty()),
     h.button.prop("title", model.watching ? "Stop watching" : "Watch summary").on("press", Message.ToggleWatch()),
     h.button.prop("title", "Open first note").on("press", Message.OpenNote()),
     h.queries.summary._tag === "Failure" && h.label.prop("value", Cause.pretty(h.queries.summary.cause))
