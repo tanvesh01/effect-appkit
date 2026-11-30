@@ -11,10 +11,10 @@
   "search": { "prompt": "Search documentation…" },
   "navbar": {
     "links": [
-      { "label": "GitHub", "href": "https://github.com/tanvesh01/effect-swiftui" },
+      { "label": "Star on GitHub", "icon": "star", "href": "https://github.com/tanvesh01/effect-swiftui" },
       { "label": "File an issue", "href": "https://github.com/tanvesh01/effect-swiftui/issues/new" }
     ],
-    "primary": { "type": "button", "label": "SwiftUI quickstart", "href": "/docs/quickstart" }
+    "primary": { "type": "button", "label": "Quickstart", "href": "/docs/quickstart" }
   },
   "navigation": {
     "tabs": [
@@ -22,8 +22,10 @@
         "tab": "Effect SwiftUI",
         "icon": "book-open",
         "groups": [
-          { "group": "Getting started", "icon": "sparkles", "pages": ["index", "docs/quickstart"] },
-          { "group": "Travel Notebook", "icon": "map", "pages": ["docs/notebook/mac", "docs/notebook/iphone", "docs/notebook/widget"] },
+          { "group": "Getting started", "icon": "sparkles", "pages": ["index", "docs/quickstart", "docs/distribute"] },
+          { "group": "Examples", "icon": "app-window", "pages": [
+            { "group": "Travel Notebook", "icon": "map", "pages": ["docs/notebook/mac", "docs/notebook/iphone", "docs/notebook/widget"] }
+          ] },
           { "group": "Renderer", "icon": "layers", "pages": ["docs/guides/swiftui-controls"] }
         ]
       },

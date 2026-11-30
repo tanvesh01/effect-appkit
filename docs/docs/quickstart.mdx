@@ -1,11 +1,14 @@
 ---
 $schema: https://holocron.so/frontmatter.json
 title: "Install Effect SwiftUI and build a counter"
-sidebarTitle: SwiftUI quickstart
+sidebarTitle: Quickstart
+icon: "lucide:rocket"
 description: Add the Swift package and TypeScript adapter to an app and render an interactive SwiftUI button.
 ---
 
 Start with a SwiftUI app targeting **macOS 14+ or iOS 17+**, Xcode with Swift 5.10 or later, and Bun. To try the full counter without creating an app, [run it from the source checkout](#run-the-repository-example).
+
+For a new app, use **File → New → Project** in Xcode. Choose the **App** template for your platform, select **SwiftUI** as the interface and **Swift** as the language. Set the app target’s minimum deployment version to macOS 14 or later, or iOS 17 or later. No separate scaffolding framework is needed.
 
 ## 1. Add the Swift package
 
@@ -87,6 +90,8 @@ struct CounterApp: App {
 ```
 
 Run the app and press **Count: 0**. The SwiftUI button now reads **Count: 1**. Swift supplies the surface, not a second copy of the count.
+
+Ready to share your app? [Distribute your app from Xcode](./distribute.mdx).
 
 ## Run the repository example
 
