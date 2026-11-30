@@ -1,11 +1,13 @@
 ---
 $schema: https://holocron.so/frontmatter.json
-title: "Built-in controls"
+title: "AppKit 0.2.x: Built-in controls"
 sidebarTitle: Controls
 description: Look up each AppKit element, its typed properties, and what its native events deliver to TypeScript.
 prompt: |
   Check the vocabulary and controlled input behavior in @/src/appkit.ts against @/Sources/EffectAppKit/EffectAppKit.swift.
 ---
+
+**AppKit 0.2.x archive.** This table describes the deprecated AppKit renderer. For the current controls, see the [SwiftUI overview](../../index.mdx).
 
 Inside a component’s `view(h, model)`, use `h` to describe native elements. `.children(...)` sets layout order, `.prop(key, value)` writes a native property, and `.on(name, handler)` turns a native action into a component message.
 
@@ -42,7 +44,7 @@ This `view` can replace the one in `src/counter.ts`. A press sends the same `Cou
 
 ## Map a slider to a model value
 
-The native slider has no `min`, `max`, or `step` property in this vocabulary. In the [counter](../quickstart.mdx), the model uses whole-number steps from 1 to 10. Convert in both directions:
+The native slider has no `min`, `max`, or `step` property in this vocabulary. In the [AppKit counter](https://github.com/tanvesh01/effect-swiftui/blob/0.2.1/src/counter.ts), the model uses whole-number steps from 1 to 10. Convert in both directions:
 
 ```ts
 h.slider
@@ -87,7 +89,7 @@ All interactive built-ins accept `focused`, report `.on("focusChange", focused =
 
 ## Editable forms
 
-Run `bun run demo:form` for the [complete TS-only example](https://github.com/tanvesh01/effect-swiftui/blob/main/src/form.ts). Tab from Name to Access code, Shift-Tab back; enter a name, press Return to save, and Escape to reset. Locking the form leaves the name and notes selectable but read-only and disables search.
+Run `bun run demo:form` for the [complete TS-only example](https://github.com/tanvesh01/effect-swiftui/blob/0.2.1/src/form.ts). Tab from Name to Access code, Shift-Tab back; enter a name, press Return to save, and Escape to reset. Locking the form leaves the name and notes selectable but read-only and disables search.
 
 ```ts
 h.textField.prop("value", model.name).prop("placeholder", "Contact name")

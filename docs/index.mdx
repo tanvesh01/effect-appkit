@@ -1,34 +1,26 @@
 ---
 $schema: https://holocron.so/frontmatter.json
-title: "Effect AppKit"
+title: "Effect SwiftUI"
 sidebarTitle: "Overview"
-description: "Run the travel notebook example, a native SwiftUI app driven by Effect UI. Inspect its model and test the running app through DevTools."
-"og:image": /images/effect-appkit-social.png
-"og:image:width": 1200
-"og:image:height": 630
+description: "Build a native SwiftUI interface for an Effect UI component on macOS or iOS."
 "og:url": https://tanvesh01.github.io/effect-swiftui/
 icon: "lucide:home"
 ---
 
-Build a native Mac interface with SwiftUI or AppKit and let an Effect UI component own its state. In the **Travel Notebook Example**, the itinerary and task queue share one checklist.
+Keep the model, messages and updates in TypeScript. The `effect-swiftui` adapter runs that component in JavaScriptCore; the `EffectSwiftUI` Swift package renders its view with SwiftUI. A button press sends a message back to the same model. No web view or separate JavaScript process is involved.
 
-[Install in your own app](./docs/guides/embedding.mdx) with Swift Package Manager and the published npm adapter. To try the demo instead, run the notebook below.
+[Install Effect SwiftUI 1.0 and build a counter](./docs/quickstart.mdx) for macOS 14+ or iOS 17+.
 
-<Frame caption="Travel Notebook Example · From Naples to the Alps">
-  <img src="/images/kestrel-workspace.png" alt="Travel notebook in dark mode with a rose-tinted sidebar, booking queue, and the open Alps itinerary." />
-</Frame>
+## What can I render?
 
-[Run the example or watch the recording](./docs/examples/kestrel-workspace.mdx) · [See the animated GIF](/images/kestrel-workspace.gif)
+Use stacks and rows to arrange text, buttons, toggles and sliders. For a control the renderer doesn't provide, register a SwiftUI view with the surface. The [preset picker](https://github.com/tanvesh01/effect-swiftui/blob/1.0.0/src/presets.ts) shows how a native selection becomes a TypeScript message.
 
 ## Run the notebook
 
-From the repository root, on a Mac with Bun and Xcode:
+For a larger example, see the [Travel Notebook setup](https://github.com/tanvesh01/effect-swiftui/tree/1.0.0#local-sync-demo-mac-notebook-iphone-simulator-and-next-stop-widget). The Mac and iPhone apps share checklist state through a local server; the widget displays a saved snapshot without running the renderer.
 
-```sh
-bun install --frozen-lockfile --ignore-scripts
-bun run demo:workspace
-```
+## Coming from Effect AppKit?
 
-To test the running notebook with an agent, [enable Effect UI DevTools](./docs/examples/kestrel-workspace.mdx#test-the-running-app-with-an-agent). The agent can read the live model, toggle a booking, and verify the result without simulating clicks.
+`effect-appkit` and the `EffectAppKit` Swift product are deprecated. SwiftUI 1.0 is a new renderer, not a new name for the old API. It does not implement AppKit’s controlled text editing, selection and IME handling, native services, test driver or DevTools integration. Custom native views must return SwiftUI views rather than mount `NSView` instances.
 
-For a smaller example, try the [counter quickstart](./docs/quickstart.mdx). To bring your own SwiftUI or AppKit control, [register a native view](./docs/guides/custom-views.mdx).
+Maintaining an existing app? Keep the Swift and npm versions paired and use the [AppKit 0.2.x installation guide](./docs/guides/embedding.mdx). The [0.2.1 release and its assets](https://github.com/tanvesh01/effect-swiftui/releases/tag/0.2.1) remain separate from SwiftUI.

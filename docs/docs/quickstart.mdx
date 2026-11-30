@@ -1,49 +1,108 @@
 ---
 $schema: https://holocron.so/frontmatter.json
-title: "Run the native counter"
-sidebarTitle: Quickstart
-description: Build the bundled TypeScript example and change its model from a real macOS window.
-prompt: |
-  Keep the commands and expected behavior aligned with @/package.json, @/Package.swift, and @/src/counter.ts.
+title: "Install Effect SwiftUI and build a counter"
+sidebarTitle: SwiftUI quickstart
+description: Add the Swift package and TypeScript adapter to an app and render an interactive SwiftUI button.
 ---
 
-Start in your local `effect-appkit` directory on macOS 14 or later, with Xcode (Swift 5.10 or later) and Bun installed. The repository uses Bun 1.3.14. You don’t need to create an Xcode project to run the example.
+Start with a SwiftUI app targeting **macOS 14+ or iOS 17+**, Xcode with Swift 5.10 or later, and Bun. To try the full counter without creating an app, [run it from the source checkout](#run-the-repository-example).
 
-To run this example, clone the [repository](https://github.com/tanvesh01/effect-swiftui) and `cd effect-swiftui`. **Adding the library to an existing app?** Skip the clone and [install the Swift package and npm adapter](./guides/embedding.mdx).
+## 1. Add the Swift package
 
-<Steps>
-  <Step title="Install the locked JavaScript dependencies">
-    ```sh
-    bun install --frozen-lockfile --ignore-scripts
-    ```
-  </Step>
-  <Step title="Build the counter and open its window">
-    ```sh
-    bun run bundle:counter
-    swift run EffectCounter dist/counter.js
-    ```
+In Xcode, choose **File → Add Package Dependencies**, enter `https://github.com/tanvesh01/effect-swiftui.git`, select **Exact Version: 1.0.0**, and add the **EffectSwiftUI** product to your app target.
 
-    Bun turns `src/counter.ts` into one JavaScript file. SwiftPM builds the macOS executable, which reads that file and runs it in JavaScriptCore. The terminal command stays active while the window is open.
-  </Step>
-  <Step title="Change the count">
-    Click **Count: 0**, or press **⌘I** in the counter window. Both send `Count`; the title becomes **Count: 1**. Drag the slider to **Step: 10**, check **Count down**, then press **⌘I** again. The button now reads **Count: -9**. The shortcut is declared on `h.button` in TypeScript, not in a Swift menu.
-  </Step>
-</Steps>
+For a SwiftPM manifest instead, add `.package(url: "https://github.com/tanvesh01/effect-swiftui.git", exact: "1.0.0")` to the package dependencies and `.product(name: "EffectSwiftUI", package: "effect-swiftui")` to your target dependencies. The Swift module is `EffectSwiftUI` in both cases.
 
-<Frame caption="The button applies the step; the checkbox chooses the direction and the slider chooses its size.">
-  <img src="/images/counter.png" alt="Effect Counter window with a count button, Count down checkbox, step slider, and numeric step label" />
-</Frame>
+## 2. Bundle the component
+
+In the directory containing your app’s `package.json`, install the adapter and the two packages the component imports. This command targets the **1.0.0 npm release**; if it isn't available in your registry yet, use the source checkout below.
+
+```sh
+bun add --exact effect-swiftui@1.0.0 effect@4.1.7 'https://pkg.pr.new/Effect-TS/ui/@effect/ui@82a1750'
+```
+
+`@effect/ui` is a commit-pinned upstream preview; a fresh install needs access to `pkg.pr.new`. Keep the resulting lockfile. Create `src/counter.ts`:
+
+```ts
+import "effect-swiftui/runtime"
+import * as UiSchema from "@effect/ui/UiSchema"
+import { component, start } from "effect-swiftui"
+import * as Schema from "effect/Schema"
+
+const Message = UiSchema.TaggedEnum({ Count: {} })
+const Counter = component({
+  name: "Counter",
+  model: Schema.Struct({ count: Schema.Number }),
+  message: Message
+}).make({
+  init: () => ({ count: 0 }),
+  update: {
+    Count: ({ model }) => ({ count: model.count + 1 })
+  },
+  view: (h, model) => h.button
+    .prop("title", `Count: ${model.count}`)
+    .on("press", Message.Count())
+})
+
+start(Counter, {})
+```
+
+Import the runtime first so JavaScriptCore has text encoding support before Effect loads. Bundle the entry as a single script:
+
+```sh
+bun build src/counter.ts --target=browser --format=iife --conditions=production --minify --outfile=dist/counter.js
+```
+
+Add the generated **file** `dist/counter.js` to your Xcode app target’s **Copy Bundle Resources**. Rebuild it whenever you change the TypeScript. Bun is not required on the user's device, and the browser build target does not provide a DOM.
+
+## 3. Show the counter
+
+Replace the SwiftUI app’s entry point with the following. Load only a trusted script: the bundle runs inside your app.
+
+```swift
+import EffectSwiftUI
+import Foundation
+import SwiftUI
+
+@main
+struct CounterApp: App {
+    private let script = Result {
+        guard let url = Bundle.main.url(forResource: "counter", withExtension: "js") else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        return try String(contentsOf: url, encoding: .utf8)
+    }
+
+    var body: some Scene {
+        WindowGroup {
+            switch script {
+            case .success(let source):
+                EffectSwiftUISurface(script: source)
+            case .failure(let error):
+                Text("Cannot load counter.js: \(error.localizedDescription)")
+            }
+        }
+    }
+}
+```
+
+Run the app and press **Count: 0**. The SwiftUI button now reads **Count: 1**. Swift supplies the surface, not a second copy of the count.
+
+## Run the repository example
+
+On a Mac, clone the SwiftUI release checkout (skip the first two commands if you already have it). The repository uses Bun 1.3.14:
+
+```sh
+git clone --branch 1.0.0 --depth 1 https://github.com/tanvesh01/effect-swiftui.git
+cd effect-swiftui
+bun install --frozen-lockfile --ignore-scripts
+bun run demo
+```
+
+The [full counter](https://github.com/tanvesh01/effect-swiftui/blob/1.0.0/src/counter.ts) adds a slider, a **Count down** checkbox and a **⌘I** shortcut. Click the count once, drag the slider to **Step: 10**, check **Count down**, then press **⌘I**: the count goes from **1** to **-9**.
 
 ## Change the starting step
 
-Close the window. In `src/counter.ts`, change the component’s `init` property:
+In the repository’s `src/counter.ts`, set `step: 5` in `init` and run `bun run demo` again. The first click now takes the count from **0** to **5**.
 
-```ts
-init: () => ({ count: 0, step: 5, down: false }),
-```
-
-Run `bun run bundle:counter` and `swift run EffectCounter dist/counter.js` again. The window starts at **Step: 5**, and the first click takes the count to **5**. Only the TypeScript model changed: the component’s `view` supplies the slider value and label, and `update` handles each native control’s message. Swift does not keep another copy of the count.
-
-To see a control implemented by the app rather than the renderer, [run the preset picker](./guides/custom-views.mdx). To use this counter in your own target, [embed a bundle](./guides/embedding.mdx).
-
-To see which message produced an update, follow [Inspect a native app with Effect UI DevTools](./guides/devtools.mdx).
+For the deprecated renderer, use the [archived AppKit installation guide](./guides/embedding.mdx) instead. Its host, controls and DevTools are not the SwiftUI API.

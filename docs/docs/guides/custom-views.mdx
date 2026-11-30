@@ -1,17 +1,19 @@
 ---
 $schema: https://holocron.so/frontmatter.json
-title: "Add a custom native view"
+title: "AppKit 0.2.x: Add a custom native view"
 sidebarTitle: Custom views
 description: Register a segmented picker, send native selections to TypeScript, and keep its state when the view is removed.
 prompt: |
   Use @/src/presets.ts, @/Sources/EffectCounter/PresetPicker.swift, and @/Sources/EffectAppKit/NativeViewRegistration.swift for the contract and lifecycle.
 ---
 
+**AppKit 0.2.x archive.** These registrations mount AppKit views, not SwiftUI views. For the current renderer, see the [SwiftUI quickstart](../quickstart.mdx).
+
 The [built-in controls](../reference/controls.mdx) include a slider but no segmented picker. To offer fixed steps of 1, 5, and 10, let Swift implement the picker and let the TypeScript component own the selected step. The picker is a **leaf**: TypeScript places it in the layout, but doesn’t describe its children.
 
 ## Try the picker
 
-After installing dependencies in the [quickstart](../quickstart.mdx), run these commands from the local package directory:
+From an [AppKit 0.2.1 checkout](https://github.com/tanvesh01/effect-swiftui/tree/0.2.1), install dependencies with `bun install --frozen-lockfile --ignore-scripts` and run:
 
 ```sh
 bun run bundle:presets

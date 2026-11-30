@@ -1,12 +1,14 @@
 ---
 $schema: https://holocron.so/frontmatter.json
-title: "Inspect a native app with Effect UI DevTools"
+title: "AppKit 0.2.x: Inspect a native app with Effect UI DevTools"
 sidebarTitle: "Effect UI DevTools"
 description: "Watch native component updates in the Effect UI timeline, then use MCP to inspect or dispatch a counter message."
 icon: "lucide:activity"
 ---
 
 import { KestrelRecording } from '../examples/kestrel-recording'
+
+**AppKit 0.2.x archive.** The [SwiftUI renderer](../quickstart.mdx) does not include this integration. The embedded panel shown below requires the [later AppKit source checkout](https://github.com/tanvesh01/effect-swiftui/tree/7d2adaa7fcf076e932d63e35afb1d5191c495243), not the 0.2.1 release.
 
 This integration connects the native renderer to **`@effect/ui-devtools`**, the inspector for Effect UI component messages and models. It is not a general-purpose Effect fiber debugger or a SwiftUI view inspector. Start in read-only mode; you don’t need an MCP client to see the timeline.
 
@@ -39,7 +41,7 @@ bun install --frozen-lockfile --ignore-scripts
 bun run devtools
 ```
 
-Leave it running. In a second terminal in the same directory, build the [counter](../quickstart.mdx) and launch it with inspection enabled:
+Leave it running. In a second terminal in the same AppKit checkout, build the [counter](https://github.com/tanvesh01/effect-swiftui/blob/0.2.1/src/counter.ts) and launch it with inspection enabled:
 
 ```sh
 bun run bundle:counter

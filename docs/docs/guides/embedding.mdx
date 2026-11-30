@@ -1,11 +1,13 @@
 ---
 $schema: https://holocron.so/frontmatter.json
-title: "Embed a bundle in your app"
+title: "AppKit 0.2.x: Embed a bundle in your app"
 sidebarTitle: Install and embed
 description: Install the Swift package and npm adapter, bundle a TypeScript component, and mount it in AppKit or SwiftUI.
 prompt: |
   Keep setup aligned with @/package.json and @/Package.swift. Check mount and teardown against @/Sources/EffectAppKit/.
 ---
+
+**AppKit 0.2.x archive.** This guide is for existing `effect-appkit` apps. For a new app, [install Effect SwiftUI](../quickstart.mdx).
 
 Your app needs two things: the `EffectAppKit` Swift library and a bundled JavaScript entry that calls `start`. Swift owns the surface’s lifetime; TypeScript owns the component’s model, messages, and updates. Bun is a build tool, not a process your app needs to launch.
 
