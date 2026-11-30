@@ -1,8 +1,7 @@
 {
   "name": "effect-swiftui",
-  "version": "0.0.0-prototype",
-  "private": true,
-  "description": "Prototype Effect UI renderer for SwiftUI on macOS and iOS.",
+  "version": "1.0.0",
+  "description": "Render Effect UI components with SwiftUI on macOS and iOS.",
   "repository": { "type": "git", "url": "git+https://github.com/tanvesh01/effect-swiftui.git" },
   "license": "MIT",
   "type": "module",

@@ -1,8 +1,10 @@
-# Effect SwiftUI renderer prototype
+# Effect SwiftUI
 
-Effect SwiftUI is the proposed macOS and iOS renderer in the [repository formerly named Effect AppKit](https://github.com/tanvesh01/effect-swiftui). It is not published or a drop-in upgrade for `EffectAppKit`. The [existing AppKit releases](https://github.com/tanvesh01/effect-swiftui/releases) remain available.
+Render Effect UI components in native macOS and iOS apps using SwiftUI. Use the `effect-swiftui` npm adapter with the `EffectSwiftUI` Swift package from [this repository](https://github.com/tanvesh01/effect-swiftui). See the [quickstart](https://tanvesh01.github.io/effect-swiftui/docs/quickstart) for installation.
 
-Run on macOS 14+ with Xcode and Bun:
+**Migrating from Effect AppKit?** The `effect-appkit` npm package and `EffectAppKit` Swift product are deprecated. [AppKit 0.2.1](https://github.com/tanvesh01/effect-swiftui/releases/tag/0.2.1) remains available for existing apps. SwiftUI 1.0 is a new renderer, not a drop-in replacement: controlled text/selection and IME, native services, the AppKit test driver, and DevTools are not ported.
+
+To run the examples from a source checkout on macOS 14+ with Xcode and Bun:
 
 ```sh
 bun install --frozen-lockfile --ignore-scripts
@@ -12,7 +14,7 @@ bun run demo:presets      # a registered SwiftUI leaf
 
 Try checking “Reserve a bunk near Courmayeur” in the notebook. The task appears in both the queue and the reader; both read the same TypeScript model. For the Work Brief window, install its backend with `bun install --cwd apps/work-brief/backend --frozen-lockfile --ignore-scripts`, then `bun run work-brief` (Node.js 22.19+). The run script defaults its data directory to `.build/work-brief-home` rather than the original app’s saved briefs.
 
-`effect-swiftui` (TypeScript) runs Effect UI in JavaScriptCore. `EffectSwiftUI` (Swift) translates its host operations into a tree rendered by SwiftUI. Demo windows are SwiftUI scenes. To embed, pass a trusted bundled script to `EffectSwiftUISurface(script:registrations:)`. Registrations supply SwiftUI views for decoded props and send typed events back to Effect. There is no AppKit renderer or `NSView` embedding API in this prototype.
+`effect-swiftui` (TypeScript) runs Effect UI in JavaScriptCore. `EffectSwiftUI` (Swift) translates its host operations into a tree rendered by SwiftUI. To embed it, pass a trusted bundled script to `EffectSwiftUISurface(script:registrations:)`. Registrations supply SwiftUI views for decoded props and send typed events back to Effect; they no longer mount `NSView` instances.
 
 `bun run test` type-checks the adapter, bundles fixtures, and runs the native host tests. `bun run test:windows` exercises the actual counter, notebook, and Work Brief windows; install the backend dependencies first and run from an Accessibility-authorized macOS terminal.
 
@@ -33,5 +35,3 @@ This loopback setup is for the iPhone simulator on the same Mac, not a physical 
 ## Comparing the renderers
 
 The [benchmarks](benchmarks/README.md) include raw samples from a real notebook window as well as isolated renderer updates. They measure different things: input to a changed captured frame versus input through an offscreen layout/display flush.
-
-This branch does not port the AppKit DevTools transport, native test driver, services, or controlled text/selection and IME support. It uses the Effect UI preview at `82a1750`, not the newer pin on `main`. The [AppKit documentation](docs/index.mdx) describes the released renderer.
