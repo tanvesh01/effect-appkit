@@ -1,6 +1,6 @@
 ---
 title: Add the Next Stop widget
-sidebarTitle: Next Stop widget
+sidebarTitle: Widget
 icon: "lucide:layout-grid"
 description: Install the real WidgetKit extension and understand how the checklist reaches the desktop or Home Screen.
 ---
@@ -25,5 +25,7 @@ With the host app open on the same platform, check the first unfinished booking.
 The widget runs in its own process. It does **not** run JavaScriptCore or connect to the Effect server. When the app receives a committed revision, it writes a `TripSnapshot` into its local App Group and asks `WidgetCenter` to reload the timeline. WidgetKit decides when to redraw. The Mac and simulator each have their own container, so keep the host open on the platform where you want to see new edits arrive.
 
 **No itinerary yet** means there’s no saved snapshot: open the host app with the server running. If a custom build says **Can’t read itinerary**, check that its app and extension use the same `TRIP_APP_GROUP` and signing entitlements.
+
+To see when WidgetKit calls the provider in a Debug build, [inspect the Next Stop widget provider](../guides/swiftui-devtools.mdx#inspect-the-next-stop-widget-provider).
 
 [Widget timeline provider](https://github.com/tanvesh01/effect-swiftui/blob/0.3.0/Apple/Widget/NextStopWidget.swift) · [SwiftUI card and sizing rules](https://github.com/tanvesh01/effect-swiftui/blob/0.3.0/Apple/Shared/TripCard.swift)

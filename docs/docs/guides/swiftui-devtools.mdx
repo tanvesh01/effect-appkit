@@ -1,0 +1,74 @@
+---
+$schema: https://holocron.so/frontmatter.json
+title: Inspect a SwiftUI app with DevTools
+sidebarTitle: DevTools
+description: Watch Effect UI updates, pick native controls, and inspect WidgetKit callbacks from your Mac.
+icon: "lucide:activity"
+---
+
+Use Effect UI DevTools to inspect a component's model, messages, and render history while the app runs. The timeline opens in a separate browser window on your Mac. It does not appear inside the app or simulator.
+
+Use a checkout that includes SwiftUI DevTools. If you don't have one, clone the repository and run `git switch --detach 1754f3c` to use [the revision tested for this guide](https://github.com/tanvesh01/effect-swiftui/tree/1754f3c0efbf252e3077d73bd05431482bfc1a65). Build the Swift host and TypeScript bundle from the same checkout. The published `0.3.0` pair does not include this integration. DevTools is available only in Debug builds.
+
+## Watch a counter update
+
+1. From the repository root, install the pinned dependencies and start the DevTools server:
+
+   ```sh
+   bun install --frozen-lockfile --ignore-scripts
+   bun run devtools
+   ```
+
+2. In a second terminal, launch the counter in read-only mode:
+
+   ```sh
+   EFFECT_SWIFTUI_DEVTOOLS=inspect bun run demo
+   ```
+
+3. Open the [DevTools timeline](http://127.0.0.1:4774) in a separate browser window and select **Counter**. Click **Count: 0** in the app. The timeline records a `Count` message and shows the model's `count` change from `0` to `1`.
+
+For Travel Notebook, run the [sync server](../notebook/mac.mdx#start-the-notebook) and use `pocket:mac` or `pocket:ios` instead of `demo`. For your own app, set `EFFECT_SWIFTUI_DEVTOOLS=inspect` in the Xcode scheme under **Run → Arguments → Environment Variables**. A sandboxed Mac app needs **Outgoing Connections (Client)**.
+
+<Frame caption="Travel Notebook runs in the iPhone simulator. In a separate Mac browser window, DevTools shows the TripCommitted message and the new checklist revision.">
+  <img src="/images/swiftui-devtools-iphone.webp" alt="Travel Notebook in the iPhone simulator beside the DevTools timeline, with the TripCommitted model diff showing revision 5 changing to 6" />
+</Frame>
+
+MCP clients connect over HTTP at `http://127.0.0.1:4774/mcp`. Use `list_sessions` to select the app, `list_instances` to find a component, and `get_state` or `list_entries` to read its model or messages. Each mounted `EffectSwiftUISurface` has a separate session. Swift-only state in custom views does not appear in the Effect model.
+
+## Pick the Effect component behind a control
+
+For picking and MCP control, restart the server with `bun run devtools --dispatch`. Relaunch the app with `EFFECT_SWIFTUI_DEVTOOLS=dispatch`. Use test data: the server has no authentication, the timeline can include model values, and a dispatched message can run the app's real commands.
+
+1. Right-click the app content on macOS, or touch and hold it on iOS. Choose **Pick a control**.
+2. Select the control. Picking identifies its Effect owner without activating the control.
+3. Call `get_picked` with the app's MCP session. The result identifies the owning component, not the private SwiftUI control. The desktop timeline does not automatically select the corresponding row.
+
+### Preview a pick by hovering in the iPhone simulator
+
+With the simulator app in dispatch mode, grant your terminal access in **System Settings → Privacy & Security → Accessibility**. Run `bun run devtools:hover` on the Mac, then choose **Pick a control** in the simulator app. With the simulator window active, move the pointer over a control. The outline and `get_picked` update without a click.
+
+Tap to finish picking or choose **Cancel pick**. Press Control-C in the helper's terminal to stop hover picking.
+
+## Send a message from MCP
+
+In a connected, controllable counter session, use `list_instances` to find `/Counter`. Call `get_message_schema` for that instance, then send `[{"_tag":"Count"}]` as the `messages` argument to `dispatch`. Read the result with `get_state`. The native button updates too.
+
+<Frame caption="The Model tab shows the change made by the dispatched Count message.">
+  <img src="/images/swiftui-devtools-counter.webp" alt="The selected Count message in the DevTools timeline, with a model diff showing count change from 0 to 1" />
+</Frame>
+
+Use `find_instances` to search Effect-owned nodes. Use `show_entry` to display a retained rendering of built-in nodes and `resume` to return to the live view. The preview is not a screenshot and does not replay side effects.
+
+## Inspect the Next Stop widget provider
+
+1. Run DevTools and install the Debug version of the [Next Stop widget](../notebook/widget.mdx).
+2. From the repository root, run `bun run devtools:widget mac` or `bun run devtools:widget ios <simulator-UDID>`. For a Mac app built outside the demo's default directory, pass the path to `TravelNotebook.app` after `mac`.
+3. Open the widget gallery or add **Next Stop** to trigger a provider callback. In the timeline, select **Next Stop (macOS provider)** or **Next Stop (iOS provider)**. In MCP, use `get_state` on `/NextStopProvider` and read `props`.
+
+The local relay reads the latest snapshot or timeline callback from the App Group. It reports the callback time, widget family, preview flag, state, and checklist counts and revision when available. It sends no titles, task IDs, or task text. A callback does not prove WidgetKit displayed the widget. The widget opens no connection and accepts no dispatch. The relay supports only macOS and simulator containers.
+
+## Connect on a different port or device
+
+For another port, start the server with `--port N` and set `EFFECT_SWIFTUI_DEVTOOLS_PORT=N` on the app. Set the same variable on the widget relay if you use it. Update the timeline and MCP URLs to match.
+
+The Mac app and iPhone simulator can reach the server over loopback. A physical iPhone cannot. To connect one, set `EFFECT_SWIFTUI_DEVTOOLS_ORIGIN` in the Debug scheme to a trusted `wss://host[:port]` origin that privately proxies to the Mac server. Use a certificate the phone trusts. Never expose the unauthenticated server to a public network.

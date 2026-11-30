@@ -12,6 +12,8 @@ import { KestrelRecording } from '../examples/kestrel-recording'
 
 This integration connects the native renderer to **`@effect/ui-devtools`**, the inspector for Effect UI component messages and models. It is not a general-purpose Effect fiber debugger or a SwiftUI view inspector. Start in read-only mode; you don’t need an MCP client to see the timeline.
 
+For the separate SwiftUI integration, see [Inspect a SwiftUI app with DevTools](./swiftui-devtools.mdx).
+
 ## Pick a control in Travel Notebook
 
 From a checkout containing the embedded panel (not the published `0.2.1`), run `bun run devtools` in one terminal and `EFFECT_APPKIT_DEVTOOLS=inspect bun run demo:workspace` in another. The server defaults to `127.0.0.1:4774`. No dispatch permission is needed.
