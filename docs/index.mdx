@@ -18,17 +18,25 @@ Write the model and its updates in TypeScript; render the interface with SwiftUI
 ## Run the notebook
 
 <CardGroup cols={1}>
-  <Card title="Mac app" icon="monitor" href="/docs/notebook/mac" horizontal>Start the local server, open the signed notebook and check a booking from either pane.</Card>
-  <Card title="iPhone app" icon="smartphone" href="/docs/notebook/iphone" horizontal>Run the companion in Simulator and watch a Mac edit appear in the Completed list.</Card>
-  <Card title="Next Stop widget" icon="layout-grid" href="/docs/notebook/widget" horizontal>Add a small or medium widget and see what it can still show after the app quits.</Card>
+  <Card title="macOS" icon="monitor" href="/docs/notebook/mac" horizontal>
+    <span style={{ maxWidth: '48ch' }}>Start the local server, open the signed notebook and check a booking from either pane.</span>
+  </Card>
+  <Card title="iOS" icon="smartphone" href="/docs/notebook/iphone" horizontal>
+    <span style={{ maxWidth: '48ch' }}>Run the companion in Simulator and watch a Mac edit appear in the Completed list.</span>
+  </Card>
+  <Card title="Widget" icon="layout-grid" href="/docs/notebook/widget" horizontal>
+    <span style={{ maxWidth: '48ch' }}>Add a small or medium widget and see what it can still show after the app quits.</span>
+  </Card>
 </CardGroup>
 
 ## Build your own interface
 
 Both apps host an Effect UI component in JavaScriptCore, without a web view. Start with the [counter quickstart](./docs/quickstart.mdx), then [register your own SwiftUI control](./docs/guides/swiftui-controls.mdx). The widget reuses SwiftUI components and a saved snapshot; it does not run JavaScript.
 
+To watch component messages and models in a Debug build, [inspect a SwiftUI app with DevTools](./docs/guides/swiftui-devtools.mdx).
+
 ## Coming from Effect AppKit?
 
-`effect-appkit` and the `EffectAppKit` Swift product are deprecated. SwiftUI 0.3 is a new renderer, not a new name for the old API. It does not implement AppKit’s controlled text editing, selection and IME handling, native services, test driver or DevTools integration. Custom native views must return SwiftUI views rather than mount `NSView` instances.
+`effect-appkit` and the `EffectAppKit` Swift product are deprecated. SwiftUI 0.3 is a new renderer, not a new name for the old API. It does not implement AppKit’s controlled text editing, selection and IME handling, native services, or test driver. The SwiftUI source checkout uses a separate DevTools window instead of AppKit’s embedded inspector. Custom native views must return SwiftUI views rather than mount `NSView` instances.
 
 Maintaining an existing app? Keep the Swift and npm versions paired and use the [AppKit 0.2.x installation guide](./docs/guides/embedding.mdx). The [0.2.1 release and its assets](https://github.com/tanvesh01/effect-swiftui/releases/tag/0.2.1) remain separate from SwiftUI.
