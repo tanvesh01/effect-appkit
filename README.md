@@ -2,7 +2,7 @@
 
 Render Effect UI components in native macOS and iOS apps using SwiftUI. Use the `effect-swiftui` npm adapter with the `EffectSwiftUI` Swift package from [this repository](https://github.com/tanvesh01/effect-swiftui). See the [quickstart](https://tanvesh01.github.io/effect-swiftui/docs/quickstart) for installation.
 
-**Migrating from Effect AppKit?** The `effect-appkit` npm package and `EffectAppKit` Swift product are deprecated. [AppKit 0.2.1](https://github.com/tanvesh01/effect-swiftui/releases/tag/0.2.1) remains available for existing apps. SwiftUI 1.0 is a new renderer, not a drop-in replacement: controlled text/selection and IME, native services, the AppKit test driver, and DevTools are not ported.
+**Migrating from Effect AppKit?** The `effect-appkit` npm package and `EffectAppKit` Swift product are deprecated. [AppKit 0.2.1](https://github.com/tanvesh01/effect-swiftui/releases/tag/0.2.1) remains available for existing apps. SwiftUI 0.3 is a new renderer, not a drop-in replacement: controlled text/selection and IME, native services, the AppKit test driver, and DevTools are not ported.
 
 To run the examples from a source checkout on macOS 14+ with Xcode and Bun:
 
