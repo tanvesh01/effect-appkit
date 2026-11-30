@@ -7,17 +7,25 @@ description: "Build a native SwiftUI interface for an Effect UI component on mac
 icon: "lucide:home"
 ---
 
-Keep the model, messages and updates in TypeScript. The `effect-swiftui` adapter runs that component in JavaScriptCore; the `EffectSwiftUI` Swift package renders its view with SwiftUI. A button press sends a message back to the same model. No web view or separate JavaScript process is involved.
+Write the model and its updates in TypeScript; render the interface with SwiftUI. In Travel Notebook, checking a train booking on the Mac also checks it on the iPhone. The Next Stop widget drops that booking from its list when WidgetKit refreshes.
 
 [Install Effect SwiftUI 0.3 and build a counter](./docs/quickstart.mdx) for macOS 14+ or iOS 17+.
 
-## What can I render?
-
-Use stacks and rows to arrange text, buttons, toggles and sliders. For a control the renderer doesn't provide, register a SwiftUI view with the surface. The [preset picker](https://github.com/tanvesh01/effect-swiftui/blob/0.3.0/src/presets.ts) shows how a native selection becomes a TypeScript message.
+<Frame caption="Travel Notebook on macOS. Open a task in the middle column to read the itinerary and edit the same checklist on the right.">
+  <img src="/images/notebook-mac.webp" alt="Three-pane Mac notebook showing the Tasks sidebar selection, booking queue, and From Naples to the Alps itinerary" />
+</Frame>
 
 ## Run the notebook
 
-For a larger example, see the [Travel Notebook setup](https://github.com/tanvesh01/effect-swiftui/tree/0.3.0#local-sync-demo-mac-notebook-iphone-simulator-and-next-stop-widget). The Mac and iPhone apps share checklist state through a local server; the widget displays a saved snapshot without running the renderer.
+<CardGroup cols={1}>
+  <Card title="Mac app" icon="monitor" href="/docs/notebook/mac" horizontal>Start the local server, open the signed notebook and check a booking from either pane.</Card>
+  <Card title="iPhone app" icon="smartphone" href="/docs/notebook/iphone" horizontal>Run the companion in Simulator and watch a Mac edit appear in the Completed list.</Card>
+  <Card title="Next Stop widget" icon="layout-grid" href="/docs/notebook/widget" horizontal>Add a small or medium widget and see what it can still show after the app quits.</Card>
+</CardGroup>
+
+## Build your own interface
+
+Both apps host an Effect UI component in JavaScriptCore, without a web view. Start with the [counter quickstart](./docs/quickstart.mdx), then [register your own SwiftUI control](./docs/guides/swiftui-controls.mdx). The widget reuses SwiftUI components and a saved snapshot; it does not run JavaScript.
 
 ## Coming from Effect AppKit?
 

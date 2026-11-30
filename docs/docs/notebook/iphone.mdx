@@ -1,0 +1,29 @@
+---
+title: Travel Notebook on iPhone
+sidebarTitle: iPhone app
+description: Install the companion in Simulator, change a booking, and see the same edit on the Mac.
+---
+
+The phone opens directly to **From Naples to the Alps**. There’s no desktop sidebar: the route notes and booking checklist share one scroll view. The bottom bar switches between **Checklist** and **Completed** without changing the Mac’s selection.
+
+<Frame caption="Checklist keeps the route in view. Completed narrows the page to bookings you’ve already checked off.">
+  <img src="/images/notebook-iphone.webp" width="276" alt="Travel Notebook on iPhone showing the route, large booking checkboxes and floating Checklist and Completed controls" />
+</Frame>
+
+## Launch in Simulator
+
+Start the server from the [0.3.0 checkout](./mac.mdx#start-the-notebook). You don’t need to launch the Mac app or sign the Mac widget to run the phone demo. Install an iPhone simulator runtime (iOS 17 or later) in Xcode, then run from the repo root in another terminal:
+
+```sh
+bun run pocket:ios
+```
+
+The script prefers an already booted iPhone; otherwise it boots an available one. To target a specific simulator, run `xcrun simctl list devices available` and set `IOS_SIMULATOR_UDID` to its identifier. This setup uses `127.0.0.1` on the development Mac: a physical phone’s loopback address does **not** reach that server.
+
+## Try a round trip
+
+Tap an unchecked booking, then **Completed**. The booking appears there when the server accepts the edit. Uncheck it in Completed and the row disappears from that filter; return to **Checklist** to see it again. With the Mac app open, watch the same checkbox in the itinerary reader. If the app says it’s reconnecting, restart `bun run trip:server` on the Mac; the phone fetches the committed checklist when it reconnects.
+
+## What’s shared with the Mac?
+
+The [pocket component](https://github.com/tanvesh01/effect-swiftui/blob/0.3.0/examples/pocket/pocket.ts) maps a committed snapshot to task rows. The [Swift app](https://github.com/tanvesh01/effect-swiftui/blob/0.3.0/Apple/App/TravelNotebookApp.swift) registers those rows with `EffectSwiftUISurface` and uses the same `NotebookTaskRow` as the desktop reader. The bottom bar and phone layout stay local. The [widget](./widget.mdx) reuses the title and task label, not the interactive phone layout.
