@@ -3,7 +3,7 @@
   "version": "0.0.0-prototype",
   "private": true,
   "description": "Prototype Effect UI renderer for SwiftUI on macOS and iOS.",
-  "repository": { "type": "git", "url": "git+https://github.com/tanvesh01/effect-appkit.git" },
+  "repository": { "type": "git", "url": "git+https://github.com/tanvesh01/effect-swiftui.git" },
   "license": "MIT",
   "type": "module",
   "packageManager": "bun@1.3.14",

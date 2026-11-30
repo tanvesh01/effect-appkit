@@ -56,4 +56,4 @@ An action is `{ id, title, symbol?, key? }`. Handle `on("action", id => …)` to
 - `resize`: `{ width, height }` in points; successive frame changes during layout are coalesced.
 - `drop`: `{ files: string[], text: string | null }` for a copy from the dragging pasteboard. `files` contains **file URL strings**, not bytes, persistent permissions or security-scoped bookmarks. Set `dragText` to start native text drags from this region.
 
-The [TypeScript entry](https://github.com/tanvesh01/effect-appkit/blob/HEAD/examples/kestrel/desktop.ts) composes the split view, toolbar, library list, document table, reader, checklist, menus, presentations and note drop target. The same notebook model also runs the separately registered SwiftUI example.
+The [TypeScript entry](https://github.com/tanvesh01/effect-swiftui/blob/HEAD/examples/kestrel/desktop.ts) composes the split view, toolbar, library list, document table, reader, checklist, menus, presentations and note drop target. The same notebook model also runs the separately registered SwiftUI example.

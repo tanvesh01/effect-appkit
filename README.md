@@ -1,6 +1,6 @@
 # Effect SwiftUI renderer prototype
 
-This branch of [Effect AppKit](https://github.com/tanvesh01/effect-appkit) replaces the renderer with SwiftUI on macOS and iOS. It is an experiment, not a new npm release or a drop-in upgrade for `EffectAppKit`. For the released AppKit library, use the [existing releases](https://github.com/tanvesh01/effect-appkit/releases).
+Effect SwiftUI is the proposed macOS and iOS renderer in the [repository formerly named Effect AppKit](https://github.com/tanvesh01/effect-swiftui). It is not published or a drop-in upgrade for `EffectAppKit`. The [existing AppKit releases](https://github.com/tanvesh01/effect-swiftui/releases) remain available.
 
 Run on macOS 14+ with Xcode and Bun:
 
@@ -34,4 +34,4 @@ This loopback setup is for the iPhone simulator on the same Mac, not a physical 
 
 The [benchmarks](benchmarks/README.md) include raw samples from a real notebook window as well as isolated renderer updates. They measure different things: input to a changed captured frame versus input through an offscreen layout/display flush.
 
-This branch does not port the AppKit DevTools transport, native test driver, services, or controlled text/selection and IME support. It uses the Effect UI preview at `82a1750`, not the newer pin on `main`. The [AppKit documentation](https://tanvesh01.github.io/effect-appkit/) describes the released renderer.
+This branch does not port the AppKit DevTools transport, native test driver, services, or controlled text/selection and IME support. It uses the Effect UI preview at `82a1750`, not the newer pin on `main`. The [AppKit documentation](docs/index.mdx) describes the released renderer.

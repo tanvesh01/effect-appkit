@@ -2,7 +2,7 @@ import { glob, mkdir, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { createBuilder } from 'vite'
 
-const site = new URL('https://tanvesh01.github.io/effect-appkit/')
+const site = new URL('https://tanvesh01.github.io/effect-swiftui/')
 const builder = await createBuilder({ base: site.pathname })
 await builder.buildApp()
 

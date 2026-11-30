@@ -11,8 +11,8 @@
   "search": { "prompt": "Search documentation…" },
   "navbar": {
     "links": [
-      { "label": "GitHub", "href": "https://github.com/tanvesh01/effect-appkit" },
-      { "label": "File an issue", "href": "https://github.com/tanvesh01/effect-appkit/issues/new" }
+      { "label": "GitHub", "href": "https://github.com/tanvesh01/effect-swiftui" },
+      { "label": "File an issue", "href": "https://github.com/tanvesh01/effect-swiftui/issues/new" }
     ],
     "primary": { "type": "button", "label": "Quickstart", "href": "/docs/quickstart" }
   },
