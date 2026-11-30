@@ -134,7 +134,7 @@ struct WorkspaceQueue: View {
     }
 
     private func checklist(_ group: QueueProps.Group) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
+        LazyVStack(alignment: .leading, spacing: 0) {
             Button {
                 send(.openedDocument(group.id))
             } label: {

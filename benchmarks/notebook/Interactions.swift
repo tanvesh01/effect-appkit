@@ -68,13 +68,13 @@ private struct AXNode {
     return nil
 }
 
-private func until<T>(_ what: String, seconds: Double = 4, _ read: () -> T?) throws -> T {
+private func until<T>(_ what: @autoclosure () -> String, seconds: Double = 4, _ read: () -> T?) throws -> T {
     let end = ProcessInfo.processInfo.systemUptime + seconds
     repeat {
         if let result = read() { return result }
         Thread.sleep(forTimeInterval: 0.025)
     } while ProcessInfo.processInfo.systemUptime < end
-    throw NotebookUIError("Notebook UI did not establish: \(what)")
+    throw NotebookUIError("Notebook UI did not establish: \(what())")
 }
 
 final class NotebookUI {
@@ -123,7 +123,9 @@ final class NotebookUI {
         let naples = try until("Naples sidebar button") {
             visit(window) { $0.role == "AXButton" && $0.names("Naples") && ($0.frame?.midX ?? .infinity) < target.minX + target.width / 4 }
         }
-        guard AXUIElementPerformAction(naples.e, "AXPress" as CFString) == .success else { throw NotebookUIError("Cannot select Naples") }
+        AXUIElementSetMessagingTimeout(naples.e, 15)
+        let selection = AXUIElementPerformAction(naples.e, "AXPress" as CFString)
+        guard selection == .success else { throw NotebookUIError("Cannot select Naples (AX \(selection.rawValue))") }
         search = try until("Search trip notes text field") {
             visit(window) { $0.role == "AXTextField" && $0.labels.contains { $0.hasPrefix("Search trip notes") } }?.e
         }
@@ -188,17 +190,26 @@ final class NotebookUI {
     }
 
     func verifyFilter(_ on: Bool) throws {
-        guard let field = search, let area = queue else { throw NotebookUIError("Queue and search field not prepared") }
+        guard let field = search, let window = win else { throw NotebookUIError("Queue and search field not prepared") }
         let expected = on ? "B" : ""
-        let _: Bool = try until("search value '\(expected)', \(b) visible and \(a) \(on ? "absent" : "visible") in Naples queue") {
+        var visible: [Int: CGFloat] = [:]
+        let _: Bool = try until("filter '\(expected)': field=\(String(describing: attribute(field, "AXValue"))), visible routes=\(visible.keys.sorted())") {
             guard attribute(field, "AXValue") as? String == expected else { return nil }
-            var seenA = false, seenB = false
-            visit(area, clip: self.queueFrame) { n in
+            visible.removeAll(keepingCapacity: true)
+            let step = on ? 2 : 1
+            let match = visit(window, clip: self.queueFrame.insetBy(dx: 2, dy: 2)) { n in
                 guard let f = n.frame, self.queueFrame.contains(CGPoint(x: f.midX, y: f.midY)) else { return false }
-                seenA = seenA || n.names(self.a); seenB = seenB || n.names(self.b)
-                return seenA && seenB
+                for label in n.labels where label.hasPrefix("Route A ") || label.hasPrefix("Route B ") {
+                    guard let id = Int(label.dropFirst(8).prefix(while: \.isNumber)), !on || id.isMultiple(of: 2) else { continue }
+                    visible[id] = f.midY
+                    for neighbor in [id-step, id+step] {
+                        // Consecutive filtered B rows must actually be adjacent on screen, not separated by an A row.
+                        if let y = visible[neighbor], abs(abs(y - f.midY) - self.routePitch) < 2 { return true }
+                    }
+                }
+                return false
             }
-            return seenB && seenA != on ? true : nil
+            return match == nil ? nil : true
         }
     }
 

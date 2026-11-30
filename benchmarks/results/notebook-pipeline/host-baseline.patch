@@ -1,0 +1,26 @@
+--- a/src/swiftui.ts
++++ b/src/swiftui.ts
+@@ -136,7 +136,6 @@
+   children: NativeNode[]
+   parent?: NativeNode
+   propsJSON?: string
+-  labelValue?: string
+   listening: boolean
+   send?: (payload?: unknown) => void
+   wanted?: boolean | number
+@@ -269,14 +268,7 @@
+       if (value !== undefined && typeof value !== "string") {
+         throw new TypeError(`SwiftUI: '${key}' must be a string`)
+       }
+-      const text = value ?? ""
+-      if (kind === "label" && key === "value") {
+-        if (s.labelValue === text) return
+-        bridge.__suSet(node, key, text)
+-        s.labelValue = text
+-      } else {
+-        bridge.__suSet(node, key, text)
+-      }
++      bridge.__suSet(node, key, value ?? "")
+     },
+     insertBefore(parent, node, before) {
+       const p = state(parent), s = state(node)

@@ -44,22 +44,50 @@ Before timing, every shape/variant is checked against the Foundation JSON payloa
 
 Defaults per build and payload: `ROUNDS=4`, `WARMUP=64` discarded deliveries and batches per round, `SAMPLES=512` measured deliveries and `max(1, SAMPLES/8)` measured batches per round (integer division). Each round starts a fresh process for each payload/build. Raw CSVs live in `.build/benchmarks/events/{update,handler}.csv` and replace the previous run of that probe. `elapsed_ns` is **nanoseconds for the whole sample**; divide by `events` for per-event time. `json_bytes` is the reference JSON payload size, not measured traffic. The terminal summary reports pooled median and nearest-rank p95 in **µs/event**; for unobserved input these are percentiles of batch averages, not individual event latencies.
 
-## Renderer and notebook measurements
-
-Use a logged-in macOS 14+ desktop, Swift 5.10+ with the macOS SDK and Xcode command-line tools, Bun, and Python 3. `APPKIT_ROOT` must name a **separate** compatible `effect-appkit` checkout with the Kestrel notebook; this repository supplies the SwiftUI side. From this repository's root:
+### JavaScriptCore vs. Hermes on macOS
 
 ```sh
-export APPKIT_ROOT=/absolute/path/to/effect-appkit
-(cd "$APPKIT_ROOT" && bun install --frozen-lockfile)
-bun install --frozen-lockfile
-bash benchmarks/renderer/run.sh                         # 32 rows, 32 measured steps per pass
-ROWS=128 SAMPLES=16 bash benchmarks/renderer/run.sh    # larger measured configuration
-bash benchmarks/notebook/run.sh                         # optional interactive run
+bash benchmarks/events/engines/run.sh
 ```
 
-Each runner writes `samples.csv` under `.build/benchmarks/{renderer,notebook}/`, replacing only its previous local run. Copy that CSV elsewhere before rerunning to keep it. Fixtures are generated under each checkout's ignored `.build/`; neither runner updates `benchmarks/results/`.
+This downloads the pinned React Native Hermes V1 release framework and compiler into `.build/benchmarks/hermes`. Both engines get the same production-bundled Effect fixture and the same JSON payloads. JavaScriptCore loads the source; Hermes runs optimized bytecode compiled from that source. The shared headless bridge keeps the renderer and `makeHost` but doesn't create SwiftUI views. The timer starts at native string conversion, after Swift's `JSONEncoder`, and stops at handler entry or the first line of `update` in separate runs. This is neither shipping SwiftUI bridge timing nor an iPhone result.
 
-- **Renderer:** An offscreen window alternates a one-checkbox toggle or keyed row reversal through the built-in stack or a custom container. Each case discards eight warm-ups; the second pass reverses renderer order. Patch timing ends at an observed bridge write; total timing includes synchronous layout, display and transaction flush, **not** presentation to a monitor. Bitmap checks and bridge counts verify state changes without timing the checks.
-- **Notebook:** This opens and activates real benchmark windows. Grant the driver or its launching terminal **Accessibility** and **Screen Recording** access in System Settings; leave the Mac unlocked and undisturbed. The queue must expose an accessible scrollbar (set *Show scroll bars* to *Always* if necessary). The driver adds 60 local Naples tasks to a generated fixture, sets the scrollbar at 60 Hz, types/removes a filter, and presses a checkbox verified in both panes. ScreenCaptureKit tracks changed frames in the queue crop, capped at 60 Hz. These are capture-based latencies and cadence, not physical display or trackpad measurements.
+Every shape is checked against Foundation before timing; every delivery must update the model, patch the label, and commit once. The runner alternates engine order and writes p50/p95 samples to `.build/benchmarks/hermes/engines.csv`. Override `ROUNDS`, `SAMPLES`, and `WARMUP` to change the defaults of 8, 512, and 96.
 
-The samples in `results/` came from the SwiftUI prototype and a **working tree with uncommitted AppKit changes** based on `71a0d5c`, using `@effect/ui` snapshot `82a1750`. Checking out that commit alone does not recreate the measured baseline; current `main` is not a substitute. Results describe those two builds on the measured machine, not a general performance ranking.
+Run `SUITE=workflows bash benchmarks/events/engines/run.sh` for app-like interactions instead of payload probes. The notebook-style workloads type and erase a task search (editing a list of up to 128 items), then in a separate process toggle tasks between open and completed sections of a keyed list. The form workload submits a draft, renders a saving state, and uses an asynchronous Effect command to save it in memory and render confirmation. No disk, network, or SwiftUI drawing is timed.
+
+This suite reports native handoff to the first Effect `update` and to the final renderer commit, taken on the same event. Preflight verifies rendered rows and keyed node identity, and checks both form states. Defaults are eight rounds with 120 samples and 24 warm-ups per workflow and engine. Raw measurements are in `.build/benchmarks/hermes/workflows.csv`.
+
+To measure the same workflows through the **shipping Swift bridge**, run:
+
+```sh
+bash benchmarks/events/engines/native.sh
+BASELINE_ROOT=/path/to/before bash benchmarks/events/engines/native.sh
+```
+
+This uses the same Effect bundle for both builds and includes Swift event encoding and mutations of the native node tree. It does not create a window or measure SwiftUI layout or drawing. `BASELINE_ROOT` only needs compatible `Sources/EffectSwiftUI` sources. Preflight verifies the native tree, including child order and identity across keyed moves. Raw samples are in `.build/benchmarks/native-workflows/samples.csv`.
+
+To compare changes in the TypeScript host alone, save the previous run's `workflows.js` and pass its path as `BASELINE_BUNDLE`. Both bundles then run in the same Swift executable.
+
+## Renderer and notebook measurements
+
+The [notebook pipeline report](results/notebook-pipeline/report.md) separates Effect processing, native writes, window frames and developer feedback, with raw samples for each. Use a logged-in Mac, the macOS SDK, Bun and Python 3 for the window runner. No AppKit checkout is needed to measure SwiftUI.
+
+```sh
+NODE_ENV=production bun benchmarks/notebook/model.mjs time 1000 15  # Effect; no Swift
+bash benchmarks/host-writes/run.sh                                 # shipping native tree; no window
+bash benchmarks/notebook/costs.sh                                  # decoder and snapshot file costs; no DevTools
+ROWS=128 bash benchmarks/notebook/run.sh                           # actual window
+ROWS=128 BASELINE_WORKSPACE=/path/to/old/workspace.ts bash benchmarks/notebook/run.sh
+```
+
+For Effect phase diagnostics, replace `time` with `phases`; for the window trace, set `TRACE=1`. Keep diagnostic runs separate from headline timings. The window runner writes `.build/benchmarks/notebook/<rows>[-trace]/samples.csv`; the host runner writes `.build/benchmarks/host-writes/`. Copy samples before repeating a run.
+
+For the historical AppKit/SwiftUI notebook comparison, install dependencies in both checkouts, then run `APPKIT_ROOT=/path/to/compatible/effect-appkit bash benchmarks/notebook/run.sh`. This defaults to 64 rows and writes `.build/benchmarks/notebook/samples.csv`.
+
+`costs.sh` writes `.build/benchmarks/notebook-costs/snapshot.csv` without any server. The historical inspector comparison requires the separate #36 integration and a running local dispatch-enabled DevTools server; only in that configuration, use `INSPECTOR=1 bash benchmarks/notebook/costs.sh`.
+
+- **Renderer:** `APPKIT_ROOT=/path/to/compatible/effect-appkit bash benchmarks/renderer/run.sh` compares SwiftUI and AppKit in an offscreen window. It alternates a checkbox toggle or keyed row reversal through a built-in stack or custom container. Bitmap checks verify changes. The endpoint includes layout, display and transaction flush, not presentation to a monitor.
+- **Notebook:** The driver opens real windows. Grant the launching terminal Accessibility and Screen Recording access; leave the Mac unlocked and undisturbed. The default fixture has 128 Naples tasks (`ROWS` includes the four original tasks). The driver scrolls the queue, applies and removes a filter, and edits a task visible in both panes. ScreenCaptureKit samples changed pixels in a queue crop at up to 60 Hz; it does not measure the physical display.
+
+The historical `results/notebook-window.csv` and `results/renderer-*.csv` came from the SwiftUI prototype and a **working tree with uncommitted AppKit changes** based on `71a0d5c`, using `@effect/ui` snapshot `82a1750`. Checking out that commit alone does not recreate the measured AppKit baseline. Those files are separate from the [SwiftUI pipeline measurements](results/notebook-pipeline/report.md).

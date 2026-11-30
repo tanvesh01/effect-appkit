@@ -1,7 +1,7 @@
 import "effect-swiftui/runtime"
 import * as UiSchema from "@effect/ui/UiSchema"
 import { component, defineNativeContainer, defineNativeView, start } from "effect-swiftui"
-import { identity } from "effect/Function"
+import { identity, memoize } from "effect/Function"
 import * as Schema from "effect/Schema"
 import { itinerary } from "../pocket/itinerary"
 import { TripSnapshot } from "../sync/snapshot"
@@ -147,12 +147,23 @@ function belongsTo(section: string, doc: typeof Document.Type, hasTasks: boolean
   }
 }
 
-type TasksByDocument = Map<string, (typeof Task.Type)[]>
+type Model = typeof Model.Type
+type TasksByDocument = ReadonlyMap<string, Model["tasks"]>
+const noTasks: Model["tasks"] = []
+const byDocument = memoize((tasks: Model["tasks"]): TasksByDocument => {
+  const index = new Map<string, (typeof Task.Type)[]>()
+  for (const task of tasks) {
+    const group = index.get(task.documentID)
+    if (group) group.push(task)
+    else index.set(task.documentID, [task])
+  }
+  return index
+})
 
-function sidebarProps(model: typeof Model.Type, byDocument: TasksByDocument): typeof SidebarProps.Type {
+const sidebarSummary = memoize((documents: Model["documents"]) => memoize((index: TasksByDocument) => {
   const counts: Record<string, number> = {}
   const tags = new Set<string>()
-  for (const doc of model.documents) {
+  for (const doc of documents) {
     for (const tag of doc.tags) tags.add(tag)
     if (doc.archived) {
       counts.Archive = (counts.Archive ?? 0) + 1
@@ -160,23 +171,25 @@ function sidebarProps(model: typeof Model.Type, byDocument: TasksByDocument): ty
     }
     for (const name of [doc.space, ...doc.tags]) counts[name] = (counts[name] ?? 0) + 1
     if (doc.pinned) counts.Pinned = (counts.Pinned ?? 0) + 1
-    for (const task of byDocument.get(doc.id) ?? []) if (!task.done) counts.Tasks = (counts.Tasks ?? 0) + 1
+    for (const task of index.get(doc.id) ?? noTasks) if (!task.done) counts.Tasks = (counts.Tasks ?? 0) + 1
   }
-  return { section: model.section, query: model.query, tags: [...tags].sort(), counts }
-}
+  return { tags: [...tags].sort(), counts }
+}))
 
-function fraction(tasks: readonly (typeof Task.Type)[]) {
+const fraction = memoize((tasks: Model["tasks"]) => {
   return tasks.length ? tasks.reduce((done, t) => done + Number(t.done), 0) / tasks.length : 0
-}
+})
 
-function queueGroups(model: typeof Model.Type, byDocument: TasksByDocument) {
+const searchTitle = memoize((task: typeof Task.Type) => task.title.toLocaleLowerCase())
+
+function queueGroups(model: Model, index: TasksByDocument) {
   const groups: (typeof Group.Type)[] = []
   const query = model.query.toLocaleLowerCase()
   for (const doc of model.documents) {
-    const tasks = byDocument.get(doc.id) ?? []
+    const tasks = index.get(doc.id) ?? noTasks
     if (!belongsTo(model.section, doc, tasks.length > 0)) continue
-    const titleMatches = doc.title.toLocaleLowerCase().includes(query)
-    const matches = tasks.filter(t => (titleMatches || t.title.toLocaleLowerCase().includes(query)) &&
+    const titleMatches = query === "" || doc.title.toLocaleLowerCase().includes(query)
+    const matches = titleMatches && model.filter === "All" ? tasks : tasks.filter(t => (titleMatches || searchTitle(t).includes(query)) &&
       (model.filter === "All" || (!t.done && (model.filter === "Today" ? t.due === "Today" : t.due !== "" && t.due !== "Today"))))
     if (!matches.length && !(model.filter === "All" && titleMatches)) continue
     const visible = model.showCompleted ? matches : matches.filter(t => !t.done)
@@ -191,6 +204,17 @@ function firstDocument(model: typeof Model.Type, section: string) {
   return model.documents.find(d => belongsTo(section, d, section === "Tasks" && model.tasks.some(t => t.documentID === d.id)))?.id ?? ""
 }
 
+function applyTripTasks(tasks: Model["tasks"], next: typeof TripSnapshot.Type.tasks): Model["tasks"] {
+  const current = byDocument(tasks).get("alpine-trip") ?? noTasks
+  const same = (t: typeof Task.Type, n: typeof next[number]) => t.id === n.id && t.title === n.title && t.done === n.done
+  if (current.length === next.length && next.every((n, i) => same(current[i], n))) return tasks
+  const old = new Map(current.map(t => [t.id, t]))
+  return [...tasks.filter(t => t.documentID !== "alpine-trip"), ...next.map(n => {
+    const previous = old.get(n.id)
+    return previous && same(previous, n) ? previous : task(n.id, "alpine-trip", n.title, Object.hasOwn(itineraryDue, n.id) ? itineraryDue[n.id] : "", n.done)
+  })]
+}
+
 const TravelNotebook = component({ name: "TravelNotebook", model: Model, message: Message }).make({
   init: () => ({
     documents, tasks, revision: -1, documentID: "alpine-trip", section: "Tasks", filter: "All", query: "", showSidebar: true, showCompleted: true
@@ -198,20 +222,25 @@ const TravelNotebook = component({ name: "TravelNotebook", model: Model, message
   update: {
     TripCommitted: ({ model }, { snapshot }) => snapshot.revision <= model.revision ? model : ({
       ...model, revision: snapshot.revision,
-      documents: model.documents.map(d => d.id === "alpine-trip" ? { ...d, title: snapshot.title } : d),
-      tasks: [...model.tasks.filter(t => t.documentID !== "alpine-trip"),
-        ...snapshot.tasks.map(t => task(t.id, "alpine-trip", t.title, Object.hasOwn(itineraryDue, t.id) ? itineraryDue[t.id] : "", t.done))]
+      documents: model.documents.some(d => d.id === "alpine-trip" && d.title !== snapshot.title)
+        ? model.documents.map(d => d.id === "alpine-trip" ? { ...d, title: snapshot.title } : d) : model.documents,
+      tasks: applyTripTasks(model.tasks, snapshot.tasks)
     }),
     ToggledSidebar: ({ model }) => ({ ...model, showSidebar: !model.showSidebar }),
-    SelectedSection: ({ model }, { section }) => ({ ...model, section, filter: "All", query: "", documentID: firstDocument(model, section) }),
-    SelectedFilter: ({ model }, { filter }) => ["All", "Today", "Upcoming"].includes(filter) ? { ...model, filter } : model,
-    ChangedShowCompleted: ({ model }, { showCompleted }) => ({ ...model, showCompleted }),
-    ChangedSearch: ({ model }, { query }) => ({ ...model, query }),
-    OpenedDocument: ({ model }, { documentID }) => model.documents.some(d => d.id === documentID) ? { ...model, documentID } : model,
-    ClosedDocument: ({ model }) => ({ ...model, documentID: "" }),
-    SetLocalTaskDone: ({ model }, { documentID, taskID, done }) => documentID === "alpine-trip" ? model : ({
-      ...model, tasks: model.tasks.map(t => t.documentID === documentID && t.id === taskID ? { ...t, done } : t)
-    }),
+    SelectedSection: ($, { section }) => $.evolve({ section, filter: "All", query: "", documentID: firstDocument($.model, section) }),
+    SelectedFilter: ($, { filter }) => ["All", "Today", "Upcoming"].includes(filter) ? $.evolve({ filter }) : $.model,
+    ChangedShowCompleted: ($, { showCompleted }) => $.evolve({ showCompleted }),
+    ChangedSearch: ($, { query }) => $.evolve({ query }),
+    OpenedDocument: ($, { documentID }) => $.model.documents.some(d => d.id === documentID) ? $.evolve({ documentID }) : $.model,
+    ClosedDocument: $ => $.evolve({ documentID: "" }),
+    SetLocalTaskDone: ({ model }, { documentID, taskID, done }) => {
+      if (documentID === "alpine-trip") return model
+      const index = model.tasks.findIndex(t => t.documentID === documentID && t.id === taskID)
+      if (index < 0 || model.tasks[index].done === done) return model
+      const tasks = model.tasks.slice()
+      tasks[index] = { ...tasks[index], done }
+      return { ...model, tasks }
+    },
     AddedTask: ({ model }, message) => {
       const title = message.title.trim()
       if (!title || !message.documentID || message.documentID === "alpine-trip") return model
@@ -231,21 +260,16 @@ const TravelNotebook = component({ name: "TravelNotebook", model: Model, message
     }
   },
   view: (h, model) => {
-    const byDocument: TasksByDocument = new Map()
-    for (const task of model.tasks) {
-      const group = byDocument.get(task.documentID)
-      if (group) group.push(task)
-      else byDocument.set(task.documentID, [task])
-    }
+    const index = byDocument(model.tasks)
     const document = model.documents.find(d => d.id === model.documentID) ?? null
-    const tasks = byDocument.get(model.documentID) ?? []
+    const tasks = index.get(model.documentID) ?? noTasks
     const completed = fraction(tasks)
     return WindowView<typeof Message.Type>({ showSidebar: model.showSidebar }, identity).children(
-      model.showSidebar && Sidebar(h, { props: sidebarProps(model, byDocument), onEmit: identity }),
+      model.showSidebar && Sidebar(h, { props: { section: model.section, query: model.query, ...sidebarSummary(model.documents)(index) }, onEmit: identity }),
       TaskQueue(h, { props: {
         section: model.section, filter: model.filter, documentID: model.documentID, selectedTitle: document?.title ?? "",
         canArchive: document !== null && !document.archived && completed === 1,
-        showCompleted: model.showCompleted, groups: queueGroups(model, byDocument)
+        showCompleted: model.showCompleted, groups: queueGroups(model, index)
       }, onEmit: identity }),
       DocumentReader(h, { props: { document, tasks, fraction: completed }, onEmit: identity })
     )

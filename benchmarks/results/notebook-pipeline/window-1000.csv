@@ -1,0 +1,3 @@
+side,pass,metric,sample,value,scrollDelta
+lazy,1,filterOnMs,0,289.99924999999996,0.0
+lazy,1,filterOffMs,1,513.676042,0.0
