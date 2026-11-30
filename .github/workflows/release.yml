@@ -106,7 +106,8 @@ jobs:
           case "$status" in
             200)
               existing=$(jq -r --arg v "$VERSION" '.versions[$v].dist.integrity // empty' metadata.json)
-              jq -e --arg v "$VERSION" 'def parts: split(".") | map(tonumber); ($v | parts) >= (.["dist-tags"].latest | parts)' metadata.json >/dev/null || { echo 'Refusing to move latest backwards'; exit 1; }
+              # The candidate is stable; it also sorts after prereleases with the same core version.
+              jq -e --arg v "$VERSION" 'def core: capture("^(?<major>[0-9]+)\\.(?<minor>[0-9]+)\\.(?<patch>[0-9]+)([-+].*)?$") | [.major,.minor,.patch] | map(tonumber); ($v | core) >= (.["dist-tags"].latest | core)' metadata.json >/dev/null || { echo 'Refusing to move latest backwards'; exit 1; }
               ;;
             404) existing='' ;;
             *) echo "Registry lookup failed: HTTP $status"; exit 1 ;;
