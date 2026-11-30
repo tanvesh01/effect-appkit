@@ -9,6 +9,19 @@ public struct TripSnapshot: Codable, Equatable, Sendable {
             self.title = title
             self.done = done
         }
+
+        fileprivate enum CodingKeys: String, CodingKey { case id, title, done }
+
+        public func encode(to encoder: Encoder) throws {
+            var fields = encoder.container(keyedBy: CodingKeys.self)
+            try encode(into: &fields)
+        }
+
+        fileprivate func encode(into fields: inout KeyedEncodingContainer<CodingKeys>) throws {
+            try fields.encode(id, forKey: .id)
+            try fields.encode(title, forKey: .title)
+            try fields.encode(done, forKey: .done)
+        }
     }
 
     public let title: String
@@ -20,6 +33,20 @@ public struct TripSnapshot: Codable, Equatable, Sendable {
         self.title = title
         self.tasks = tasks
         self.revision = revision
+    }
+
+    private enum CodingKeys: String, CodingKey { case title, tasks, revision }
+
+    public func encode(to encoder: Encoder) throws {
+        var fields = encoder.container(keyedBy: CodingKeys.self)
+        try fields.encode(title, forKey: .title)
+        try fields.encode(revision, forKey: .revision)
+        // Write rows into the array's containers instead of boxing each task as a separate Encodable.
+        var rows = fields.nestedUnkeyedContainer(forKey: .tasks)
+        for task in tasks {
+            var row = rows.nestedContainer(keyedBy: Task.CodingKeys.self)
+            try task.encode(into: &row)
+        }
     }
 
     public init(from decoder: Decoder) throws {

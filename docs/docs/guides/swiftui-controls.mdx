@@ -36,6 +36,28 @@ On the Swift side, register the **same name** with `NativeViewRegistration`. Dec
 
 From the 0.3.0 checkout, run `bun run demo:presets`. Select **5**, press the count button, then hide and show the picker. The count advances by five, and the selection survives because it belongs to the model.
 
+## Send a typed event without JSON
+
+For a frequently emitted snapshot, declare its JavaScript shape once and pass it as `event:` to a leaf or container registration. Swift constructs a fresh plain object and arrays on each observed emit. The TypeScript view and Effect handler don't change.
+
+```swift
+struct TaskRow { let title: String; let done: Bool }
+struct Snapshot { let revision: Int; let tasks: [TaskRow] }
+
+let row = NativeEventFormat<TaskRow>.object(
+    .field("title", .string, { $0.title }),
+    .field("done", .bool, { $0.done })
+)
+let snapshot = NativeEventFormat<Snapshot>.object(
+    .field("revision", .int, { $0.revision }),
+    .field("tasks", .array(row), { $0.tasks })
+)
+```
+
+Use `NativeViewRegistration(name: "TaskList", event: snapshot, content: ...)` with the corresponding bundled TypeScript host. Match the field names and types your handler already reads. `.nullable(format)` emits `null` for `nil`; it does **not** omit the field. Use strings for identifiers outside JavaScript’s safe integer range.
+
+The format is explicit, not a translation of `CodingKeys` or `encode(to:)`. Leave `event:` out to keep Foundation encoding for existing `Encodable` events, including custom encodings of dates or binary data. Props still use `Decodable` in either case.
+
 ## When the view needs children
 
 A picker is a leaf. The iPhone notebook is a container: Swift supplies a scroll view and bottom bar while Effect supplies the task rows. Pair `defineNativeContainer` in [the pocket component](https://github.com/tanvesh01/effect-swiftui/blob/0.3.0/examples/pocket/pocket.ts) with `NativeViewRegistration(name:container:)` in [the app](https://github.com/tanvesh01/effect-swiftui/blob/0.3.0/Apple/App/TravelNotebookApp.swift). Render the provided child views rather than creating another set of task rows in Swift.
