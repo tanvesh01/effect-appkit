@@ -11,7 +11,6 @@ final class DevToolsOriginTests: XCTestCase {
         XCTAssertEqual(SwiftUIDevTools(environment: env)?.origin.absoluteString, "ws://127.0.0.1:4774")
         env["EFFECT_SWIFTUI_DEVTOOLS_PORT"] = "4810"
         XCTAssertEqual(SwiftUIDevTools(environment: env)?.origin.absoluteString, "ws://127.0.0.1:4810")
-        XCTAssertEqual(SwiftUIDevTools(environment: env)?.viewerURL.absoluteString, "http://127.0.0.1:4810/")
         env["EFFECT_SWIFTUI_DEVTOOLS_PORT"] = "0"
         XCTAssertNil(SwiftUIDevTools(environment: env))
     }
@@ -23,7 +22,6 @@ final class DevToolsOriginTests: XCTestCase {
             ]))
             XCTAssertEqual(transport.origin.appendingPathComponent("control").absoluteString, origin + "/control")
             XCTAssertEqual(transport.origin.appendingPathComponent("log").absoluteString, origin + "/log")
-            XCTAssertEqual(transport.viewerURL.absoluteString, "https" + origin.dropFirst(3) + "/")
         }
     }
 

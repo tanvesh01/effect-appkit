@@ -24,9 +24,9 @@ public struct EffectSwiftUISurface: View {
         ZStack {
             if let runtime = lifetime.runtime {
                 #if DEBUG
-                if let tools = runtime.devTools {
-                    DevToolsSurface(root: runtime.root, tools: tools, inspector: runtime.inspector)
-                        .id(ObjectIdentifier(tools))
+                if let inspector = runtime.inspector {
+                    DevToolsSurface(root: runtime.root, inspector: inspector)
+                        .id(ObjectIdentifier(inspector))
                 } else {
                     NodeView(node: runtime.root)
                 }

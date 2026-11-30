@@ -78,7 +78,7 @@ final class EffectSwiftUIRuntime {
     private var closingOwner: EffectSwiftUIRuntime?
     private var closeCompletions: [() -> Void] = []
     #if DEBUG
-    private(set) var devTools = SwiftUIDevTools()
+    private var devTools = SwiftUIDevTools()
     private(set) var inspector: NativeInspector?
     #endif
     fileprivate var acceptsInput: Bool {

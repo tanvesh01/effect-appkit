@@ -140,38 +140,32 @@ struct InspectionTarget: ViewModifier {
 
 struct DevToolsSurface: View {
     let root: NativeNode
-    let tools: SwiftUIDevTools
-    let inspector: NativeInspector?
-    @State private var showsViewer = false
+    let inspector: NativeInspector
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                Button("Open DevTools") { showsViewer = true }
-                if let inspector { inspectorControls(inspector) }
+            switch inspector.mode {
+            case .preview(_, let seq):
+                HStack {
+                    Text("History #\(seq)")
+                    Button("Resume live view", action: inspector.resume)
+                }
+            case .picking:
+                Button("Cancel pick", action: inspector.togglePicking)
+            case .live:
+                EmptyView()
             }
-            Group {
-                if let inspector { inspectedContent(inspector) }
-                else { NodeView(node: root) }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            inspectedContent
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .sheet(isPresented: $showsViewer) { DevToolsViewer(url: tools.viewerURL) }
-    }
-
-    @ViewBuilder private func inspectorControls(_ inspector: NativeInspector) -> some View {
-        switch inspector.mode {
-        case .preview(_, let seq):
-            Text("History #\(seq)")
-            Button("Resume live view", action: inspector.resume)
-        case .live, .picking:
-            if inspector.canPick {
-                Button(inspector.isPicking ? "Cancel pick" : "Pick a control", action: inspector.togglePicking)
+        .contextMenu {
+            if inspector.canPick, case .live = inspector.mode {
+                Button("Pick a control", action: inspector.togglePicking)
             }
         }
     }
 
-    private func inspectedContent(_ inspector: NativeInspector) -> some View {
+    private var inspectedContent: some View {
         ZStack {
             NodeView(node: root)
                 .environment(inspector)

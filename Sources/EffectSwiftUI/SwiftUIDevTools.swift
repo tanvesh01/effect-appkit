@@ -7,12 +7,6 @@ import JavaScriptCore
 final class SwiftUIDevTools {
     let dispatch: Bool
     let origin: URL
-    var viewerURL: URL {
-        var parts = URLComponents(url: origin, resolvingAgainstBaseURL: false)!
-        parts.scheme = parts.scheme?.lowercased() == "wss" ? "https" : "http"
-        parts.path = "/"
-        return parts.url!
-    }
     private var session: URLSession?
     private var log: Channel?
     private var control: Channel?
