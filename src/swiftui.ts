@@ -129,6 +129,8 @@ type State = {
   kind: Kind
   children: NativeNode[]
   parent?: NativeNode
+  propsJSON?: string
+  labelValue?: string
   listening: boolean
   send?: (payload?: unknown) => void
   wanted?: boolean | number
@@ -200,6 +202,7 @@ export function makeHost(bridge: Bridge): Renderer.Host<NativeNode> {
   function clearListeners(node: NativeNode) {
     const s = state(node)
     delete s.send
+    if (s.propsJSON !== undefined) delete s.propsJSON
     if (s.listening) {
       bridge.__suListen(node, null)
       s.listening = false
@@ -225,7 +228,11 @@ export function makeHost(bridge: Bridge): Renderer.Host<NativeNode> {
     setProp(node, key, value) {
       const s = state(node), { kind } = s
       if (isCustom(kind) && key === "props") {
-        bridge.__suSet(node, key, encodeProps(kind, value))
+        const json = encodeProps(kind, value)
+        if (json !== s.propsJSON) {
+          bridge.__suSet(node, key, json)
+          s.propsJSON = json
+        }
         return
       }
       if ((kind === "button" || kind === "checkbox") && key === "keyboardShortcut") {
@@ -256,7 +263,14 @@ export function makeHost(bridge: Bridge): Renderer.Host<NativeNode> {
       if (value !== undefined && typeof value !== "string") {
         throw new TypeError(`SwiftUI: '${key}' must be a string`)
       }
-      bridge.__suSet(node, key, value ?? "")
+      const text = value ?? ""
+      if (kind === "label" && key === "value") {
+        if (s.labelValue === text) return
+        bridge.__suSet(node, key, text)
+        s.labelValue = text
+      } else {
+        bridge.__suSet(node, key, text)
+      }
     },
     insertBefore(parent, node, before) {
       const p = state(parent), s = state(node)

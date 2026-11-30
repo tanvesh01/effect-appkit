@@ -5,8 +5,6 @@ import SwiftUI
 @testable import EffectSwiftUI
 #endif
 
-struct PickerEvent: Encodable { let step: Int }
-
 @inline(__always) func now() -> UInt64 { DispatchTime.now().uptimeNanoseconds }
 @MainActor enum Probe {
     static var entry: UInt64 = 0, commit: UInt64 = 0
