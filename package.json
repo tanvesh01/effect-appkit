@@ -10,9 +10,12 @@
     ".": "./src/swiftui.ts",
     "./runtime": "./src/runtime.js"
   },
-  "files": ["src/swiftui.ts", "src/runtime.js"],
+  "files": ["src/swiftui.ts", "src/runtime.js", "src/devtools.ts", "src/native-inspection.ts"],
   "scripts": {
     "check": "tsc --noEmit",
+    "devtools": "effect-ui-devtools",
+    "devtools:widget": "bun scripts/widget-devtools.ts",
+    "test:devtools": "bun run bundle:counter && sh scripts/package-app.sh EffectCounter && node Tests/devtools.mjs",
     "trip:server": "bun examples/sync/server.ts",
     "pocket:ios": "sh scripts/pocket.sh ios",
     "pocket:mac": "sh scripts/pocket.sh mac",
@@ -34,12 +37,15 @@
     "text-encoding-utf-8": "1.0.2"
   },
   "overrides": {
-    "@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@82a1750"
+    "@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@82a1750",
+    "@effect/ui-kit": "https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@82a1750"
   },
   "peerDependencies": {
     "effect": "^4.1.7"
   },
   "devDependencies": {
+    "@effect/platform-node": "4.1.7",
+    "@effect/ui-devtools": "https://pkg.pr.new/Effect-TS/ui/@effect/ui-devtools@82a1750",
     "@types/bun": "1.3.14",
     "effect": "4.1.7",
     "typescript": "7.0.2"

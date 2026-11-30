@@ -22,8 +22,18 @@ public struct EffectSwiftUISurface: View {
 
     public var body: some View {
         ZStack {
-            if let runtime = lifetime.runtime { NodeView(node: runtime.root) }
-            else if let message = lifetime.errorMessage { Text(verbatim: message).textSelection(.enabled) }
+            if let runtime = lifetime.runtime {
+                #if DEBUG
+                if let tools = runtime.devTools {
+                    DevToolsSurface(root: runtime.root, tools: tools, inspector: runtime.inspector)
+                        .id(ObjectIdentifier(tools))
+                } else {
+                    NodeView(node: runtime.root)
+                }
+                #else
+                NodeView(node: runtime.root)
+                #endif
+            } else if let message = lifetime.errorMessage { Text(verbatim: message).textSelection(.enabled) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onAppear { lifetime.replace(with: source) }
@@ -75,10 +85,37 @@ public struct EffectSwiftUISurface: View {
 }
 
 @MainActor
-private struct NodeView: View {
+struct NodeView: View {
     let node: NativeNode
+    #if DEBUG
+    @Environment(NativeInspector.self) private var inspector: NativeInspector?
+    #endif
+
+    init(node: NativeNode) { self.node = node }
 
     var body: some View {
+        #if DEBUG
+        if let inspector {
+            identified.modifier(InspectionTarget(node: node, inspector: inspector))
+        } else {
+            identified
+        }
+        #else
+        identified
+        #endif
+    }
+
+    @ViewBuilder private var identified: some View {
+        if #available(macOS 15, iOS 18, *) {
+            content.accessibilityIdentifier(node.accessibilityIdentifier, isEnabled: !node.accessibilityIdentifier.isEmpty)
+        } else if node.accessibilityIdentifier.isEmpty {
+            content
+        } else {
+            content.accessibilityIdentifier(node.accessibilityIdentifier)
+        }
+    }
+
+    @ViewBuilder private var content: some View {
         switch node.kind {
         case "root", "stack":
             VStack(alignment: .leading, spacing: 8) { children }

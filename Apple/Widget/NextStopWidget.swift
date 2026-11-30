@@ -23,12 +23,17 @@ private struct StopProvider: TimelineProvider {
     }
 
     func getSnapshot(in context: Context, completion: @escaping (StopEntry) -> Void) {
-        let entry = currentEntry()
-        if context.isPreview, case .notStarted = entry.state {
-            completion(placeholder(in: context))
+        let current = currentEntry()
+        let entry: StopEntry
+        if context.isPreview, case .notStarted = current.state {
+            entry = placeholder(in: context)
         } else {
-            completion(entry)
+            entry = current
         }
+        #if DEBUG
+        record(entry, in: context, callback: "snapshot")
+        #endif
+        completion(entry)
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<StopEntry>) -> Void) {
@@ -40,8 +45,38 @@ private struct StopProvider: TimelineProvider {
         } else {
             policy = .never
         }
+        #if DEBUG
+        record(entry, in: context, callback: "timeline")
+        #endif
         completion(Timeline(entries: [entry], policy: policy))
     }
+
+    #if DEBUG
+    private func record(_ entry: StopEntry, in context: Context, callback: String) {
+        struct Observation: Encodable {
+            let at: Double
+            let callback, family, state: String
+            let preview: Bool
+            let revision, tasks, completed: Int?
+        }
+        let state: String
+        var snapshot: TripSnapshot?
+        switch entry.state {
+        case .ready(let value): state = "ready"; snapshot = value
+        case .notStarted: state = "notStarted"
+        case .unreadable: state = "unreadable"
+        }
+        let report = Observation(at: entry.date.timeIntervalSince1970 * 1000, callback: callback,
+                                 family: String(describing: context.family), state: state, preview: context.isPreview,
+                                 revision: snapshot?.revision, tasks: snapshot?.tasks.count, completed: snapshot?.completed)
+        do {
+            let url = try TripStore.containerURL().appendingPathComponent("NextStop.devtools.json")
+            try JSONEncoder().encode(report).write(to: url, options: .atomic)
+        } catch {
+            NSLog("Next Stop: cannot save WidgetKit diagnostics: %@", error.localizedDescription)
+        }
+    }
+    #endif
 
     private func currentEntry() -> StopEntry {
         do {

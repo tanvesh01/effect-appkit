@@ -2,7 +2,7 @@
 
 Render Effect UI components in native macOS and iOS apps using SwiftUI. Use the `effect-swiftui` npm adapter with the `EffectSwiftUI` Swift package from [this repository](https://github.com/tanvesh01/effect-swiftui). See the [quickstart](https://tanvesh01.github.io/effect-swiftui/docs/quickstart) for installation.
 
-**Migrating from Effect AppKit?** The `effect-appkit` npm package and `EffectAppKit` Swift product are deprecated. [AppKit 0.2.1](https://github.com/tanvesh01/effect-swiftui/releases/tag/0.2.1) remains available for existing apps. SwiftUI 0.3 is a new renderer, not a drop-in replacement: controlled text/selection and IME, native services, the AppKit test driver, and DevTools are not ported.
+**Migrating from Effect AppKit?** The `effect-appkit` npm package and `EffectAppKit` Swift product are deprecated. [AppKit 0.2.1](https://github.com/tanvesh01/effect-swiftui/releases/tag/0.2.1) remains available for existing apps. SwiftUI 0.3 is a new renderer, not a drop-in replacement. Controlled text/selection and IME, native services, and the AppKit test driver are not ported. DevTools requires the matching Swift and TypeScript code from this checkout, not the published 0.3.0 pair.
 
 To run the examples from a source checkout on macOS 14+ with Xcode and Bun:
 
@@ -22,6 +22,18 @@ An unhandled root failure renders a diagnostic in the surface. A child with its 
 
 `bun run test` type-checks the adapter, bundles fixtures, and runs the native host tests. `bun run test:windows` exercises the actual counter, notebook, and Work Brief windows; install the backend dependencies first and run from an Accessibility-authorized macOS terminal.
 
+## Inspect a SwiftUI app
+
+1. Run `bun run devtools`. Open `http://127.0.0.1:4774` for the timeline, or connect an MCP client to `http://127.0.0.1:4774/mcp`.
+2. In another terminal, run `EFFECT_SWIFTUI_DEVTOOLS=inspect bun run demo`, `EFFECT_SWIFTUI_DEVTOOLS=inspect bun run pocket:mac`, or `EFFECT_SWIFTUI_DEVTOOLS=inspect bun run pocket:ios`. For an Xcode app, set the same variable in the **Debug** Run scheme. Sandboxed Mac apps need outgoing network access.
+3. Tap **Open DevTools** to see the server timeline without leaving the app, or use the browser on your Mac. Select the session by app name. `list_instances`, `get_state`, and `list_entries` read the component tree, model, and message history. Each mounted surface has a separate session. Swift-local state inside custom views does not appear in the Effect model.
+
+For control, restart the server with `bun run devtools --dispatch` and launch the app with `EFFECT_SWIFTUI_DEVTOOLS=dispatch`. Select a connected session and instance, call `get_message_schema`, then `dispatch`. For the counter, send `[{"_tag":"Count"}]` and read `get_state`. The native button updates too. `find_instances` searches Effect-owned nodes, not private controls inside custom views. Use **Pick a control** in the app to select an owner. `show_entry` shows a retained rendering of built-in nodes, not a screenshot or a replay of side effects. Use `resume` to return to the live view.
+
+The default endpoint is loopback. For another port, pass `--port N` to the server and `EFFECT_SWIFTUI_DEVTOOLS_PORT=N` to the client. The iOS simulator can reach the Mac on loopback. On a physical iPhone, loopback points to the phone. Set `EFFECT_SWIFTUI_DEVTOOLS_ORIGIN` in Xcode to a trusted `wss://host[:port]` origin that privately proxies to the Mac server with a certificate the phone trusts. Never expose the unauthenticated server to a public network. Release builds do not install the bridge.
+
+Run `bun run test:devtools` on a Mac with a GUI login to test read-only and dispatch sessions against the pinned MCP server.
+
 ## Local sync demo: Mac notebook, iPhone simulator, and Next Stop widget
 
 Run `bun run trip:server` in one terminal and leave it running. In another, run `bun run pocket:mac` and `bun run pocket:ios`. The signed, three-pane Mac app includes the existing widget. The Mac build uses a local Apple Development identity; `DEVELOPMENT_TEAM` and `IOS_SIMULATOR_UDID` override the defaults.
@@ -35,6 +47,12 @@ Add **Travel Notebook → Next Stop** in the Mac’s Edit Widgets gallery or the
 The desktop reader and companion use the same interactive checklist row. The widget uses its read-only label and the same itinerary heading and progress ring, without running the JavaScript renderer.
 
 This loopback setup is for the iPhone simulator on the same Mac, not a physical iPhone. The simulator doesn’t require a paid signing identity. The app and its widget must use the same `TRIP_APP_GROUP` on each platform.
+
+### Inspect the widget provider
+
+Start DevTools, then run `bun run devtools:widget ios <simulator-UDID>` or `bun run devtools:widget mac`. For a Mac build outside the default demo directory, append the path to `TravelNotebook.app`. Open the widget gallery or add **Next Stop**. Select **Next Stop (iOS provider)** or **Next Stop (macOS provider)** in the timeline. In MCP, use `get_state` on `/NextStopProvider` and read `props`.
+
+The Debug extension saves its latest snapshot or timeline callback in the App Group. The relay sends the callback time, family, preview flag, state, and checklist counts and revision when available. It sends no titles, task IDs, or task text. The relay reports nothing until the provider has run. A provider callback is not proof that the OS displayed the widget. WidgetKit controls scheduling. The extension opens no socket, runs no JavaScript, and accepts no dispatch. The relay reads a local Mac or simulator App Group, not a physical phone.
 
 ## Comparing the renderers
 

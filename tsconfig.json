@@ -11,5 +11,5 @@
     "noEmit": true,
     "skipLibCheck": true
   },
-  "include": ["src", "examples/kestrel/workspace.ts", "examples/pocket", "examples/sync", "apps/work-brief/ui.ts", "Tests/compatibility/*.ts"]
+  "include": ["src", "scripts/widget-devtools.ts", "examples/kestrel/workspace.ts", "examples/pocket", "examples/sync", "apps/work-brief/ui.ts", "Tests/compatibility/*.ts"]
 }

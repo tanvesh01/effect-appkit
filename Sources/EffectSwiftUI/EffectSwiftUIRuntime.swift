@@ -15,6 +15,7 @@ final class NativeNode: NSObject, EffectSwiftUINodeExport {
     fileprivate(set) var checked = false
     fileprivate(set) var value = 0.0
     fileprivate(set) var controlLabel = ""
+    fileprivate(set) var accessibilityIdentifier = ""
     fileprivate(set) var shortcut: KeyboardShortcut?
     fileprivate(set) var wantsFocus = false
     fileprivate(set) var focusRevision: UInt = 0
@@ -76,7 +77,16 @@ final class EffectSwiftUIRuntime {
     // A disappearing surface or throwing initializer can drop the last external owner.
     private var closingOwner: EffectSwiftUIRuntime?
     private var closeCompletions: [() -> Void] = []
-    fileprivate var acceptsInput: Bool { context != nil && closingOwner == nil }
+    #if DEBUG
+    private(set) var devTools = SwiftUIDevTools()
+    private(set) var inspector: NativeInspector?
+    #endif
+    fileprivate var acceptsInput: Bool {
+        #if DEBUG
+        if inspector?.blocksInput == true { return false }
+        #endif
+        return context != nil && closingOwner == nil
+    }
     private var lastException: String?
     // A JSValue retains its context; never put callbacks on nodes exported into that context.
     private var listeners: [NativeNode: JSValue] = [:]
@@ -114,6 +124,12 @@ final class EffectSwiftUIRuntime {
         if let completion { closeCompletions.append(completion) }
         guard closingOwner == nil else { return }
         closingOwner = self
+        #if DEBUG
+        inspector?.close()
+        inspector = nil
+        devTools?.close()
+        devTools = nil
+        #endif
         if let pending = closeSurface?.call(withArguments: []), pending.isObject {
             let done: @convention(block) () -> Void = { [weak self] in self?.dispose() }
             pending.invokeMethod("then", withArguments: [done, done])
@@ -203,6 +219,10 @@ final class EffectSwiftUIRuntime {
     }
 
     private func set(_ node: NativeNode, key: String, value: String) {
+        if key == "accessibilityIdentifier" {
+            if node.accessibilityIdentifier != value { node.accessibilityIdentifier = value }
+            return
+        }
         if let registration = node.registration {
             guard key == "props" else { return bridgeError("Unsupported custom SwiftUI property: \(key)") }
             guard customNodes.contains(node) else { return bridgeError("Removed custom SwiftUI node: \(registration.name)") }
@@ -275,6 +295,16 @@ final class EffectSwiftUIRuntime {
 
     private func installBridge(in context: JSContext, registrations: [String: NativeViewRegistration]) {
         func bind(_ key: String, _ value: Any) { context.setObject(value, forKeyedSubscript: key as NSString) }
+        #if DEBUG
+        if let devTools {
+            devTools.install(bind)
+            if devTools.dispatch {
+                let inspector = NativeInspector(root: root)
+                self.inspector = inspector
+                inspector.install(bind)
+            }
+        }
+        #endif
         bind("__suRoot", root)
         bind("__suCreate", { [weak self] (kind: String, value: String) -> NSObject? in
             guard let self else { return nil }

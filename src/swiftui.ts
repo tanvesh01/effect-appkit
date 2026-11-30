@@ -8,6 +8,7 @@ import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
 import * as Scope from "effect/Scope"
+import { type DevToolsBridge, hasDevTools, withDevTools } from "./devtools.js"
 
 /** JavaScriptCore exports native objects, not indexes into a node registry. */
 export interface NativeNode { readonly _nativeNode: unique symbol }
@@ -18,7 +19,7 @@ function isCustom(tag: string): tag is CustomKind {
   return tag.startsWith("custom:")
 }
 
-export interface Bridge {
+export interface Bridge extends Partial<DevToolsBridge> {
   readonly __suRoot: NativeNode
   __suCreate(kind: Kind, value: string): NativeNode
   __suInsert(parent: NativeNode, node: NativeNode, before: NativeNode | null): void
@@ -32,9 +33,10 @@ export class SwiftUI extends Context.Service<SwiftUI, Bridge>()("effect-swiftui/
 
 interface Control<Msg, Props, Events> extends View.ElementBuilder<Msg, never, Events, NativeNode> {
   prop<K extends keyof Props & string>(key: K, value: Props[K]): this
+  prop(key: "accessibilityIdentifier", value: string): this
 }
 interface Layout<Msg> extends View.ContainerBuilder<Msg, never, {}, NativeNode> {
-  prop(key: never, value: never): this
+  prop(key: "accessibilityIdentifier", value: string): this
 }
 const shortcutKeys = [
   "return", "escape", "space", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9",
@@ -250,7 +252,7 @@ export function makeHost(bridge: Bridge): Renderer.Host<NativeNode> {
         updateListener(node, s)
         return
       }
-      if (!((kind === "button" || kind === "checkbox") && key === "title" ||
+      if (!(key === "accessibilityIdentifier" || (kind === "button" || kind === "checkbox") && key === "title" ||
         kind === "label" && key === "value" || kind === "slider" && key === "accessibilityLabel")) {
         throw new Error(`SwiftUI: unsupported property '${key}' on <${kind}>`)
       }
@@ -308,13 +310,17 @@ function renderRoot<Name extends string, Props, Model, Msg, Events, R>(
   root: Component.Members<Name, Props, Model, Msg, Events, R, Elements, any>,
   props: NoInfer<Props>
 ) {
-  return Renderer.mount(root, props, bridge.__suRoot, {
-    fallback: (failure, h) => h.label.prop("value",
-      `EffectSwiftUI: ${root.definition.name} failed\n${String(Cause.squash(failure.cause))}`)
-  }).pipe(
-    Effect.provideService(Renderer.Renderer, { host: makeHost(bridge) }),
-    Effect.provideService(SwiftUI, bridge)
-  )
+  const run = (commit?: () => void) => {
+    const host = makeHost(bridge)
+    return Renderer.mount(root, props, bridge.__suRoot, {
+      fallback: (failure, h) => h.label.prop("value",
+        `EffectSwiftUI: ${root.definition.name} failed\n${String(Cause.squash(failure.cause))}`)
+    }).pipe(
+      Effect.provideService(Renderer.Renderer, { host: commit ? { ...host, commit } : host }),
+      Effect.provideService(SwiftUI, bridge)
+    )
+  }
+  return hasDevTools(bridge) ? withDevTools(bridge, run) : run()
 }
 
 /** The caller's scope or the native surface can end this mount, but neither owns the other's resources. */
