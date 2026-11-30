@@ -6,7 +6,7 @@ import SwiftUI
 @main
 @MainActor
 private struct EffectCounter: App {
-    let script: String
+    @State private var source: CounterScript
     let example: String
     @State private var client: NotebookClient
 
@@ -25,7 +25,7 @@ private struct EffectCounter: App {
         let url = URL(fileURLWithPath: CommandLine.arguments[1])
         example = url.deletingPathExtension().lastPathComponent
         do {
-            script = try String(contentsOf: url, encoding: .utf8)
+            _source = State(initialValue: CounterScript(try String(contentsOf: url, encoding: .utf8)))
         } catch {
             FileHandle.standardError.write(Data("EffectCounter: \(error.localizedDescription)\n".utf8))
             exit(1)
@@ -37,12 +37,39 @@ private struct EffectCounter: App {
     var body: some Scene {
         WorkspaceWindow(isWorkspace ? "Travel Notebook Example" : "Effect \(example.capitalized)", isWorkspace: isWorkspace) {
             if isWorkspace {
-                EffectSwiftUISurface(script: script, registrations: workspaceRegistrations)
+                EffectSwiftUISurface(script: source.script, registrations: workspaceRegistrations)
                     .environment(client)
                     .task { await client.run() }
             } else {
-                EffectSwiftUISurface(script: script, registrations: [presetPicker])
+                EffectSwiftUISurface(script: source.script, registrations: [presetPicker])
             }
         }
+    }
+}
+
+@MainActor @Observable
+private final class CounterScript {
+    private(set) var script: String
+
+    init(_ script: String) {
+        self.script = script
+        #if DEBUG
+        guard let footer = ProcessInfo.processInfo.environment["EFFECT_COUNTER_WATCH_FOOTER"] else { return }
+        let boundary = footer + "\n"
+        DispatchQueue.global(qos: .userInitiated).async {
+            var next = ""
+            while let line = readLine(strippingNewline: false) {
+                if line == boundary {
+                    // Bun separates its footer from the compiled script with a blank line.
+                    if next.hasSuffix("\n\n") { next.removeLast() }
+                    let complete = next
+                    DispatchQueue.main.async { self.script = complete }
+                    next = ""
+                } else {
+                    next += line
+                }
+            }
+        }
+        #endif
     }
 }
