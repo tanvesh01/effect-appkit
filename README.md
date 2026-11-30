@@ -11,8 +11,12 @@ To run the examples from a source checkout on macOS 14+ with Xcode and Bun:
 ```sh
 bun install --frozen-lockfile --ignore-scripts
 bun run demo              # counter, checkbox, slider, keyboard shortcut
+bun run demo:relaunch     # TS-only counter edit: rebuild JS and reuse the packaged app
+bun run demo:watch        # reload successful counter builds in the same Debug window
 bun run demo:presets      # a registered SwiftUI leaf
 ```
+
+After changing Swift, run `bun run demo` again to rebuild the native executable. A script replacement resets the Effect model; it is not state-preserving hot reload.
 
 Try checking “Reserve a bunk near Courmayeur” in the notebook. The task appears in both the queue and the reader; both read the same TypeScript model. For the Work Brief window, install its backend with `bun install --cwd apps/work-brief/backend --frozen-lockfile --ignore-scripts`, then `bun run work-brief` (Node.js 22.19+). The run script defaults its data directory to `.build/work-brief-home` rather than the original app’s saved briefs.
 
@@ -26,7 +30,7 @@ For frequent structured events, leaf and container registrations can opt into a 
 
 An unhandled root failure renders a diagnostic in the surface. A child with its own fallback still recovers locally, and a Command error matched to a message remains normal model behavior.
 
-`bun run test` type-checks the adapter, bundles fixtures, and runs the native host tests. `bun run test:windows` exercises the actual counter, notebook, and Work Brief windows; install the backend dependencies first and run from an Accessibility-authorized macOS terminal.
+`bun run test:quick` checks TypeScript, host writes, native declarations, sync, and notebook model behavior without rebuilding Swift. `bun run test` also builds fixtures and runs the native host tests. `bun run test:windows` exercises the actual counter, notebook, and Work Brief windows; install the backend dependencies first and run from an Accessibility-authorized macOS terminal.
 
 ## Local sync demo: Mac notebook, iPhone simulator, and Next Stop widget
 

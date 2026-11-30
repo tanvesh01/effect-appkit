@@ -17,7 +17,10 @@
     "pocket:ios": "sh scripts/pocket.sh ios",
     "pocket:mac": "sh scripts/pocket.sh mac",
     "demo": "bun run bundle:counter && sh scripts/package-app.sh EffectCounter \"$PWD/dist/counter.js\"",
-    "test": "bun run check && bun test examples/sync/server.test.ts Tests/native-declarations.test.ts Tests/host-writes.test.ts && NODE_ENV=production bun benchmarks/notebook/model.mjs check && bun run bundle:counter && bun run bundle:compat && bun run bundle:effects && bun run bundle:presets && swift test --filter 'EffectSwiftUITests|NotebookSyncTests'",
+    "demo:relaunch": "sh scripts/relaunch-counter.sh",
+    "demo:watch": "sh scripts/relaunch-counter.sh --watch",
+    "test:quick": "bun run check && bun test Tests/host-writes.test.ts Tests/native-declarations.test.ts examples/sync/server.test.ts && NODE_ENV=production bun benchmarks/notebook/model.mjs check 8",
+    "test": "bun run test:quick && bun run bundle:counter && bun run bundle:compat && bun run bundle:effects && bun run bundle:presets && swift test --filter 'EffectSwiftUITests|NotebookSyncTests'",
     "test:windows": "bun run bundle:counter && bun run bundle:workspace && bun run bundle:work-brief && sh scripts/package-app.sh EffectCounter && sh scripts/package-app.sh WorkBrief && sh scripts/test-windows.sh",
     "bundle:compat": "node Tests/compatibility/report.mjs && bun build Tests/compatibility/form.ts --target=browser --format=iife --conditions=production --minify --outfile=dist/compat-form.js",
     "bundle:effects": "bun build Tests/compatibility/lifetime.ts Tests/compatibility/failures.ts --target=browser --format=iife --conditions=production --minify --outdir=dist",
@@ -27,7 +30,7 @@
     "bundle:workspace": "bun build examples/kestrel/workspace.ts --target=browser --format=iife --conditions=production --minify --outfile=dist/workspace.js",
     "demo:workspace": "sh scripts/pocket.sh mac",
     "bundle:presets": "bun build src/presets.ts --target=browser --format=iife --conditions=production --minify --outfile=dist/presets.js",
-    "bundle:counter": "bun build src/counter.ts --target=browser --format=iife --conditions=production --minify --outfile=dist/counter.js"
+    "bundle:counter": "sh scripts/bundle-counter.sh --outfile=dist/counter.js"
   },
   "dependencies": {
     "@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@82a1750",

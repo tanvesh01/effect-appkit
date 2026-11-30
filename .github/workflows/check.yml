@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 jobs:
-  check:
+  round-trip:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
@@ -18,6 +18,14 @@ jobs:
           bun-version: 1.3.14
       - run: bun install --frozen-lockfile --ignore-scripts
       - run: bun run test
+  notebook:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.14
+      - run: bun install --frozen-lockfile --ignore-scripts
       - name: Build notebook and widget (macOS and iOS Simulator)
         env:
           DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
@@ -27,3 +35,12 @@ jobs:
               -configuration Debug -destination "generic/platform=$platform" \
               ARCHS="$(uname -m)" CODE_SIGNING_ALLOWED=NO build
           done
+  check:
+    needs: [round-trip, notebook]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "$ROUND_TRIP" = success && test "$NOTEBOOK" = success
+        env:
+          ROUND_TRIP: ${{ needs.round-trip.result }}
+          NOTEBOOK: ${{ needs.notebook.result }}
