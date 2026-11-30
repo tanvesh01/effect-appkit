@@ -1,0 +1,28 @@
+---
+title: Add the Next Stop widget
+sidebarTitle: Next Stop widget
+description: Install the real WidgetKit extension and understand how the checklist reaches the desktop or Home Screen.
+---
+
+**Next Stop** answers a different question from the app: what’s left to do? The medium widget keeps the itinerary title and progress at the top and shows up to three unfinished bookings below. Small shows up to two; accessibility text sizes reduce the list to one. There are no editable checkboxes in the widget.
+
+<Frame caption="A medium desktop widget with four of six bookings complete. Only the two unfinished bookings are listed.">
+  <img src="/images/notebook-widget.webp" width="360" alt="Next Stop widget for From Naples to the Alps listing the Turin train and a small hotel in Milan" />
+</Frame>
+
+## Add it to your desktop or Home Screen
+
+- **Mac:** [Run the signed Mac app](./mac.mdx#start-the-notebook) and let the itinerary load. Control-click the desktop, choose **Edit Widgets**, search for **Travel Notebook**, and add **Next Stop** in small or medium size.
+- **iPhone Simulator:** [Launch the companion](./iphone.mdx#launch-in-simulator) once, then return to the Home Screen. Touch and hold an empty area, use the widget picker to find **Travel Notebook**, and add **Next Stop**. The extension is installed with the app, not as a separate simulator window.
+
+## See a booking leave the list
+
+With the host app open on the same platform, check the first unfinished booking. The next time WidgetKit draws the widget, that booking is gone. Complete the whole checklist and the widget reads **All stops ready**. You can close the app: the widget still displays its last saved checklist.
+
+## Why the widget may lag behind the app
+
+The widget runs in its own process. It does **not** run JavaScriptCore or connect to the Effect server. When the app receives a committed revision, it writes a `TripSnapshot` into its local App Group and asks `WidgetCenter` to reload the timeline. WidgetKit decides when to redraw. The Mac and simulator each have their own container, so keep the host open on the platform where you want to see new edits arrive.
+
+**No itinerary yet** means there’s no saved snapshot: open the host app with the server running. If a custom build says **Can’t read itinerary**, check that its app and extension use the same `TRIP_APP_GROUP` and signing entitlements.
+
+[Widget timeline provider](https://github.com/tanvesh01/effect-swiftui/blob/0.3.0/Apple/Widget/NextStopWidget.swift) · [SwiftUI card and sizing rules](https://github.com/tanvesh01/effect-swiftui/blob/0.3.0/Apple/Shared/TripCard.swift)

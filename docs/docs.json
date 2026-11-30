@@ -3,6 +3,7 @@
   "name": "Effect SwiftUI",
   "description": "Render Effect UI components with SwiftUI on macOS and iOS.",
   "favicon": "/favicon.svg",
+  "logo": "/images/effect-swiftui-wordmark.png",
   "colors": { "primary": "#5b7cff" },
   "appearance": { "default": "dark" },
   "icons": { "library": "lucide" },
@@ -18,10 +19,12 @@
   "navigation": {
     "tabs": [
       {
-        "tab": "Effect SwiftUI 1.0",
+        "tab": "Effect SwiftUI",
         "icon": "book-open",
         "groups": [
-          { "group": "Getting started", "icon": "sparkles", "pages": ["index", "docs/quickstart"] }
+          { "group": "Getting started", "icon": "sparkles", "pages": ["index", "docs/quickstart"] },
+          { "group": "Travel Notebook", "icon": "map", "pages": ["docs/notebook/mac", "docs/notebook/iphone", "docs/notebook/widget"] },
+          { "group": "Renderer", "icon": "layers", "pages": ["docs/guides/swiftui-controls"] }
         ]
       },
       {

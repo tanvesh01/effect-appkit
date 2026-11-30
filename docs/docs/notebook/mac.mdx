@@ -1,0 +1,40 @@
+---
+title: Travel Notebook on macOS
+sidebarTitle: Mac app
+description: Run the three-pane notebook and follow a booking from the task queue into the itinerary.
+---
+
+The Mac notebook has two places to edit a booking. Choose **Tasks** in the sidebar to see bookings across itineraries. Open **From Naples to the Alps** to see just that itinerary’s checklist alongside the travel notes.
+
+<Frame caption="The blue progress ring belongs to the itinerary. A checked booking stays in its notes even when a queue filter hides it.">
+  <img src="/images/notebook-mac.webp" alt="Tasks selected in the Mac sidebar, with two itineraries in the queue and the Alps checklist open in the reader" />
+</Frame>
+
+## Start the notebook
+
+On a Mac with Bun and Xcode, check out the demo that matches the release. In the first terminal:
+
+```sh
+git clone --branch 0.3.0 --depth 1 https://github.com/tanvesh01/effect-swiftui.git
+cd effect-swiftui
+bun install --frozen-lockfile --ignore-scripts
+bun run trip:server
+```
+
+Leave that terminal running. From the same checkout in a second terminal:
+
+```sh
+bun run pocket:mac
+```
+
+This builds the native app, opens its window and registers the bundled **Next Stop** widget. It needs a local **Apple Development** signing identity; set `DEVELOPMENT_TEAM` if the script should use a particular team. To try the renderer without signing a widget, run the [counter quickstart](../quickstart.mdx) instead.
+
+## Follow one change
+
+1. In **Tasks**, select **All** and open **From Naples to the Alps**.
+2. Toggle **Choose the train to Turin** in the reader. Find the same booking in the middle column: both checkboxes now agree.
+3. Open the [iPhone companion](./iphone.mdx) and select **Completed**. Check the booking on the Mac to make it appear there; uncheck it to remove it.
+
+Only the Alps itinerary’s checklist is shared across devices. Selecting a sidebar folder or changing a queue filter won’t rearrange the phone. The server stores committed edits in `.build/trip-sync/trip.sqlite`; stopping and restarting it does not reset the trip. Edits are not queued while disconnected.
+
+The [desktop component](https://github.com/tanvesh01/effect-swiftui/blob/0.3.0/examples/kestrel/workspace.ts) builds the notebook UI. For a visual comparison with the earlier renderer, see the [original AppKit notebook recording](../examples/kestrel-workspace.mdx).
