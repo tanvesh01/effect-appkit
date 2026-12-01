@@ -45,7 +45,7 @@ An unhandled root failure renders a diagnostic in the surface. A child with its 
 
 ## Inspect a SwiftUI app
 
-Run `bun run devtools` and, in another terminal, `EFFECT_SWIFTUI_DEVTOOLS=inspect bun run demo:watch workspace`. Open `http://127.0.0.1:4774` to inspect the notebook’s component models and messages. Use Debug builds from the same checkout for both Swift and TypeScript; the published 0.3.0 pair does not include DevTools.
+From the 0.4.0 checkout, run `bun run devtools` and, in another terminal, `EFFECT_SWIFTUI_DEVTOOLS=inspect bun run demo:watch workspace`. Open `http://127.0.0.1:4774` to inspect the notebook’s component models and messages. Use matching Swift and TypeScript versions; only Debug builds install the inspector.
 
 The [SwiftUI DevTools guide](docs/docs/guides/swiftui-devtools.mdx) covers dispatch mode, simulator picking and the local WidgetKit relay. Keep the unauthenticated server private. Release builds do not install the bridge.
 
