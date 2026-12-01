@@ -1,6 +1,17 @@
 import schema from "../schema/style.schema.json" with { type: "json" }
 import type { StyleAlignment, StyleWire } from "./style-wire.js"
 
+// Generic constraints allow extra fields. Check the inferred keys against the
+// wire shape at each level, including the object branch of a role-or-palette color.
+type KnownFields<T, Shape> = T extends object
+  ? { [K in keyof T]: K extends keyof Extract<Shape, object> ? KnownFields<T[K], Extract<Shape, object>[K]> : never }
+  : T
+
+/** Names reusable style recipes without widening their values or copying them. */
+export function defineStyles<const T extends Record<string, StyleWire>>(recipes: T & KnownFields<T, Record<string, StyleWire>>): T {
+  return recipes
+}
+
 type BoxKey = "padding" | "fill" | "cornerRadius" | "border"
 
 // An unsupported field is `never`, not just absent: shared recipes must fit too.

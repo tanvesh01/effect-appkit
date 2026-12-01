@@ -5,7 +5,9 @@ import { identity } from "effect/Function"
 import * as Schema from "effect/Schema"
 import { itinerary } from "../pocket/itinerary"
 import { TripSnapshot } from "../sync/snapshot"
+import { TripPlanner } from "./trip-planner"
 import { styles } from "./styles"
+export * from "./trip-planner"
 
 const Document = Schema.Struct({
   id: Schema.String, title: Schema.String, space: Schema.String, tags: Schema.Array(Schema.String),
@@ -166,7 +168,8 @@ export const DocumentReader = component({
         h.stack.prop("style", styles.passage).children(
           ProgressTitle<typeof ReaderMessage.Type>({ id: document.id, fraction })
             .children(h.label.prop("value", document.title).prop("style", styles.title)),
-          byline
+          byline,
+          document.id === "alpine-trip" && TripPlanner(h, { key: "trip-planner" })
         ),
         tasks.length > 0 && h.stack.key("checklist").prop("style", styles.checklist).children(
           heading(document.nextStop ? "Before we go" : "Checklist", "checklist"),

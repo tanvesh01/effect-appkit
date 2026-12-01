@@ -21,6 +21,8 @@ Label, layout, and handler changes can reload in place when the current model an
 
 **After the counter, copy [Travel Notebook](examples/travel-notebook/workspace.ts)** for a larger macOS app. Run `bun run demo:watch workspace`. TypeScript owns the view tree, state, and style recipes. A native leaf supplies the search field; native containers provide controls such as the synchronized task row around Effect-owned content.
 
+Open **Trip planner** under **From Naples to the Alps** to try the TypeScript style recipes. Check a packing item to update the summary, or move the walking-pace slider to change the suggested route. [See the planner and its controls](docs/docs/notebook/mac.mdx#try-the-trip-planner).
+
 Try **Quick Note** below the reader. Type a title, press Return, then type a body. Press Command-Return or click **Add to Inbox**: the reader opens the note, the draft clears, and its title appears under **Recent Inbox notes**. Add enough notes to scroll, scroll back to an older title, and submit another: the list leaves your place alone. Return to the bottom to follow new notes again. These notes are local to the window; no server or model provider is needed.
 
 The desktop notebook shares TypeScript style recipes across built-in controls. In the watched window, leave an unsent draft, then change a shared fill in the notebook’s tokens. Both consumers should repaint without moving the insertion point. Use **View → Appearance** to switch light/dark without another edit. See [supported style fields and drawing order](docs/docs/guides/swiftui-controls.mdx#style-built-ins-from-typescript).

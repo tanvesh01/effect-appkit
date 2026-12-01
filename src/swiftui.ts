@@ -10,6 +10,7 @@ import * as Fiber from "effect/Fiber"
 import * as Scope from "effect/Scope"
 import { encodeStyle, type StyleProps } from "./style.js"
 
+export { defineStyles } from "./style.js"
 export type { StyleColor, StyleWire } from "./style-wire.js"
 
 /** JavaScriptCore exports native objects, not indexes into a node registry. */

@@ -26,18 +26,20 @@ Use `h.scroll.prop("followBottom", true).children(...)` for a growing list. Appe
 
 ## Style built-ins from TypeScript
 
-Use the TypeScript and Swift packages from the same source checkout. A `style` prop contains values, not CSS or token names. Keep tokens in your app and use ordinary TypeScript to compose recipes:
+Pass a plain object to `style` for a one-off, or use `defineStyles` to name recipes you reuse. The helper returns the same object; it doesn't register tokens or run a generator. TypeScript checks recipe fields and remembers their names.
 
 ```ts
-import type { StyleWire } from "effect-swiftui"
+import { defineStyles } from "effect-swiftui"
 
-const paper = { light: "#FFF8E9", dark: "#29241C" } as const
-const panel = { padding: 8, fill: paper, cornerRadius: 8,
-  border: { width: 1, color: "secondary" } } satisfies StyleWire
+const paper = { light: "#FFF8E9", dark: "#29241C" }
+const styles = defineStyles({
+  panel: { fill: paper, padding: 8, cornerRadius: 8, spacing: 6, alignment: "leading" },
+  heading: { textStyle: "headline", foreground: "primary" },
+})
 
 // Inside view(h):
-h.stack.prop("style", { ...panel, spacing: 6, alignment: "leading" }).children(
-  h.label.prop("value", "Travel notes").prop("style", { textStyle: "headline", foreground: "primary" }),
+h.stack.prop("style", styles.panel).children(
+  h.label.prop("value", "Travel notes").prop("style", styles.heading),
   h.button.prop("title", "Save").prop("style", { tint: "accent" }).on("press", Message.Save())
 )
 ```

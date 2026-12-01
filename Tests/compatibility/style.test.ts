@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { makeHost, type NativeNode, type StyleWire } from "effect-swiftui"
+import { defineStyles, makeHost, type NativeNode } from "effect-swiftui"
 
 function fixture(kind: string) {
   // Native nodes are opaque handles; only their identity crosses this seam.
@@ -14,10 +14,17 @@ function fixture(kind: string) {
   return { set: (value: unknown) => host.setProp(node, "style", value), writes }
 }
 
-const box = {
-  padding: 0, cornerRadius: 2.5, fill: { light: "#00ff0080", dark: "#AABBCC" },
-  border: { width: 0, color: "secondary" }
-} satisfies StyleWire
+const { box } = defineStyles({
+  box: {
+    padding: 0, cornerRadius: 2.5, fill: { light: "#00ff0080", dark: "#AABBCC" },
+    border: { width: 0, color: "secondary" }
+  }
+})
+
+test("defining recipes returns the original collection", () => {
+  const recipes = { card: box }
+  expect(defineStyles(recipes)).toBe(recipes)
+})
 
 test("sends resolved built-in styles, replaces the whole value, and clears with the bridge sentinel", () => {
   for (const [kind, style] of [

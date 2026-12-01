@@ -69,6 +69,38 @@ do {
         _ = try wait("Not all copies of task changed") { let result = rows(); return result.count == 2 && result.allSatisfy { value($0) == !original } ? true : nil }
         print("PASS: One SwiftUI toggle changed both notebook panes")
 
+        func control(_ role: String, _ name: String) throws -> AXUIElement {
+            try wait("Missing \(name)") { matching(app, role, name).first }
+        }
+        try press(control(kAXButtonRole, "Trip planner"))
+        _ = try control(kAXStaticTextRole, "0 of 2 packed")
+        try press(control(kAXCheckBoxRole, "Paper map"))
+        _ = try control(kAXStaticTextRole, "1 of 2 packed")
+        let pace = try control(kAXSliderRole, "Walking pace")
+        for (action, label, walk) in [
+            (kAXDecrementAction, "Pace: Easy", "Walk the valley floor beside the Dora di Ferret."),
+            (kAXIncrementAction, "Pace: Brisk", "Climb to Rifugio Bonatti, then retrace the high trail.")
+        ] {
+            for _ in 0..<12 where matching(app, kAXStaticTextRole, label).isEmpty {
+                guard AXUIElementPerformAction(pace, action as CFString) == .success else {
+                    throw Failure("Walking pace refused \(action)")
+                }
+            }
+            _ = try control(kAXStaticTextRole, label)
+            _ = try control(kAXStaticTextRole, walk)
+        }
+        try press(control(kAXButtonRole, "Close trip planner"))
+        try press(control(kAXButtonRole, "Trip planner"))
+        _ = try control(kAXStaticTextRole, "Pace: Brisk")
+        _ = try control(kAXStaticTextRole, "1 of 2 packed")
+        try press(control(kAXCheckBoxRole, "Rain shell"))
+        _ = try control(kAXStaticTextRole, "2 of 2 packed")
+        try press(control(kAXCheckBoxRole, "Rain shell"))
+        try press(control(kAXCheckBoxRole, "Paper map"))
+        _ = try control(kAXStaticTextRole, "0 of 2 packed")
+        try press(control(kAXButtonRole, "Close trip planner"))
+        print("PASS: Planner packing and pace respond to native controls and survive closing and reopening")
+
         let draft = try wait("Missing Quick Note editor") { matching(app, kAXTextAreaRole, "Quick Note draft").first }
         guard AXUIElementSetAttributeValue(draft, kAXFocusedAttribute as CFString, kCFBooleanTrue) == .success else {
             throw Failure("Cannot focus Quick Note editor")

@@ -24,6 +24,14 @@ bun run demo:watch workspace
 
 This opens the notebook without widget signing or a model provider. Edit the TypeScript and save to reload it. The notes exercise below works without a sync server.
 
+## Try the trip planner
+
+Open **Trip planner** below the title of **From Naples to the Alps**. Check **Paper map** and watch the packed count change. Move **Walking pace** from Easy to Brisk, close the planner, then reopen it: the selections stay put. These controls are local to the planner; they don’t change the shared itinerary checklist.
+
+<Frame caption="Travel Notebook’s trip planner in a native macOS window.">
+  <img src="/images/notebook-trip-planner.webp" alt="The itinerary reader with its trip planner expanded, showing adaptive cards and controls" />
+</Frame>
+
 ## Edit a shared style without restarting
 
 Quick Note and Recent Inbox notes share the adaptive `notePaper` fill in `examples/travel-notebook/styles.ts`. In the watched window, select a folder, type a draft, and leave the caret in the middle of it. Change `notePaper` for the active appearance and save. Both panels should change while the folder, draft and insertion point stay put. Switch **View → Appearance → Light/Dark** to see the other color without editing TypeScript again.
