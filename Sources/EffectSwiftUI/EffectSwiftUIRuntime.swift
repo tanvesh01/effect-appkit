@@ -109,6 +109,12 @@ final class EffectSwiftUIRuntime {
         }
     }
 
+    #if DEBUG
+    func evaluateDevelopmentScript(_ script: String) {
+        context?.evaluateScript(script)
+    }
+    #endif
+
     func close(completion: (() -> Void)? = nil) {
         guard context != nil else { completion?(); return }
         if let completion { closeCompletions.append(completion) }

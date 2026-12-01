@@ -17,6 +17,7 @@
     "pocket:ios": "sh scripts/pocket.sh ios",
     "pocket:mac": "sh scripts/pocket.sh mac",
     "demo": "bun run bundle:counter && sh scripts/package-app.sh EffectCounter \"$PWD/dist/counter.js\"",
+    "demo:watch": "sh scripts/watch-counter.sh",
     "test": "bun run check && bun test examples/sync/server.test.ts && bun run bundle:counter && bun run bundle:compat && bun run bundle:effects && bun run bundle:presets && swift test --filter 'EffectSwiftUITests|NotebookSyncTests'",
     "test:windows": "bun run bundle:counter && bun run bundle:workspace && bun run bundle:work-brief && sh scripts/package-app.sh EffectCounter && sh scripts/package-app.sh WorkBrief && sh scripts/test-windows.sh",
     "bundle:compat": "node Tests/compatibility/report.mjs && bun build Tests/compatibility/form.ts --target=browser --format=iife --conditions=production --minify --outfile=dist/compat-form.js",

@@ -311,11 +311,13 @@ function renderRoot<Name extends string, Props, Model, Msg, Events, R>(
   root: Component.Members<Name, Props, Model, Msg, Events, R, Elements, any>,
   props: NoInfer<Props>
 ) {
+  const host = makeHost(bridge)
+  const hot = (bridge as Bridge & { __suHot?: true }).__suHot === true
   return Renderer.mount(root, props, bridge.__suRoot, {
     fallback: (failure, h) => h.label.prop("value",
       `EffectSwiftUI: ${root.definition.name} failed\n${String(Cause.squash(failure.cause))}`)
   }).pipe(
-    Effect.provideService(Renderer.Renderer, { host: makeHost(bridge) }),
+    Effect.provideService(Renderer.Renderer, { host: hot ? { ...host, hot } : host }),
     Effect.provideService(SwiftUI, bridge)
   )
 }

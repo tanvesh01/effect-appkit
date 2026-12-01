@@ -15,10 +15,21 @@ public struct EffectSwiftUISurface: View {
 
     private let source: Source
     @State private var lifetime = Lifetime()
+    #if DEBUG
+    private var developmentScript: String?
+    #endif
 
     public init(script: String, registrations: [NativeViewRegistration] = []) {
         source = Source(script: script, registrations: registrations)
     }
+
+    #if DEBUG
+    /// Evaluates development updates in the existing JavaScript context, without replacing the mount.
+    public init(script: String, registrations: [NativeViewRegistration] = [], developmentScript: String?) {
+        self.init(script: script, registrations: registrations)
+        self.developmentScript = developmentScript
+    }
+    #endif
 
     public var body: some View {
         ZStack {
@@ -26,7 +37,15 @@ public struct EffectSwiftUISurface: View {
             else if let message = lifetime.errorMessage { Text(verbatim: message).textSelection(.enabled) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .onAppear { lifetime.replace(with: source) }
+        .onAppear {
+            #if DEBUG
+            lifetime.reload(with: developmentScript)
+            #endif
+            lifetime.replace(with: source)
+        }
+        #if DEBUG
+        .onChange(of: developmentScript) { lifetime.reload(with: developmentScript) }
+        #endif
         .onChange(of: source) { if lifetime.isVisible { lifetime.replace(with: source) } }
         .onDisappear { lifetime.replace(with: nil) }
     }
@@ -38,6 +57,14 @@ public struct EffectSwiftUISurface: View {
         @ObservationIgnored private(set) var isVisible = false
         @ObservationIgnored private var pending: Source?
         @ObservationIgnored private var closing = false
+        #if DEBUG
+        @ObservationIgnored private var developmentScript: String?
+
+        func reload(with script: String?) {
+            developmentScript = script
+            if let script { runtime?.evaluateDevelopmentScript(script) }
+        }
+        #endif
 
         func replace(with source: Source?) {
             isVisible = source != nil
@@ -66,6 +93,9 @@ public struct EffectSwiftUISurface: View {
             pending = nil
             do {
                 runtime = try EffectSwiftUIRuntime(script: source.script, registrations: source.registrations)
+                #if DEBUG
+                if let developmentScript { runtime?.evaluateDevelopmentScript(developmentScript) }
+                #endif
             } catch {
                 errorMessage = "EffectSwiftUI: \(error.localizedDescription)"
                 if let runtime = (error as? ScriptFailure)?.closingRuntime { close(runtime) }
