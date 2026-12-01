@@ -5,6 +5,7 @@ import { identity } from "effect/Function"
 import * as Schema from "effect/Schema"
 import { itinerary } from "../pocket/itinerary"
 import { TripSnapshot } from "../sync/snapshot"
+import { styles } from "./styles"
 
 const Document = Schema.Struct({
   id: Schema.String, title: Schema.String, space: Schema.String, tags: Schema.Array(Schema.String),
@@ -24,6 +25,7 @@ const rowActions = {
 }
 const sidebarActions = { ChangedSearch: { query: Schema.String }, SelectedSection: { section: Schema.String } }
 const noteActions = { CreatedNote: { text: Schema.String } }
+const recentActions = { OpenedInboxNote: { documentID: Schema.String } }
 const queueActions = {
   ...rowActions, SelectedFilter: { filter: Schema.String }, ChangedShowCompleted: { showCompleted: Schema.Boolean },
   AddedTask: { documentID: Schema.String, title: Schema.String }, ArchivedDocument: { documentID: Schema.String }
@@ -35,31 +37,71 @@ const QueueMessage = UiSchema.TaggedEnum(queueActions)
 const ReaderMessage = UiSchema.TaggedEnum(readerActions)
 const windowActions = { ToggledSidebar: {}, TripCommitted: { snapshot: TripSnapshot } }
 const Message = UiSchema.TaggedEnum({
-  ...sidebarActions, ...queueActions, ...readerActions, ...windowActions, ...noteActions, OpenedInboxNote: { documentID: Schema.String }
+  ...sidebarActions, ...queueActions, ...readerActions, ...windowActions, ...noteActions, ...recentActions
 })
 
 const EmptyModel = Schema.Struct({})
 const empty = () => ({})
 const RowProps = Schema.Struct({ task: Task, inQueue: Schema.Boolean })
-const RowView = defineNativeView<typeof RowProps.Type, typeof RowMessage.Type>("NotebookTaskRow")
+const RowView = defineNativeContainer<typeof RowProps.Type, typeof RowMessage.Type>("NotebookTaskRow")
 export const TaskRow = component({
   name: "TaskRow", props: RowProps, model: EmptyModel, message: RowMessage, events: RowMessage
 }).make({
   init: empty,
   update: ($, message) => $.emit(message),
-  view: h => RowView(h.props, identity)
+  view: h => RowView(h.props, identity).children(
+    h.props.task.due !== "" && h.label.prop("value", h.props.task.due).prop("style", styles.badge)
+  )
 })
 
 const SidebarProps = Schema.Struct({
   section: Schema.String, query: Schema.String, tags: Schema.Array(Schema.String), counts: Schema.Record(Schema.String, Schema.Number)
 })
-const SidebarView = defineNativeView<typeof SidebarProps.Type, typeof SidebarMessage.Type>("NotebookSidebar")
+const SearchField = defineNativeView<{ query: string }, typeof SidebarMessage.Type>("NotebookSearch")
+const SectionButton = defineNativeContainer<{ name: string; symbol: string; selected: boolean }, typeof SidebarMessage.Type>("NotebookSectionButton")
+const collections = [["Inbox", "tray"], ["Tasks", "checklist"], ["Pinned", "pin"], ["Archive", "archivebox"]] as const
+const places = [
+  ["Itineraries", "map"], ["Naples", "sun.max"], ["Cinque Terre", "water.waves"], ["Turin", "tram"],
+  ["Mont Blanc", "mountain.2"], ["Milan", "building.columns"], ["Zermatt", "snowflake"]
+] as const
+const SectionProps = Schema.Struct({ name: Schema.String, symbol: Schema.String, selected: Schema.Boolean, count: Schema.Int })
+export const SidebarRow = component({
+  name: "SidebarRow", props: SectionProps, model: EmptyModel, message: SidebarMessage, events: SidebarMessage
+}).make({
+  init: empty,
+  update: ($, message) => $.emit(message),
+  view: h => {
+    const { name, symbol, selected, count } = h.props
+    return (selected ? h.stack.prop("style", styles.sidebarSelected) : h.stack).children(
+      SectionButton({ name, symbol, selected }, identity).children(
+        h.label.prop("value", name).prop("style", styles.sectionName),
+        count > 0 && h.label.prop("value", String(count)).prop("style", styles.caption)
+      )
+    )
+  }
+})
 export const Sidebar = component({
   name: "Sidebar", props: SidebarProps, model: EmptyModel, message: SidebarMessage, events: SidebarMessage
 }).make({
   init: empty,
   update: ($, message) => $.emit(message),
-  view: h => SidebarView(h.props, identity)
+  view: h => {
+    const { query, section, tags, counts } = h.props
+    const choice = (name: string, symbol: string) => SidebarRow(h, {
+      key: name, props: { name, symbol, selected: section === name,
+        count: name === "Inbox" || name === "Pinned" || name === "Archive" ? 0 : counts[name] ?? 0 }, onEmit: identity
+    })
+    return h.stack.prop("style", styles.sidebar).children(
+      SearchField({ query }, identity),
+      h.scroll.children(h.stack.prop("style", styles.sidebarList).children(
+        collections.map(([name, symbol]) => choice(name, symbol)),
+        h.label.prop("value", "Travel notebook").prop("style", styles.sectionLabel),
+        places.map(([name, symbol]) => choice(name, symbol)),
+        h.label.prop("value", "Tags").prop("style", styles.sectionLabel),
+        tags.map(tag => choice(tag, "tag"))
+      ))
+    )
+  }
 })
 
 const Group = Schema.Struct({ id: Schema.String, title: Schema.String, fraction: Schema.Number, tasks: Schema.Array(Task) })
@@ -67,9 +109,24 @@ const QueueProps = Schema.Struct({
   section: Schema.String, filter: Schema.String, documentID: Schema.String, selectedTitle: Schema.String,
   canArchive: Schema.Boolean, showCompleted: Schema.Boolean, groups: Schema.Array(Group)
 })
-type NativeGroup = Omit<typeof Group.Type, "tasks"> & { taskIDs: string[] }
-type NativeQueue = Omit<typeof QueueProps.Type, "groups"> & { groups: NativeGroup[] }
-const QueueView = defineNativeContainer<NativeQueue, typeof QueueMessage.Type>("NotebookQueue")
+const QueueView = defineNativeContainer<Omit<typeof QueueProps.Type, "groups">, typeof QueueMessage.Type>("NotebookQueue")
+// A completion dial animates in both panes. Only the queue title opens the document.
+const ProgressTitle = defineNativeContainer<{ id: string; fraction: number; selected?: boolean }, typeof RowMessage.Type>("NotebookProgressTitle")
+const QueueGroupProps = Schema.Struct({ group: Group, selected: Schema.Boolean })
+export const QueueGroup = component({
+  name: "QueueGroup", props: QueueGroupProps, model: EmptyModel, message: RowMessage, events: RowMessage
+}).make({
+  init: empty,
+  update: ($, message) => $.emit(message),
+  view: h => {
+    const { group, selected } = h.props
+    return h.stack.prop("style", styles.checklist).children(
+      ProgressTitle({ id: group.id, fraction: group.fraction, selected }, identity)
+        .children(h.label.prop("value", group.title).prop("style", styles.heading)),
+      group.tasks.map(task => TaskRow(h, { key: task.id, props: { task, inQueue: true }, onEmit: identity }))
+    )
+  }
+})
 export const TaskQueue = component({
   name: "TaskQueue", props: QueueProps, model: EmptyModel, message: QueueMessage, events: QueueMessage
 }).make({
@@ -77,23 +134,58 @@ export const TaskQueue = component({
   update: ($, message) => $.emit(message),
   view: h => {
     const { groups, ...props } = h.props
-    return QueueView({ ...props, groups: groups.map(({ tasks, ...group }) => ({ ...group, taskIDs: tasks.map(t => t.id) })) }, identity)
-      .children(groups.flatMap(group => group.tasks.map(task => TaskRow(h, { key: `${group.id}:${task.id}`, props: { task, inQueue: true }, onEmit: identity }))))
+    return QueueView(props, identity).children(groups.length > 0 &&
+      h.scroll.children(h.stack.prop("style", styles.queue).children(groups.map(group =>
+        QueueGroup(h, { key: group.id, props: { group, selected: group.id === props.documentID }, onEmit: identity })
+      )))
+    )
   }
 })
 
 const ReaderProps = Schema.Struct({ document: Schema.NullOr(Document), tasks: Schema.Array(Task), fraction: Schema.Number })
-type NativeReader = Omit<typeof ReaderProps.Type, "tasks"> & { taskIDs: string[] }
-const ReaderView = defineNativeContainer<NativeReader, typeof ReaderMessage.Type>("NotebookReader")
+const ReaderView = defineNativeContainer<{ documentID: string; title: string; hasChecklist: boolean }, typeof ReaderMessage.Type>("NotebookReader")
+const Heading = defineNativeContainer<{ anchor: string }>("NotebookHeading")
 export const DocumentReader = component({
   name: "DocumentReader", props: ReaderProps, model: EmptyModel, message: ReaderMessage, events: ReaderMessage
 }).make({
   init: empty,
   update: ($, message) => $.emit(message),
   view: h => {
-    const { tasks, ...props } = h.props
-    return ReaderView({ ...props, taskIDs: tasks.map(t => t.id) }, identity)
-      .children(tasks.map(task => TaskRow(h, { key: task.id, props: { task, inQueue: false }, onEmit: identity })))
+    const { document, tasks, fraction } = h.props
+    const reader = ReaderView({ documentID: document?.id ?? "", title: document?.title ?? "", hasChecklist: tasks.length > 0 }, identity)
+    if (!document) return reader
+    const heading = (title: string, anchor: string) => Heading<typeof ReaderMessage.Type>({ anchor }).children(
+      h.label.prop("value", title).prop("style", styles.heading)
+    )
+    const byline = h.row.prop("style", styles.byline).children(
+      h.label.prop("value", document.space).prop("style", styles.caption),
+      document.tags.map(tag => h.label.key(tag).prop("value", tag).prop("style", styles.badge))
+    )
+    return reader.children(
+      h.stack.key(document.id).prop("style", styles.article).children(
+        h.stack.prop("style", styles.passage).children(
+          ProgressTitle<typeof ReaderMessage.Type>({ id: document.id, fraction })
+            .children(h.label.prop("value", document.title).prop("style", styles.title)),
+          byline
+        ),
+        tasks.length > 0 && h.stack.key("checklist").prop("style", styles.checklist).children(
+          heading(document.nextStop ? "Before we go" : "Checklist", "checklist"),
+          tasks.map(task => TaskRow(h, { key: task.id, props: { task, inQueue: false }, onEmit: identity }))
+        ),
+        (document.lead !== "" || document.body !== "") && h.stack.key("route").prop("style", styles.passage).children(
+          document.nextStop !== "" && heading("The route", "route"),
+          document.lead !== "" && h.label.prop("value", document.lead).prop("style", styles.heading),
+          document.body !== "" && h.label.prop("value", document.body).prop("style", styles.prose)
+        ),
+        document.nextStop !== "" && h.stack.key("next").prop("style", styles.passage).children(
+          heading("First stop", "firstStop"),
+          h.label.prop("value", document.nextStop).prop("style", styles.prose)
+        )
+      ),
+      h.stack.prop("style", styles.details).children(
+        h.label.prop("value", document.title).prop("style", styles.title), byline
+      )
+    )
   }
 })
 
@@ -107,15 +199,30 @@ export const QuickNote = component({
     Edited: (_, { text }) => text,
     Submitted: ($, { text }) => text.trim() ? $.set("").emit(NoteEvent.CreatedNote({ text })) : $.model
   },
-  view: (h, draft) => h.stack.children(
-    h.label.prop("value", "Quick Note · first line is the title"),
+  view: (h, draft) => h.stack.prop("style", styles.notePanel).children(
+    h.label.prop("value", "Quick Note · first line is the title").prop("style", styles.heading),
     h.textEditor.prop("value", draft).prop("accessibilityLabel", "Quick Note draft").prop("focused", true)
       .on("change", text => DraftMessage.Edited({ text }))
       .on("submit", text => DraftMessage.Submitted({ text })),
-    h.row.children(
-      h.button.prop("title", "Add to Inbox").on("press", DraftMessage.Submitted({ text: draft })),
-      h.label.prop("value", "⌘Return")
+    h.row.prop("style", styles.byline).children(
+      h.button.prop("title", "Add to Inbox").prop("style", styles.noteAction)
+        .prop("keyboardShortcut", { key: "return", modifiers: ["command", "shift"] }).on("press", DraftMessage.Submitted({ text: draft })),
+      h.label.prop("value", "⇧⌘Return").prop("style", styles.caption)
     )
+  )
+})
+
+const RecentMessage = UiSchema.TaggedEnum(recentActions)
+const RecentProps = Schema.Struct({ notes: Schema.Array(Schema.Struct({ id: Schema.String, title: Schema.String })) })
+export const RecentNotes = component({
+  name: "RecentNotes", props: RecentProps, model: EmptyModel, message: RecentMessage, events: RecentMessage
+}).make({
+  init: empty,
+  update: ($, message) => $.emit(message),
+  view: h => h.stack.prop("style", styles.notePanel).children(
+    h.label.prop("value", "Recent Inbox notes").prop("style", styles.heading),
+    h.scroll.prop("followBottom", true).children(h.props.notes.map(note =>
+      h.button.key(note.id).prop("title", note.title).on("press", RecentMessage.OpenedInboxNote({ documentID: note.id }))))
   )
 })
 
@@ -274,13 +381,9 @@ const TravelNotebook = component({ name: "TravelNotebook", model: Model, message
         showCompleted: model.showCompleted, groups: queueGroups(model, byDocument)
       }, onEmit: identity }),
       DocumentReader(h, { props: { document, tasks, fraction: completed }, onEmit: identity }),
-      h.row.children(
+      h.row.prop("style", styles.noteShelf).children(
         QuickNote(h, { onEmit: identity }),
-        h.stack.children(
-          h.label.prop("value", "Recent Inbox notes"),
-          h.scroll.prop("followBottom", true).children(model.documents.filter(d => d.space === "Inbox" && !d.archived).map(d =>
-            h.button.key(d.id).prop("title", d.title).on("press", Message.OpenedInboxNote({ documentID: d.id }))))
-        )
+        RecentNotes(h, { props: { notes: model.documents.filter(d => d.space === "Inbox" && !d.archived) }, onEmit: identity })
       )
     )
   }

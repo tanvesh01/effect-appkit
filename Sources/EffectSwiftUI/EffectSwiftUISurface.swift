@@ -105,46 +105,104 @@ public struct EffectSwiftUISurface: View {
 }
 
 @MainActor
-private struct NodeView: View {
+struct NodeView: View {
     let node: NativeNode
 
     var body: some View {
         switch node.kind {
-        case "root", "stack":
+        case "root":
             VStack(alignment: .leading, spacing: 8) { children }
+        case "text":
+            Text(verbatim: node.text)
+        case _ where node.registration != nil:
+            if let build = node.customContent {
+                build(node.children.map { AnyView(NodeView(node: $0).id(ObjectIdentifier($0))) })
+            }
+        default:
+            builtIn
+                .padding(node.style?.padding ?? 0)
+                .background {
+                    if let fill = node.style?.fill {
+                        outline.fill(fill).allowsHitTesting(false).accessibilityHidden(true)
+                    }
+                }
+                .overlay {
+                    if let border = node.style?.border, border.width > 0 {
+                        outline.strokeBorder(border.color, lineWidth: border.width)
+                            .allowsHitTesting(false).accessibilityHidden(true)
+                    }
+                }
+        }
+    }
+
+    private var outline: RoundedRectangle { RoundedRectangle(cornerRadius: node.style?.cornerRadius ?? 0) }
+
+    @ViewBuilder private var builtIn: some View {
+        switch node.kind {
+        case "stack":
+            VStack(alignment: node.style?.horizontalAlignment ?? .leading, spacing: node.style?.spacing ?? 8) { children }
         case "row":
-            HStack(spacing: 8) { children }
+            HStack(alignment: node.style?.verticalAlignment ?? .center, spacing: node.style?.spacing ?? 8) { children }
         case "scroll":
             VerticalScroll(followBottom: node.followBottom) { children }
         case "textEditor":
             MultilineEditor(node: node)
+        case "label":
+            label
         case "button":
             Button(action: node.press) { Text(verbatim: node.text) }
                 .keyboardShortcut(node.shortcut)
-                .modifier(NodeFocus(node: node))
+                .nativeControl(node)
         case "checkbox":
             Toggle(isOn: Binding(get: { node.checked }, set: { node.change(checked: $0) })) { Text(verbatim: node.text) }
                 #if os(macOS)
                 .toggleStyle(.checkbox)
                 #endif
                 .keyboardShortcut(node.shortcut)
-                .modifier(NodeFocus(node: node))
+                .nativeControl(node)
         case "slider":
             Slider(value: Binding(get: { node.value }, set: { node.change(value: $0) }), in: 0...1)
                 .frame(width: 160)
                 .accessibilityLabel(Text(verbatim: node.controlLabel))
-                .modifier(NodeFocus(node: node))
-        case "label", "text":
-            Text(verbatim: node.text)
-        default:
-            if let build = node.customContent {
-                build(node.children.map { AnyView(NodeView(node: $0).id(ObjectIdentifier($0))) })
-            }
+                .nativeControl(node)
+        default: EmptyView()
         }
+    }
+    private var label: Text {
+        var text = Text(verbatim: node.text)
+        if let font = node.style?.font { text = text.font(font) }
+        if let color = node.style?.foreground { text = text.foregroundStyle(color) }
+        return text
     }
 
     private var children: some View {
         ForEach(node.children, id: \.self) { child in NodeView(node: child) }
+    }
+}
+
+private extension View {
+    @MainActor func nativeControl(_ node: NativeNode) -> some View {
+        modifier(NodeTint(color: node.style?.tint)).modifier(NodeFocus(node: node))
+    }
+}
+
+private extension EnvironmentValues {
+    // A writable key path that leaves every inherited environment value untouched.
+    var unmodifiedTint: AnyShapeStyle? {
+        get { nil }
+        set {}
+    }
+}
+
+private struct NodeTint: ViewModifier {
+    let color: Color?
+
+    func body(content: Content) -> some View {
+        // .tint(nil) clears a host's tint. SwiftUI's Color/ShapeStyle tint modifiers are
+        // environment writers: use the same concrete view type whether overriding or inheriting.
+        // A ViewBuilder if/else would instead remount the control when adding or removing tint.
+        if let color { return AnyView(content.tint(AnyShapeStyle(color))) }
+        return AnyView(content.environment(\.unmodifiedTint, nil))
     }
 }
 

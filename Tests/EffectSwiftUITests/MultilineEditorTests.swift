@@ -25,6 +25,7 @@ final class MultilineEditorTests: XCTestCase {
               }
             });
             __suListen(replace, () => {
+              __suSet(editor, 'style', '{"padding":4,"cornerRadius":8,"border":{"width":1,"color":"primary"}}');
               __suSet(editor, 'value', 'remote'); __suSet(editor, 'accessibilityLabel', 'Refresh');
             });
             __suListen(blur, () => __suSet(editor, 'focused', 'false'));
@@ -38,7 +39,7 @@ final class MultilineEditorTests: XCTestCase {
                               styleMask: [.titled], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.alphaValue = 0
-        window.contentView = NSHostingView(rootView: MultilineEditor(node: nodes[0]))
+        window.contentView = NSHostingView(rootView: NodeView(node: nodes[0]))
         window.makeKeyAndOrderFront(nil)
         defer { window.close() }
 

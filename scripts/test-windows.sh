@@ -14,4 +14,4 @@ for delay in $(seq 1 100); do
 done
 IFS= read -r TRIP_SERVER_URL < "$home/url"
 export TRIP_SERVER_URL
-swift Tests/windows.swift
+swift Tests/windows.swift "$@"

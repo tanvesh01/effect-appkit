@@ -4,17 +4,19 @@ public struct NotebookTaskLabel: View {
     private let title: String
     private let done: Bool
     private let due: String
+    private let dueLabel: AnyView?
 
-    public init(_ title: String, done: Bool, due: String = "") {
+    public init(_ title: String, done: Bool, due: String = "", dueLabel: AnyView? = nil) {
         self.title = title
         self.done = done
         self.due = due
+        self.dueLabel = dueLabel
     }
 
     public var body: some View {
         HStack(spacing: 12) {
             CheckboxGlyph(done: done)
-            TaskText(title: title, done: done, due: due, inQueue: false)
+            TaskText(title: title, done: done, due: due, inQueue: false, dueLabel: dueLabel)
         }
         .accessibilityElement(children: .combine)
         .accessibilityValue(done ? Text("Completed") : Text("Not completed"))
@@ -26,16 +28,18 @@ public struct NotebookTaskRow: View {
     @Binding private var isDone: Bool
     private let due: String
     private let paintedDone: Bool?
+    private let dueLabel: AnyView?
     private let openDocument: (() -> Void)?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.font) private var font
 
     public init(_ title: String, isDone: Binding<Bool>, due: String = "", paintedDone: Bool? = nil,
-                openDocument: (() -> Void)? = nil) {
+                dueLabel: AnyView? = nil, openDocument: (() -> Void)? = nil) {
         self.title = title
         _isDone = isDone
         self.due = due
         self.paintedDone = paintedDone
+        self.dueLabel = dueLabel
         self.openDocument = openDocument
     }
 
@@ -52,7 +56,7 @@ public struct NotebookTaskRow: View {
                         #endif
                         .contentShape(Rectangle())
                 } else {
-                    NotebookTaskLabel(title, done: checked, due: due)
+                    NotebookTaskLabel(title, done: checked, due: due, dueLabel: dueLabel)
                         .font(font)
                         #if os(iOS)
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
@@ -75,7 +79,7 @@ public struct NotebookTaskRow: View {
             }
             if let openDocument {
                 Button(action: openDocument) {
-                    TaskText(title: title, done: checked, due: due, inQueue: true)
+                    TaskText(title: title, done: checked, due: due, inQueue: true, dueLabel: dueLabel)
                         #if os(iOS)
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                         #else
@@ -100,6 +104,7 @@ private struct TaskText: View {
     let done: Bool
     let due: String
     let inQueue: Bool
+    let dueLabel: AnyView?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -126,7 +131,9 @@ private struct TaskText: View {
         #else
         text.foregroundStyle(done ? Color.secondary : Color.primary)
         #endif
-        if !due.isEmpty {
+        if let dueLabel {
+            dueLabel.fixedSize().opacity(done ? 0.48 : 1)
+        } else if !due.isEmpty {
             let ink: Color = done || !inQueue ? .secondary : .blue
             Text(due)
                 #if os(macOS)

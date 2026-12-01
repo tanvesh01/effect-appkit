@@ -17,6 +17,12 @@ jobs:
         with:
           bun-version: 1.3.14
       - run: bun install --frozen-lockfile --ignore-scripts
+      - name: Check generated style models
+        run: |
+          bun run generate:style
+          set -- src/style-wire.ts Sources/EffectSwiftUI/StyleWire.swift
+          git ls-files --error-unmatch -- "$@" >/dev/null
+          git diff --exit-code HEAD -- "$@"
       - run: bun run test
       - name: Build notebook and widget (macOS and iOS Simulator)
         env:
