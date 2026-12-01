@@ -64,6 +64,36 @@ do {
         try press(both[0])
         _ = try wait("Not all copies of task changed") { let result = rows(); return result.count == 2 && result.allSatisfy { value($0) == !original } ? true : nil }
         print("PASS: One SwiftUI toggle changed both notebook panes")
+
+        let draft = try wait("Missing Quick Note editor") { matching(app, kAXTextAreaRole, "Quick Note draft").first }
+        guard AXUIElementSetAttributeValue(draft, kAXFocusedAttribute as CFString, kCFBooleanTrue) == .success else {
+            throw Failure("Cannot focus Quick Note editor")
+        }
+        var pid: pid_t = 0
+        guard AXUIElementGetPid(app, &pid) == .success else { throw Failure("Cannot identify notebook PID") }
+        func key(_ code: CGKeyCode, _ text: String = "", flags: CGEventFlags = []) throws {
+            for down in [true, false] {
+                guard let event = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: down) else { throw Failure("Cannot create key event") }
+                event.flags = flags
+                if !text.isEmpty {
+                    Array(text.utf16).withUnsafeBufferPointer {
+                        event.keyboardSetUnicodeString(stringLength: $0.count, unicodeString: $0.baseAddress!)
+                    }
+                }
+                event.postToPid(pid)
+            }
+        }
+        try key(0, "Morning train")
+        try key(36)
+        try key(0, "Change in Turin")
+        _ = try wait("Return did not insert a newline in the draft") {
+            attribute(draft, kAXValueAttribute) as? String == "Morning train\nChange in Turin" ? true : nil
+        }
+        try key(36, flags: .maskCommand)
+        _ = try wait("Submitted note did not open in the reader and clear the draft") {
+            attribute(draft, kAXValueAttribute) as? String == "" && !matching(app, kAXStaticTextRole, "Change in Turin").isEmpty ? true : nil
+        }
+        print("PASS: Quick Note kept a newline and opened the submitted note")
     }
     try await checkWindow("work-brief") { app in
         let settings = try wait("Missing work brief navigation") { matching(app, kAXButtonRole, "Settings").first }

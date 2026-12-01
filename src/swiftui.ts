@@ -25,7 +25,7 @@ export interface Bridge {
   __suRemove(node: NativeNode): void
   __suSet(node: NativeNode, key: string, value: string): void
   __suOnClose?(release: () => Promise<void>): () => void
-  __suListen(node: NativeNode, callback: ((payload?: unknown, direct?: true) => void) | null): void
+  __suListen(node: NativeNode, callback: ((payload?: unknown, channel?: true | "submit") => void) | null): void
 }
 
 export class SwiftUI extends Context.Service<SwiftUI, Bridge>()("effect-swiftui/SwiftUI") {}
@@ -33,8 +33,8 @@ export class SwiftUI extends Context.Service<SwiftUI, Bridge>()("effect-swiftui/
 interface Control<Msg, Props, Events> extends View.ElementBuilder<Msg, never, Events, NativeNode> {
   prop<K extends keyof Props & string>(key: K, value: Props[K]): this
 }
-interface Layout<Msg> extends View.ContainerBuilder<Msg, never, {}, NativeNode> {
-  prop(key: never, value: never): this
+interface Layout<Msg, Props = {}> extends View.ContainerBuilder<Msg, never, {}, NativeNode> {
+  prop<K extends keyof Props & string>(key: K, value: Props[K]): this
 }
 const shortcutKeys = [
   "return", "escape", "space", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9",
@@ -66,6 +66,8 @@ function encodeShortcut(value: unknown): string {
 type Tags<Msg> = {
   readonly stack: Layout<Msg>
   readonly row: Layout<Msg>
+  readonly scroll: Layout<Msg, { followBottom: boolean }>
+  readonly textEditor: Control<Msg, FocusProps & { value: string; accessibilityLabel: string }, { change: string; submit: string }>
   readonly button: Control<Msg, ButtonProps, { press: undefined }>
   readonly checkbox: Control<Msg, ButtonProps & { checked: boolean }, { change: boolean }>
   readonly slider: Control<Msg, FocusProps & { value: number; accessibilityLabel: string }, { change: number }>
@@ -80,12 +82,14 @@ export const vocabulary: View.Vocabulary<Elements> = {
   tags: {
     stack: new View.ContainerBuilder("stack"),
     row: new View.ContainerBuilder("row"),
+    scroll: new View.ContainerBuilder("scroll"),
+    textEditor: new View.ElementBuilder("textEditor"),
     button: new View.ElementBuilder("button"),
     checkbox: new View.ElementBuilder("checkbox"),
     slider: new View.ElementBuilder("slider"),
     label: new View.ElementBuilder("label")
   },
-  textParents: ["stack", "row"]
+  textParents: ["stack", "row", "scroll"]
 }
 /** Defines an Effect UI component with the SwiftUI element and event vocabulary. */
 export const component = Component.withElements(vocabulary)
@@ -129,18 +133,28 @@ function encodeProps(kind: CustomKind, props: unknown): string {
   })
 }
 
+type ControlValue = boolean | number | string
 type State = {
   kind: Kind
   children: NativeNode[]
   parent?: NativeNode
   listening: boolean
-  send?: (payload?: unknown) => void
-  wanted?: boolean | number
-  actual?: boolean | number
+  send?: (event: string, payload?: unknown) => void
+  wanted?: ControlValue
+  actual?: ControlValue
 }
 
 function isNormalized(value: unknown): value is number {
   return typeof value === "number" && value >= 0 && value <= 1
+}
+
+function isControlValue(kind: Kind, value: unknown): value is ControlValue {
+  return kind === "textEditor" && typeof value === "string" ||
+    kind === "checkbox" && typeof value === "boolean" || kind === "slider" && isNormalized(value)
+}
+
+function isBuiltin(tag: string): tag is keyof Tags<never> {
+  return Object.hasOwn(vocabulary.tags, tag)
 }
 
 /** Build one host per native root; all hierarchy mutations go through it. */
@@ -162,7 +176,7 @@ export function makeHost(bridge: Bridge): Renderer.Host<NativeNode> {
     siblings.splice(siblings.indexOf(node), 1)
     delete s.parent
   }
-  function writeControl(node: NativeNode, s: State, value: boolean | number) {
+  function writeControl(node: NativeNode, s: State, value: ControlValue) {
     if (s.actual === value) return
     bridge.__suSet(node, s.kind === "checkbox" ? "checked" : "value", String(value))
     s.actual = value
@@ -170,27 +184,31 @@ export function makeHost(bridge: Bridge): Renderer.Host<NativeNode> {
   function updateListener(node: NativeNode, s: State) {
     const listen = s.send !== undefined || s.wanted !== undefined
     if (s.listening === listen) return
-    bridge.__suListen(node, !listen ? null : (payload, direct) => {
+    bridge.__suListen(node, !listen ? null : (payload, channel) => {
       if (isCustom(s.kind)) {
-        if (direct === true) {
-          s.send?.(payload)
+        if (channel === true) {
+          s.send?.("event", payload)
           return
         }
         if (typeof payload !== "string") throw new TypeError(`SwiftUI: expected a JSON event from <${s.kind}>`)
-        s.send?.(JSON.parse(payload))
+        s.send?.("event", JSON.parse(payload))
         return
       }
       if (s.kind === "button") {
         if (payload !== undefined) throw new TypeError("SwiftUI: button press takes no payload")
-        s.send?.()
+        s.send?.("press")
         return
       }
-      if (!(s.kind === "checkbox" && typeof payload === "boolean" || s.kind === "slider" && isNormalized(payload))) {
+      if (s.kind === "textEditor" && channel === "submit" && typeof payload === "string") {
+        s.send?.("submit", payload)
+        return
+      }
+      if (!isControlValue(s.kind, payload)) {
         throw new TypeError(`SwiftUI: invalid change payload on <${s.kind}>`)
       }
       s.actual = payload
       try {
-        s.send?.(payload)
+        s.send?.("change", payload)
       } finally {
         // Let the renderer's queued patch adopt the input before restoring a rejected edit.
         if (s.wanted !== undefined && s.wanted !== s.actual) queueMicrotask(() => {
@@ -213,7 +231,7 @@ export function makeHost(bridge: Bridge): Renderer.Host<NativeNode> {
   return {
     elements: [vocabulary.name], controlled: new Set(["checked", "value"]), runsMounts: true,
     createElement(tag) {
-      if (!isCustom(tag) && tag !== "stack" && tag !== "row" && tag !== "button" && tag !== "checkbox" && tag !== "slider" && tag !== "label") {
+      if (!isCustom(tag) && !isBuiltin(tag)) {
         throw new Error(`SwiftUI: unsupported element <${tag}>`)
       }
       return register(bridge.__suCreate(tag, ""), tag)
@@ -236,25 +254,26 @@ export function makeHost(bridge: Bridge): Renderer.Host<NativeNode> {
         bridge.__suSet(node, key, encodeShortcut(value))
         return
       }
-      if ((kind === "button" || kind === "checkbox" || kind === "slider") && key === "focused") {
-        if (value !== undefined && typeof value !== "boolean") throw new TypeError("SwiftUI: 'focused' must be a boolean")
+      if (key === "focused" && (kind === "button" || kind === "checkbox" || kind === "slider" || kind === "textEditor") ||
+        key === "followBottom" && kind === "scroll") {
+        if (value !== undefined && typeof value !== "boolean") throw new TypeError(`SwiftUI: '${key}' must be a boolean`)
         bridge.__suSet(node, key, value ? "true" : "false")
         return
       }
-      if ((kind === "checkbox" && key === "checked") || (kind === "slider" && key === "value")) {
+      if (kind === "checkbox" && key === "checked" || (kind === "slider" || kind === "textEditor") && key === "value") {
         if (value === undefined) {
           delete s.wanted
-        } else if (kind === "checkbox" && typeof value === "boolean" || kind === "slider" && isNormalized(value)) {
+        } else if (isControlValue(kind, value)) {
           s.wanted = value
         } else {
-          throw new TypeError(`SwiftUI: '${key}' must be ${kind === "checkbox" ? "a boolean" : "a number in [0, 1]"}`)
+          throw new TypeError(`SwiftUI: '${key}' must be ${kind === "checkbox" ? "a boolean" : kind === "textEditor" ? "a string" : "a number in [0, 1]"}`)
         }
-        writeControl(node, s, s.wanted ?? (kind === "checkbox" ? false : 0))
+        writeControl(node, s, s.wanted ?? (kind === "checkbox" ? false : kind === "textEditor" ? "" : 0))
         updateListener(node, s)
         return
       }
       if (!((kind === "button" || kind === "checkbox") && key === "title" ||
-        kind === "label" && key === "value" || kind === "slider" && key === "accessibilityLabel")) {
+        kind === "label" && key === "value" || (kind === "slider" || kind === "textEditor") && key === "accessibilityLabel")) {
         throw new Error(`SwiftUI: unsupported property '${key}' on <${kind}>`)
       }
       if (value !== undefined && typeof value !== "string") {
@@ -264,7 +283,7 @@ export function makeHost(bridge: Bridge): Renderer.Host<NativeNode> {
     },
     insertBefore(parent, node, before) {
       const p = state(parent), s = state(node)
-      if (p.kind !== "root" && p.kind !== "stack" && p.kind !== "row" && !isCustom(p.kind)) throw new Error(`SwiftUI: <${p.kind}> cannot contain children`)
+      if (p.kind !== "root" && p.kind !== "stack" && p.kind !== "row" && p.kind !== "scroll" && !isCustom(p.kind)) throw new Error(`SwiftUI: <${p.kind}> cannot contain children`)
       if (before && state(before).parent !== parent) throw new Error("SwiftUI: insertion reference is not a child of the parent")
       if (before === node) return
       if (s.kind === "root") throw new Error("SwiftUI: cannot insert the root")
@@ -293,13 +312,15 @@ export function makeHost(bridge: Bridge): Renderer.Host<NativeNode> {
     setEvents(node, handlers, dispatch, options) {
       const s = state(node)
       const event = isCustom(s.kind) ? "event" : s.kind === "button" ? "press" :
-        s.kind === "checkbox" || s.kind === "slider" ? "change" : undefined
+        s.kind === "checkbox" || s.kind === "slider" || s.kind === "textEditor" ? "change" : undefined
       for (const name in handlers) {
-        if (name !== event) throw new Error(`SwiftUI: unsupported '${name}' event on <${s.kind}>`)
+        if (name !== event && !(s.kind === "textEditor" && name === "submit")) throw new Error(`SwiftUI: unsupported '${name}' event on <${s.kind}>`)
         if (options[name]?.preventDefault) throw new Error(`SwiftUI: ${s.kind} ${name} is not cancellable`)
       }
-      const handler = event === undefined ? undefined : handlers[event]
-      if (event !== undefined && handler !== undefined) s.send = payload => { dispatch(event, handler, payload) }
+      if ((event && handlers[event]) || (s.kind === "textEditor" && handlers.submit)) s.send = (name, payload) => {
+        const handler = handlers[name]
+        if (handler !== undefined) dispatch(name, handler, payload)
+      }
       else delete s.send
       updateListener(node, s)
     }

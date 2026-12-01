@@ -2,10 +2,10 @@
 title: Travel Notebook on macOS
 sidebarTitle: macOS
 icon: "lucide:monitor"
-description: Run the three-pane notebook and follow a booking from the task queue into the itinerary.
+description: Compose a three-pane Mac app in TypeScript, edit a multiline note, and keep its Inbox in view.
 ---
 
-The Mac notebook has two places to edit a booking. Choose **Tasks** in the sidebar to see bookings across itineraries. Open **From Naples to the Alps** to see just that itinerary’s checklist alongside the travel notes.
+After the [counter](../quickstart.mdx), use [`examples/travel-notebook/workspace.ts`](https://github.com/tanvesh01/effect-swiftui/blob/main/examples/travel-notebook/workspace.ts) as the larger app to copy. The component’s `view` places the sidebar, task queue, itinerary reader and Quick Note composer. Its `update` handles editing, selecting documents and checking bookings. Swift hosts the window; it does not receive an opaque description of the entire screen as one native view.
 
 <Frame caption="The blue progress ring belongs to the itinerary. A checked booking stays in its notes even when a queue filter hides it.">
   <img src="/images/notebook-mac.webp" alt="Tasks selected in the Mac sidebar, with two itineraries in the queue and the Alps checklist open in the reader" />
@@ -13,22 +13,49 @@ The Mac notebook has two places to edit a booking. Choose **Tasks** in the sideb
 
 ## Start the notebook
 
-On a Mac with Bun and Xcode, check out the demo that matches the release. In the first terminal:
+On a Mac with Bun and Xcode, use the current checkout for the editor and scroll controls. They are not in the published `0.3.0` pair.
 
 ```sh
-git clone --branch 0.3.0 --depth 1 https://github.com/tanvesh01/effect-swiftui.git
+git clone https://github.com/tanvesh01/effect-swiftui.git
 cd effect-swiftui
 bun install --frozen-lockfile --ignore-scripts
-bun run trip:server
+bun run demo:watch workspace
 ```
 
-Leave that terminal running. From the same checkout in a second terminal:
+This opens the notebook without widget signing or a model provider. Edit the TypeScript and save to reload it. The notes exercise below works without a sync server.
+
+## Write a note
+
+1. Click the **Quick Note draft** editor below the reader. Type a title and press Return; the insertion point moves to a new line. Type the body.
+2. Press **Command-Return** (or choose **Add to Inbox**) to save. The new note opens in the reader and stays local to this window. Return alone never saves; finish a marked-text conversion before using the shortcut.
+3. Add enough notes to fill **Recent Inbox notes**. New entries follow the bottom while you’re there. Scroll up to read an older title; an append won’t pull you back down. Select a title to reopen its note.
+
+### What the component owns
+
+The `QuickNote` component’s model is the draft string itself. In its `view(h, draft)`, the editor returns the current text on both events:
+
+```ts
+h.textEditor
+  .prop("value", draft)
+  .prop("accessibilityLabel", "Quick Note draft")
+  .prop("focused", true)
+  .on("change", (text: string) => DraftMessage.Edited({ text }))
+  .on("submit", (text: string) => DraftMessage.Submitted({ text }))
+```
+
+`Edited` stores the new string. `Submitted` sends the completed draft to the notebook and clears the editor. Swift handles the native selection and input method. The notebook maps its Inbox documents to keyed buttons and passes them to `h.scroll.prop("followBottom", true).children(rows)`: the scroll container takes **Effect nodes**, not an array of titles for Swift to render.
+
+For a control the built-ins don’t cover, a **native leaf** such as `NotebookTaskRow` receives props and sends a row action back. The **native containers** `NotebookWindow`, `NotebookQueue` and `NotebookReader` arrange Effect-owned panes or rows. TypeScript decides which children exist, their order and what happens when a row is checked. See the [registration guide](../guides/swiftui-controls.mdx).
+
+## Sync the checklist and install the widget
+
+To share bookings with the iPhone and widget, run `bun run trip:server` in another terminal. For the signed Mac app with its **Next Stop** widget, run from the same checkout:
 
 ```sh
 bun run pocket:mac
 ```
 
-This builds the native app, opens its window and registers the bundled **Next Stop** widget. It needs a local **Apple Development** signing identity; set `DEVELOPMENT_TEAM` if the script should use a particular team. To try the renderer without signing a widget, run the [counter quickstart](../quickstart.mdx) instead.
+This opens the native app and registers its widget. It needs a local **Apple Development** signing identity; set `DEVELOPMENT_TEAM` to select a team. The watch-mode window above doesn’t need one.
 
 ## Follow one change
 
@@ -37,5 +64,3 @@ This builds the native app, opens its window and registers the bundled **Next St
 3. Open the [iPhone companion](./iphone.mdx) and select **Completed**. Check the booking on the Mac to make it appear there; uncheck it to remove it.
 
 Only the Alps itinerary’s checklist is shared across devices. Selecting a sidebar folder or changing a queue filter won’t rearrange the phone. The server stores committed edits in `.build/trip-sync/trip.sqlite`; stopping and restarting it does not reset the trip. Edits are not queued while disconnected.
-
-The [desktop component](https://github.com/tanvesh01/effect-swiftui/blob/0.3.0/examples/kestrel/workspace.ts) builds the notebook UI. For a visual comparison with the earlier renderer, see the [original AppKit notebook recording](../examples/kestrel-workspace.mdx).

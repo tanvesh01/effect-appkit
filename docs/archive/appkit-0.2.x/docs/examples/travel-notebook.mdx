@@ -6,18 +6,19 @@ description: "Plan a trip from Naples to the Alps with a native checklist, desti
 "og:image": /images/effect-appkit-social.png
 "og:image:width": 1200
 "og:image:height": 630
-"og:url": https://tanvesh01.github.io/effect-swiftui/docs/examples/kestrel-workspace
+"og:url": https://tanvesh01.github.io/effect-swiftui/archive/appkit-0.2.x/docs/examples/travel-notebook
 icon: "lucide:panels-top-left"
 ---
 
-import { KestrelRecording } from './kestrel-recording'
+import { TravelNotebookRecording } from './travel-notebook-recording'
+import { SiteLink } from '../../../../site-link'
 
-**AppKit 0.2.x archive.** The recording and commands use the [AppKit notebook checkout](https://github.com/tanvesh01/effect-swiftui/tree/7d2adaa7fcf076e932d63e35afb1d5191c495243), including DevTools work after 0.2.1. For the current SwiftUI notebook, see [Run the notebook](../../index.mdx#run-the-notebook).
+**AppKit 0.2.x archive.** The recording and commands use the [AppKit notebook checkout](https://github.com/tanvesh01/effect-swiftui/tree/7d2adaa7fcf076e932d63e35afb1d5191c495243), including DevTools work after 0.2.1. For the current renderer, see <SiteLink href="https://tanvesh01.github.io/effect-swiftui/docs/notebook/mac">Travel Notebook on macOS</SiteLink>.
 
 Open **From Naples to the Alps**. Its checklist appears twice: in the task queue beside **Postcards from Naples**, and inside the itinerary. Reserve the Courmayeur bunk in either place and both views update from the same task.
 
 <Frame caption="The trip checklist, recorded in Cap: filter the queue, tick off the bookings, then add a final packing reminder. The itinerary stays open through the switch from dark to light.">
-  <KestrelRecording video="kestrel-workspace.mp4" poster="kestrel-workspace.png" label="From Naples to the Alps: filters, bookings, and packing in dark and light mode" />
+  <TravelNotebookRecording video="travel-notebook-workspace.mp4" poster="travel-notebook-workspace.png" label="From Naples to the Alps: filters, bookings, and packing in dark and light mode" />
 </Frame>
 
 ## Run it offline
@@ -64,7 +65,7 @@ You can run the exact round trip without configuring an agent:
 
 ```sh
 # Terminal 3: connect to the existing session, not a mock
-node examples/kestrel/check-workspace.mjs
+node examples/*/check-workspace.mjs
 ```
 
 The agent can drive model-backed actions while the debug session is connected. It cannot drive native-only menus, grant itself access, or record the screen through this bridge. For read-only mode and port configuration, see [Effect UI DevTools](../guides/devtools.mdx).
@@ -75,16 +76,16 @@ The queue and reader each mount their own `TaskRow[hut]`. Check **Reserve a bunk
 
 ## Where the glass comes from
 
-The workspace shell (`examples/kestrel/Native/Workspace.swift`) and content panes (`WorkspacePanes.swift`) are ordinary SwiftUI, mounted using the public [custom-view API](../guides/custom-views.mdx). The window keeps its real macOS traffic lights. Glass is reserved for floating controls; the document uses system text colors on a separate reading surface.
+The workspace shell (`Workspace.swift`) and content panes (`WorkspacePanes.swift`) are ordinary SwiftUI, mounted using the public [custom-view API](../guides/custom-views.mdx). The window keeps its real macOS traffic lights. Glass is reserved for floating controls; the document uses system text colors on a separate reading surface.
 
 Build with the macOS 26 SDK or later and run on macOS 26 or later for native Liquid Glass. Earlier supported systems use a material fallback. The visual design belongs to this example, not to every app using the library.
 
 ## Export the GIF with Cap
 
-The [full-resolution MP4](/images/kestrel-workspace.mp4) is the source for the [animated preview](/images/kestrel-workspace.gif). With Cap Desktop installed on macOS, run this from the repository root:
+The <SiteLink href="https://tanvesh01.github.io/effect-swiftui/archive/appkit-0.2.x/images/travel-notebook-workspace.mp4">full-resolution MP4</SiteLink> is the source for the <SiteLink href="https://tanvesh01.github.io/effect-swiftui/archive/appkit-0.2.x/images/travel-notebook-workspace.gif">animated preview</SiteLink>. With Cap Desktop installed on macOS, run this from the archived checkout’s root:
 
 ```sh
-sh examples/kestrel/export-gif.sh
+sh examples/*/export-gif.sh
 ```
 
 The script references the existing MP4 in a temporary Cap project and exports it locally at 12 fps. It keeps the original dark-to-light transition and zooms; there is no need to re-record the app. Cap records and exports the media. DevTools is what changes the running model.

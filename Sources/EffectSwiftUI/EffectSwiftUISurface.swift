@@ -114,6 +114,10 @@ private struct NodeView: View {
             VStack(alignment: .leading, spacing: 8) { children }
         case "row":
             HStack(spacing: 8) { children }
+        case "scroll":
+            VerticalScroll(followBottom: node.followBottom) { children }
+        case "textEditor":
+            MultilineEditor(node: node)
         case "button":
             Button(action: node.press) { Text(verbatim: node.text) }
                 .keyboardShortcut(node.shortcut)

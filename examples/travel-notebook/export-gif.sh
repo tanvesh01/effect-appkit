@@ -3,8 +3,9 @@
 set -eu
 root=$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd)
 cap=${CAP_CLI:-/Applications/Cap.app/Contents/MacOS/cap-cli}
-source="$root/docs/public/images/kestrel-workspace.mp4"
-output=${1:-"$root/docs/public/images/kestrel-workspace.gif"}
+media="$root/docs/archive/appkit-0.2.x/public/images"
+source="$media/travel-notebook-workspace.mp4"
+output=${1:-"$media/travel-notebook-workspace.gif"}
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 project="$tmp/workspace.cap"

@@ -21,7 +21,11 @@ for side in appkit swiftui; do
 from pathlib import Path
 import os, re, sys
 
-src = Path('examples/kestrel/workspace.ts')
+# The two checkouts may use different directory names for the notebook.
+entries = list(Path('examples').glob('*/workspace.ts'))
+if len(entries) != 1:
+    sys.exit(f'Expected one examples/*/workspace.ts in {Path.cwd()}, found {entries}')
+src = entries[0]
 out = Path(sys.argv[1])
 s = src.read_text()
 mark = '  task("recipe", "naples", "Write down Rosa’s pasta recipe", "", true)'

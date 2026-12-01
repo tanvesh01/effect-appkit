@@ -1,7 +1,7 @@
 {
   "$schema": "https://holocron.so/docs.json",
   "name": "Effect SwiftUI",
-  "description": "Render Effect UI components with SwiftUI on macOS and iOS.",
+  "description": "Build the counter first, then use Travel Notebook on macOS to compose a native app in TypeScript. Swift hosts the Effect UI tree.",
   "favicon": "/favicon.svg",
   "logo": "/images/effect-swiftui-wordmark.png",
   "colors": { "primary": "#5b7cff" },
@@ -27,15 +27,6 @@
             { "group": "Travel Notebook", "icon": "map", "pages": ["docs/notebook/mac", "docs/notebook/iphone", "docs/notebook/widget"] }
           ] },
           { "group": "Renderer", "icon": "layers", "pages": ["docs/guides/swiftui-controls", "docs/guides/swiftui-devtools"] }
-        ]
-      },
-      {
-        "tab": "AppKit 0.2.x archive",
-        "icon": "archive",
-        "groups": [
-          { "group": "Examples", "icon": "app-window", "pages": ["docs/examples/kestrel-workspace"] },
-          { "group": "Integration", "icon": "layers", "pages": ["docs/guides/embedding", "docs/guides/custom-views", "docs/guides/services", "docs/guides/devtools"] },
-          { "group": "Reference", "icon": "braces", "pages": ["docs/reference/controls", "docs/reference/workspace"] }
         ]
       }
     ]

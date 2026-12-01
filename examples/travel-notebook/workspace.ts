@@ -22,7 +22,8 @@ const rowActions = {
   SetLocalTaskDone: { documentID: Schema.String, taskID: Schema.String, done: Schema.Boolean },
   OpenedDocument: { documentID: Schema.String }
 }
-const sidebarActions = { ChangedSearch: { query: Schema.String }, SelectedSection: { section: Schema.String }, CreatedNote: { text: Schema.String } }
+const sidebarActions = { ChangedSearch: { query: Schema.String }, SelectedSection: { section: Schema.String } }
+const noteActions = { CreatedNote: { text: Schema.String } }
 const queueActions = {
   ...rowActions, SelectedFilter: { filter: Schema.String }, ChangedShowCompleted: { showCompleted: Schema.Boolean },
   AddedTask: { documentID: Schema.String, title: Schema.String }, ArchivedDocument: { documentID: Schema.String }
@@ -33,7 +34,9 @@ const SidebarMessage = UiSchema.TaggedEnum(sidebarActions)
 const QueueMessage = UiSchema.TaggedEnum(queueActions)
 const ReaderMessage = UiSchema.TaggedEnum(readerActions)
 const windowActions = { ToggledSidebar: {}, TripCommitted: { snapshot: TripSnapshot } }
-const Message = UiSchema.TaggedEnum({ ...sidebarActions, ...queueActions, ...readerActions, ...windowActions })
+const Message = UiSchema.TaggedEnum({
+  ...sidebarActions, ...queueActions, ...readerActions, ...windowActions, ...noteActions, OpenedInboxNote: { documentID: Schema.String }
+})
 
 const EmptyModel = Schema.Struct({})
 const empty = () => ({})
@@ -92,6 +95,28 @@ export const DocumentReader = component({
     return ReaderView({ ...props, taskIDs: tasks.map(t => t.id) }, identity)
       .children(tasks.map(task => TaskRow(h, { key: task.id, props: { task, inQueue: false }, onEmit: identity })))
   }
+})
+
+const NoteEvent = UiSchema.TaggedEnum(noteActions)
+const DraftMessage = UiSchema.TaggedEnum({ Edited: { text: Schema.String }, Submitted: { text: Schema.String } })
+export const QuickNote = component({
+  name: "QuickNote", model: Schema.String, message: DraftMessage, events: NoteEvent
+}).make({
+  init: () => "",
+  update: {
+    Edited: (_, { text }) => text,
+    Submitted: ($, { text }) => text.trim() ? $.set("").emit(NoteEvent.CreatedNote({ text })) : $.model
+  },
+  view: (h, draft) => h.stack.children(
+    h.label.prop("value", "Quick Note · first line is the title"),
+    h.textEditor.prop("value", draft).prop("accessibilityLabel", "Quick Note draft").prop("focused", true)
+      .on("change", text => DraftMessage.Edited({ text }))
+      .on("submit", text => DraftMessage.Submitted({ text })),
+    h.row.children(
+      h.button.prop("title", "Add to Inbox").on("press", DraftMessage.Submitted({ text: draft })),
+      h.label.prop("value", "⌘Return")
+    )
+  )
 })
 
 const WindowView = defineNativeContainer<{ showSidebar: boolean }, Extract<typeof Message.Type, { _tag: keyof typeof windowActions }>>("NotebookWindow")
@@ -223,6 +248,7 @@ const TravelNotebook = component({ name: "TravelNotebook", model: Model, message
       const added = note(`note-${model.documents.length + 1}`, title, "Inbox", [], "", lines.join("\n").trim())
       return { ...model, documents: [...model.documents, added], documentID: added.id, section: "Inbox", filter: "All", query: "" }
     },
+    OpenedInboxNote: ({ model }, { documentID }) => ({ ...model, documentID, section: "Inbox", filter: "All", query: "" }),
     ArchivedDocument: ({ model }, { documentID }) => {
       const group = model.tasks.filter(t => t.documentID === documentID)
       if (!group.length || group.some(t => !t.done)) return model
@@ -247,7 +273,15 @@ const TravelNotebook = component({ name: "TravelNotebook", model: Model, message
         canArchive: document !== null && !document.archived && completed === 1,
         showCompleted: model.showCompleted, groups: queueGroups(model, byDocument)
       }, onEmit: identity }),
-      DocumentReader(h, { props: { document, tasks, fraction: completed }, onEmit: identity })
+      DocumentReader(h, { props: { document, tasks, fraction: completed }, onEmit: identity }),
+      h.row.children(
+        QuickNote(h, { onEmit: identity }),
+        h.stack.children(
+          h.label.prop("value", "Recent Inbox notes"),
+          h.scroll.prop("followBottom", true).children(model.documents.filter(d => d.space === "Inbox" && !d.archived).map(d =>
+            h.button.key(d.id).prop("title", d.title).on("press", Message.OpenedInboxNote({ documentID: d.id }))))
+        )
+      )
     )
   }
 })

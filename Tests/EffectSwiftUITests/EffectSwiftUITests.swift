@@ -54,6 +54,22 @@ final class EffectSwiftUITests: XCTestCase {
         try await settle { !box.checked }
     }
 
+    func testControlledEditorRestoresRejectedDraftAndSubmitsCurrentText() async throws {
+        let runtime = try EffectSwiftUIRuntime(script: fixture("compat-form"))
+        defer { runtime.close() }
+        let scroll = try XCTUnwrap(child("scroll", in: runtime.root))
+        let editor = try XCTUnwrap(child("textEditor", in: scroll))
+        let submitted = try XCTUnwrap(child("label", in: scroll))
+        let draft = "one\n二"
+        editor.editText("o")
+        editor.editText(draft)
+        editor.editText("This edit exceeds the form limit")
+        try await settle { editor.text == draft }
+        XCTAssertEqual(submitted.text, "")
+        editor.submitText(editor.text)
+        try await settle { editor.text.isEmpty && submitted.text == draft }
+    }
+
     func testMissingRegistrationAndBrokenBundleAreReported() async throws {
         let presets = try fixture("presets")
         for (script, message) in [(presets, "PresetPicker"), ("throw Error('mount failed')", "mount failed")] {

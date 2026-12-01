@@ -1,11 +1,11 @@
 {
-  "name": "effect-appkit-docs",
+  "name": "effect-swiftui-docs",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "build:pages": "node build-pages.mjs",
+    "build:pages": "node build-pages.mjs && node build-pages.mjs archive/appkit-0.2.x",
     "start": "node dist/rsc/index.js"
   },
   "dependencies": {

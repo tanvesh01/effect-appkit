@@ -11,18 +11,24 @@ final class NativeNode: NSObject, EffectSwiftUINodeExport {
     @ObservationIgnored fileprivate weak var runtime: EffectSwiftUIRuntime?
     @ObservationIgnored fileprivate(set) weak var parent: NativeNode?
     fileprivate(set) var children: [NativeNode] = []
-    fileprivate(set) var text: String
+    // An editor's UTF-16 selection can change even when two Strings compare canonically equal.
+    @ObservationIgnored private var storedText: String
+    fileprivate(set) var text: String {
+        get { access(keyPath: \.text); return storedText }
+        set { withMutation(keyPath: \.text) { storedText = newValue } }
+    }
     fileprivate(set) var checked = false
     fileprivate(set) var value = 0.0
     fileprivate(set) var controlLabel = ""
     fileprivate(set) var shortcut: KeyboardShortcut?
     fileprivate(set) var wantsFocus = false
     fileprivate(set) var focusRevision: UInt = 0
+    fileprivate(set) var followBottom = false
     fileprivate(set) var customContent: NativeViewRegistration.ContentBuilder?
 
     fileprivate init(_ kind: String, text: String = "", registration: NativeViewRegistration? = nil) {
         self.kind = kind
-        self.text = text
+        self.storedText = text
         self.registration = registration
     }
 
@@ -39,6 +45,14 @@ final class NativeNode: NSObject, EffectSwiftUINodeExport {
         self.value = value
         runtime.send(self, [value])
     }
+
+    func editText(_ text: String) {
+        guard let runtime, runtime.acceptsInput else { return }
+        self.text = text
+        runtime.send(self, [text])
+    }
+
+    func submitText(_ text: String) { runtime?.send(self, [text, "submit"]) }
 
     func applyFocusRequest(_ setFocused: (Bool) -> Void) {
         guard focusRevision != 0 else { return }
@@ -187,8 +201,8 @@ final class EffectSwiftUIRuntime {
         if let registration = parent.registration {
             guard customNodes.contains(parent) else { return bridgeError("Removed custom SwiftUI node: \(registration.name)") }
             guard registration.isContainer else { return registrationError("Custom leaf cannot contain children: \(registration.name)") }
-        } else if parent.kind != "root" && parent.kind != "stack" && parent.kind != "row" {
-            return bridgeError("Only stack, row and registered containers can have children")
+        } else if parent.kind != "root" && parent.kind != "stack" && parent.kind != "row" && parent.kind != "scroll" {
+            return bridgeError("Only stack, row, scroll and registered containers can have children")
         }
         var ancestor: NativeNode? = parent
         while let current = ancestor {
@@ -246,7 +260,7 @@ final class EffectSwiftUIRuntime {
             return
         }
         switch (node.kind, key) {
-        case ("button", "focused"), ("checkbox", "focused"), ("slider", "focused"):
+        case ("button", "focused"), ("checkbox", "focused"), ("slider", "focused"), ("textEditor", "focused"):
             guard let focused = Bool(value) else { return bridgeError("Expected a boolean focus request") }
             guard !focused || !node.wantsFocus else { return }
             node.wantsFocus = focused
@@ -258,6 +272,11 @@ final class EffectSwiftUIRuntime {
             catch { bridgeError(error.localizedDescription) }
         case ("button", "title"), ("checkbox", "title"), ("label", "value"), ("text", "value"):
             if node.text != value { node.text = value }
+        case ("textEditor", "value"):
+            if !node.text.utf8.elementsEqual(value.utf8) { node.text = value }
+        case ("scroll", "followBottom"):
+            guard let follow = Bool(value) else { return bridgeError("Expected a boolean followBottom") }
+            if node.followBottom != follow { node.followBottom = follow }
         case ("checkbox", "checked"):
             guard let checked = Bool(value) else { return bridgeError("Expected a boolean checkbox state") }
             if node.checked != checked { node.checked = checked }
@@ -266,7 +285,7 @@ final class EffectSwiftUIRuntime {
                 return bridgeError("Expected a slider value from 0 to 1")
             }
             if node.value != number { node.value = number }
-        case ("slider", "accessibilityLabel"):
+        case ("slider", "accessibilityLabel"), ("textEditor", "accessibilityLabel"):
             if node.controlLabel != value { node.controlLabel = value }
         default: bridgeError("Unsupported SwiftUI property: \(key)")
         }
@@ -310,7 +329,7 @@ final class EffectSwiftUIRuntime {
             guard let self else { return nil }
             let node: NativeNode
             switch kind {
-            case "root", "stack", "row", "button", "checkbox", "slider", "label", "text":
+            case "root", "stack", "row", "scroll", "textEditor", "button", "checkbox", "slider", "label", "text":
                 node = NativeNode(kind, text: value)
             case _ where kind.hasPrefix("custom:"):
                 guard let registration = registrations[String(kind.dropFirst("custom:".count))] else {
@@ -333,8 +352,8 @@ final class EffectSwiftUIRuntime {
         } as @convention(block) (NativeNode, String, String) -> Void)
         bind("__suListen", { [weak self] (node: NativeNode, callback: JSValue) in
             guard let self else { return }
-            guard node.registration != nil || node.kind == "button" || node.kind == "checkbox" || node.kind == "slider" else {
-                return bridgeError("Only buttons, checkboxes, sliders and custom nodes support events")
+            guard node.registration != nil || ["button", "checkbox", "slider", "textEditor"].contains(node.kind) else {
+                return bridgeError("Unsupported events on \(node.kind)")
             }
             if callback.isNull || callback.isUndefined { self.listeners.removeValue(forKey: node) }
             else if node.registration == nil || self.customNodes.contains(node) { self.listeners[node] = callback }

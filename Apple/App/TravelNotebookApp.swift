@@ -1,6 +1,6 @@
 import EffectSwiftUI
 #if os(macOS)
-import KestrelExample
+import TravelNotebookExample
 #endif
 import NotebookSync
 import NotebookUI

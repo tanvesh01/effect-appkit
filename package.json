@@ -25,7 +25,7 @@
     "demo:presets": "bun run bundle:presets && sh scripts/package-app.sh EffectCounter \"$PWD/dist/presets.js\"",
     "bundle:work-brief": "bun build apps/work-brief/ui.ts --target=browser --format=iife --conditions=production --minify --outfile=dist/work-brief.js",
     "work-brief": "bun run bundle:work-brief && WORK_BRIEF_HOME=\"${WORK_BRIEF_HOME:-$PWD/.build/work-brief-home}\" sh scripts/package-app.sh WorkBrief \"$PWD/dist/work-brief.js\" \"$PWD/apps/work-brief/backend/main.ts\"",
-    "bundle:workspace": "bun build examples/kestrel/workspace.ts --target=browser --format=iife --conditions=production --minify --outfile=dist/workspace.js",
+    "bundle:workspace": "bun build examples/travel-notebook/workspace.ts --target=browser --format=iife --conditions=production --minify --outfile=dist/workspace.js",
     "demo:workspace": "sh scripts/pocket.sh mac",
     "bundle:presets": "bun build src/presets.ts --target=browser --format=iife --conditions=production --minify --outfile=dist/presets.js",
     "bundle:counter": "bun build src/counter.ts --target=browser --format=iife --conditions=production --minify --outfile=dist/counter.js"

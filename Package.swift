@@ -8,7 +8,7 @@ let package = Package(
         .library(name: "EffectSwiftUI", targets: ["EffectSwiftUI"]),
         .library(name: "NotebookUI", targets: ["NotebookUI"]),
         .library(name: "NotebookSync", targets: ["NotebookSync"]),
-        .library(name: "KestrelExample", targets: ["KestrelExample"]),
+        .library(name: "TravelNotebookExample", targets: ["TravelNotebookExample"]),
         .executable(name: "EffectCounter", targets: ["EffectCounter"]),
         .executable(name: "WorkBrief", targets: ["WorkBrief"])
     ],
@@ -16,8 +16,8 @@ let package = Package(
         .target(name: "EffectSwiftUI"),
         .target(name: "NotebookUI"),
         .target(name: "NotebookSync"),
-        .target(name: "KestrelExample", dependencies: ["EffectSwiftUI", "NotebookUI", "NotebookSync"], path: "examples/kestrel/Native"),
-        .executableTarget(name: "EffectCounter", dependencies: ["EffectSwiftUI", "KestrelExample", "NotebookSync"]),
+        .target(name: "TravelNotebookExample", dependencies: ["EffectSwiftUI", "NotebookUI", "NotebookSync"], path: "examples/travel-notebook/Native"),
+        .executableTarget(name: "EffectCounter", dependencies: ["EffectSwiftUI", "TravelNotebookExample", "NotebookSync"]),
         .executableTarget(name: "WorkBrief", dependencies: ["EffectSwiftUI"], path: "apps/work-brief/Native"),
         .testTarget(name: "EffectSwiftUITests", dependencies: ["EffectSwiftUI"]),
         .testTarget(name: "NotebookSyncTests", dependencies: ["NotebookSync"])
