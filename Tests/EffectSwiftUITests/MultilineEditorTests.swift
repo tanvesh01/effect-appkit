@@ -6,6 +6,45 @@ import XCTest
 
 @MainActor
 final class MultilineEditorTests: XCTestCase {
+    private func settle(_ condition: () -> Bool, line: UInt = #line) async throws {
+        let deadline = ContinuousClock.now + .seconds(2)
+        while !condition(), ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(5)) }
+        XCTAssertTrue(condition(), line: line)
+    }
+
+    #if DEBUG
+    func testPickingProtectsTheEditorWhileAHotUpdateChangesItsStyleAndIdentifier() async throws {
+        let runtime = try EffectSwiftUIRuntime(script: """
+            const scroll = __suCreate('scroll', ''), editor = __suCreate('textEditor', 'live draft');
+            __suSet(editor, 'focused', 'true');
+            __suInsert(scroll, editor, null); __suInsert(__suRoot, scroll, null);
+            """)
+        defer { runtime.close() }
+        let inspector = NativeInspector(root: runtime.root)
+        _ = NSApplication.shared
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 320, height: 160),
+                              styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.alphaValue = 0
+        window.contentView = NSHostingView(rootView: DevToolsSurface(root: runtime.root, inspector: inspector))
+        window.makeKeyAndOrderFront(nil)
+        defer { window.close() }
+        try await settle { (window.firstResponder as? NSTextView)?.string == "live draft" }
+        let input = try XCTUnwrap(window.firstResponder as? NSTextView)
+        inspector.togglePicking()
+        try await settle { !input.isEditable }
+        runtime.evaluateDevelopmentScript("""
+            __suSet(editor, 'style', '{"padding":4}');
+            __suSet(editor, 'accessibilityIdentifier', 'draft');
+            """)
+        try await settle { input.accessibilityIdentifier() == "draft" }
+        inspector.togglePicking()
+        try await settle { input.isEditable && input.window === window }
+        input.insertText("!", replacementRange: NSRange(location: 10, length: 0))
+        XCTAssertEqual(runtime.root.children.first?.children.first?.text, "live draft!")
+    }
+    #endif
+
     func testFocusedDraftSurvivesEchoAndCompositionThenSubmitsOnce() async throws {
         let runtime = try EffectSwiftUIRuntime(script: """
             const make = (kind, value) => {
@@ -43,11 +82,6 @@ final class MultilineEditorTests: XCTestCase {
         window.makeKeyAndOrderFront(nil)
         defer { window.close() }
 
-        func settle(_ condition: () -> Bool, line: UInt = #line) async throws {
-            let deadline = ContinuousClock.now + .seconds(2)
-            while !condition(), ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(5)) }
-            XCTAssertTrue(condition(), line: line)
-        }
         func returnKey(_ flags: NSEvent.ModifierFlags = [], repeat isRepeat: Bool = false) throws -> NSEvent {
             try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0,
                                           windowNumber: window.windowNumber, context: nil, characters: "\r",

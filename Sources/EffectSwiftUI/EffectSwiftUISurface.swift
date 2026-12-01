@@ -33,8 +33,18 @@ public struct EffectSwiftUISurface: View {
 
     public var body: some View {
         ZStack {
-            if let runtime = lifetime.runtime { NodeView(node: runtime.root) }
-            else if let message = lifetime.errorMessage { Text(verbatim: message).textSelection(.enabled) }
+            if let runtime = lifetime.runtime {
+                #if DEBUG
+                if let inspector = runtime.inspector {
+                    DevToolsSurface(root: runtime.root, inspector: inspector)
+                        .id(ObjectIdentifier(inspector))
+                } else {
+                    NodeView(node: runtime.root)
+                }
+                #else
+                NodeView(node: runtime.root)
+                #endif
+            } else if let message = lifetime.errorMessage { Text(verbatim: message).textSelection(.enabled) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onAppear {
@@ -107,8 +117,38 @@ public struct EffectSwiftUISurface: View {
 @MainActor
 struct NodeView: View {
     let node: NativeNode
+    #if DEBUG
+    @Environment(NativeInspector.self) private var inspector: NativeInspector?
+    #endif
+
+    init(node: NativeNode) { self.node = node }
 
     var body: some View {
+        #if DEBUG
+        if let inspector {
+            identified.modifier(InspectionTarget(node: node, inspector: inspector))
+        } else {
+            identified
+        }
+        #else
+        identified
+        #endif
+    }
+
+    @ViewBuilder private var identified: some View {
+        if node.kind == "textEditor" {
+            // The representable identifies the editable AX element, not its surrounding scroll view.
+            content
+        } else if #available(macOS 15, iOS 18, *) {
+            content.accessibilityIdentifier(node.accessibilityIdentifier, isEnabled: !node.accessibilityIdentifier.isEmpty)
+        } else if node.accessibilityIdentifier.isEmpty {
+            content
+        } else {
+            content.accessibilityIdentifier(node.accessibilityIdentifier)
+        }
+    }
+
+    @ViewBuilder private var content: some View {
         switch node.kind {
         case "root":
             VStack(alignment: .leading, spacing: 8) { children }
@@ -145,6 +185,9 @@ struct NodeView: View {
             HStack(alignment: node.style?.verticalAlignment ?? .center, spacing: node.style?.spacing ?? 8) { children }
         case "scroll":
             VerticalScroll(followBottom: node.followBottom) { children }
+                #if DEBUG
+                .clipInspectionTargets()
+                #endif
         case "textEditor":
             MultilineEditor(node: node)
         case "label":

@@ -13,7 +13,9 @@ case "${1:-}" in
         xcrun simctl bootstatus "$device" -b
         build -sdk iphonesimulator -destination "generic/platform=iOS Simulator" ARCHS="$(uname -m)" CODE_SIGN_IDENTITY=-
         xcrun simctl install "$device" "$out/Build/Products/Debug-iphonesimulator/TravelNotebook.app"
-        xcrun simctl launch --terminate-running-process "$device" local.effectswiftui.tripnotebook
+        SIMCTL_CHILD_EFFECT_SWIFTUI_DEVTOOLS="${EFFECT_SWIFTUI_DEVTOOLS:-}" \
+        SIMCTL_CHILD_EFFECT_SWIFTUI_DEVTOOLS_PORT="${EFFECT_SWIFTUI_DEVTOOLS_PORT-4774}" \
+            xcrun simctl launch --terminate-running-process "$device" local.effectswiftui.tripnotebook
         dev=${DEVELOPER_DIR:-$(xcode-select -p)}
         if [ -d "$dev/../Applications/DeviceHub.app" ]; then
             pgrep -x DeviceHub >/dev/null || open "$dev/../Applications/DeviceHub.app"

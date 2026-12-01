@@ -8,7 +8,7 @@ icon: "lucide:activity"
 
 Use Effect UI DevTools to inspect a component's model, messages, and render history while the app runs. The timeline opens in a separate browser window on your Mac. It does not appear inside the app or simulator.
 
-Use a checkout that includes SwiftUI DevTools. If you don't have one, clone the repository and run `git switch --detach 1754f3c` to use [the revision tested for this guide](https://github.com/tanvesh01/effect-swiftui/tree/1754f3c0efbf252e3077d73bd05431482bfc1a65). Build the Swift host and TypeScript bundle from the same checkout. The published `0.3.0` pair does not include this integration. DevTools is available only in Debug builds.
+Build the Swift host and TypeScript bundle from the same source checkout. The published `0.3.0` pair does not include this integration. DevTools is available only in Debug builds.
 
 ## Watch a counter update
 
@@ -27,7 +27,7 @@ Use a checkout that includes SwiftUI DevTools. If you don't have one, clone the 
 
 3. Open the [DevTools timeline](http://127.0.0.1:4774) in a separate browser window and select **Counter**. Click **Count: 0** in the app. The timeline records a `Count` message and shows the model's `count` change from `0` to `1`.
 
-For Travel Notebook, run the [sync server](../notebook/mac.mdx#sync-the-checklist-and-install-the-widget) and use `pocket:mac` or `pocket:ios` instead of `demo`. For your own app, set `EFFECT_SWIFTUI_DEVTOOLS=inspect` in the Xcode scheme under **Run → Arguments → Environment Variables**. A sandboxed Mac app needs **Outgoing Connections (Client)**.
+For the macOS notebook, run `EFFECT_SWIFTUI_DEVTOOLS=inspect bun run demo:watch workspace`. Open **Trip planner** and check **Paper map** to see the component model change. For the signed app and widget, run the [sync server](../notebook/mac.mdx#sync-the-checklist-and-install-the-widget) and use `pocket:mac` or `pocket:ios`. For your own app, set `EFFECT_SWIFTUI_DEVTOOLS=inspect` in the Xcode scheme under **Run → Arguments → Environment Variables**. A sandboxed Mac app needs **Outgoing Connections (Client)**.
 
 <Frame caption="Travel Notebook runs in the iPhone simulator. In a separate Mac browser window, DevTools shows the TripCommitted message and the new checklist revision.">
   <img src="/images/swiftui-devtools-iphone.webp" alt="Travel Notebook in the iPhone simulator beside the DevTools timeline, with the TripCommitted model diff showing revision 5 changing to 6" />

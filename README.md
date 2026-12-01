@@ -43,6 +43,12 @@ An unhandled root failure renders a diagnostic in the surface. A child with its 
 
 `bun run test` type-checks the adapter, bundles fixtures, and runs the native host tests. `bun run test:windows` exercises the actual counter, notebook, and Work Brief windows; install the backend dependencies first and run from an Accessibility-authorized macOS terminal.
 
+## Inspect a SwiftUI app
+
+Run `bun run devtools` and, in another terminal, `EFFECT_SWIFTUI_DEVTOOLS=inspect bun run demo:watch workspace`. Open `http://127.0.0.1:4774` to inspect the notebook’s component models and messages. Use Debug builds from the same checkout for both Swift and TypeScript; the published 0.3.0 pair does not include DevTools.
+
+The [SwiftUI DevTools guide](docs/docs/guides/swiftui-devtools.mdx) covers dispatch mode, simulator picking and the local WidgetKit relay. Keep the unauthenticated server private. Release builds do not install the bridge.
+
 ## Local sync demo: Mac notebook, iPhone simulator, and Next Stop widget
 
 Run `bun run trip:server` in one terminal and leave it running. In another, run `bun run pocket:mac` and `bun run pocket:ios`. The signed, three-pane Mac app includes the existing widget. The Mac build uses a local Apple Development identity; `DEVELOPMENT_TEAM` and `IOS_SIMULATOR_UDID` override the defaults.
@@ -56,6 +62,12 @@ Add **Travel Notebook → Next Stop** in the Mac’s Edit Widgets gallery or the
 The desktop reader and companion use the same interactive checklist row. The widget uses its read-only label and the same itinerary heading and progress ring, without running the JavaScript renderer.
 
 This loopback setup is for the iPhone simulator on the same Mac, not a physical iPhone. The simulator doesn’t require a paid signing identity. The app and its widget must use the same `TRIP_APP_GROUP` on each platform.
+
+### Inspect the widget provider
+
+Start DevTools, then run `bun run devtools:widget ios <simulator-UDID>` or `bun run devtools:widget mac`. For a Mac build outside the default demo directory, append the path to `TravelNotebook.app`. Open the widget gallery or add **Next Stop**. Select **Next Stop (iOS provider)** or **Next Stop (macOS provider)** in the timeline. In MCP, use `get_state` on `/NextStopProvider` and read `props`.
+
+The Debug extension saves its latest snapshot or timeline callback in the App Group. The relay sends the callback time, family, preview flag, state, and checklist counts and revision when available. It sends no titles, task IDs, or task text. The relay reports nothing until the provider has run. A provider callback is not proof that the OS displayed the widget. WidgetKit controls scheduling. The extension opens no socket, runs no JavaScript, and accepts no dispatch. The relay reads a local Mac or simulator App Group, not a physical phone.
 
 ## Comparing the renderers
 
