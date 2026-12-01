@@ -16,16 +16,16 @@ enum TripStore {
         }
     }
 
-    private static func fileURL() throws -> URL {
+    static func containerURL() throws -> URL {
         guard let group = Bundle.main.object(forInfoDictionaryKey: "TripAppGroup") as? String,
               !group.isEmpty else { throw StoreError.missingGroupIdentifier }
         guard let folder = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)
         else { throw StoreError.sharedContainerUnavailable }
-        return folder.appendingPathComponent("trip.json")
+        return folder
     }
 
     static func read() throws -> TripSnapshot? {
-        let url = try fileURL()
+        let url = try containerURL().appendingPathComponent("trip.json")
         let data: Data
         do {
             data = try Data(contentsOf: url)
@@ -36,6 +36,6 @@ enum TripStore {
     }
 
     static func write(_ snapshot: TripSnapshot) throws {
-        try JSONEncoder().encode(snapshot).write(to: fileURL(), options: .atomic)
+        try JSONEncoder().encode(snapshot).write(to: containerURL().appendingPathComponent("trip.json"), options: .atomic)
     }
 }

@@ -44,7 +44,8 @@ extension NativeEditor: NSViewRepresentable {
     func updateNSView(_ scroll: NSScrollView, context: Context) {
         let input = scroll.documentView as! EditorTextView
         input.setAccessibilityLabel(node.controlLabel)
-        input.update(from: node)
+        input.setAccessibilityIdentifier(node.accessibilityIdentifier)
+        input.update(from: node, isEnabled: context.environment.isEnabled)
     }
 }
 #else
@@ -59,7 +60,8 @@ extension NativeEditor: UIViewRepresentable {
 
     func updateUIView(_ input: EditorTextView, context: Context) {
         input.accessibilityLabel = node.controlLabel
-        input.update(from: node)
+        input.accessibilityIdentifier = node.accessibilityIdentifier.isEmpty ? nil : node.accessibilityIdentifier
+        input.update(from: node, isEnabled: context.environment.isEnabled)
     }
 }
 #endif
@@ -71,9 +73,11 @@ private final class EditorTextView: PlatformTextView {
     private var lastCommitted = ""
     private var insideInput = false
 
-    func update(from node: NativeNode) {
+    func update(from node: NativeNode, isEnabled: Bool) {
         if self.node !== node { appliedFocusRevision = 0 }
         self.node = node
+        // A representable can remain first responder while the inspector blocks SwiftUI hits.
+        if isEditable != isEnabled { isEditable = isEnabled }
         reconcile(node.text)
         applyFocus(revision: node.focusRevision)
     }
@@ -98,7 +102,7 @@ private final class EditorTextView: PlatformTextView {
     }
 
     private func applyFocus(revision: UInt) {
-        guard let window, appliedFocusRevision != revision else { return }
+        guard let window, appliedFocusRevision != revision, isEditable || node?.wantsFocus != true else { return }
         appliedFocusRevision = revision
         node?.applyFocusRequest { focused in
             #if os(macOS)
@@ -161,7 +165,7 @@ private final class EditorTextView: PlatformTextView {
     }
 
     private func handleSubmit(_ event: NSEvent) -> Bool {
-        guard window?.firstResponder === self, event.type == .keyDown,
+        guard isEditable, window?.firstResponder === self, event.type == .keyDown,
               event.keyCode == 36 || event.keyCode == 76, // Return or keypad Enter
               event.modifierFlags.intersection([.command, .control, .option, .shift]) == .command else { return false }
         if !isComposing, !event.isARepeat { node?.submitText(string) }
@@ -203,7 +207,7 @@ private final class EditorTextView: PlatformTextView {
     }
 
     @objc private func submitDraft() {
-        if !isComposing { node?.submitText(text) }
+        if isEditable, !isComposing { node?.submitText(text) }
     }
     #endif
 }

@@ -8,6 +8,7 @@ import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
 import * as Scope from "effect/Scope"
+import { type DevToolsBridge, hasDevTools, withDevTools } from "./devtools.js"
 import { encodeStyle, type StyleProps } from "./style.js"
 
 export { defineStyles } from "./style.js"
@@ -22,7 +23,7 @@ function isCustom(tag: string): tag is CustomKind {
   return tag.startsWith("custom:")
 }
 
-export interface Bridge {
+export interface Bridge extends Partial<DevToolsBridge> {
   readonly __suRoot: NativeNode
   __suCreate(kind: Kind, value: string): NativeNode
   __suInsert(parent: NativeNode, node: NativeNode, before: NativeNode | null): void
@@ -37,10 +38,12 @@ export class SwiftUI extends Context.Service<SwiftUI, Bridge>()("effect-swiftui/
 interface Control<Msg, Props, Events, R = never> extends View.ElementBuilder<Msg, R, Events, NativeNode> {
   readonly "~With"?: Control<Msg, Props, Events, R | this["~Add"]>
   prop<K extends keyof Props & string>(key: K, value: Props[K]): this
+  prop(key: "accessibilityIdentifier", value: string): this
 }
 interface Layout<Msg, Props, R = never> extends View.ContainerBuilder<Msg, R, {}, NativeNode> {
   readonly "~With"?: Layout<Msg, Props, R | this["~Add"]>
   prop<K extends keyof Props & string>(key: K, value: Props[K]): this
+  prop(key: "accessibilityIdentifier", value: string): this
 }
 const shortcutKeys = [
   "return", "escape", "space", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9",
@@ -104,20 +107,16 @@ export const component = Component.withElements(vocabulary)
 export function defineNativeView<Props, Event = never>(name: string) {
   if (!name) throw new Error("SwiftUI: a custom view needs a name")
   const base = new View.ElementBuilder<never, never, { event: Event }, NativeNode>(`custom:${name}`)
-  return <Msg = never>(props: Props, onEvent?: (event: Event) => Msg | undefined) => {
-    const view: Control<Msg, { props: Props }, { event: Event }> = base.prop("props", props)
-    return onEvent === undefined ? view : view.on("event", onEvent)
-  }
+  return <Msg = never>(props: Props, onEvent?: (event: Event) => Msg | undefined): Control<Msg, { props: Props }, { event: Event }> =>
+    View.withFields(base, { props: { props }, handlers: onEvent === undefined ? base.handlers : { event: onEvent } })
 }
 
 /** A native layout whose child views and their lifetimes belong to the Effect renderer. */
 export function defineNativeContainer<Props, Event = never>(name: string) {
   if (!name) throw new Error("SwiftUI: a custom container needs a name")
   const base = new View.ContainerBuilder<never, never, { event: Event }, NativeNode>(`custom:${name}`)
-  return <Msg = never>(props: Props, onEvent?: (event: Event) => Msg | undefined) => {
-    const view: View.ContainerBuilder<Msg, never, { event: Event }, NativeNode> = base.prop("props", props)
-    return onEvent === undefined ? view : view.on("event", onEvent)
-  }
+  return <Msg = never>(props: Props, onEvent?: (event: Event) => Msg | undefined): View.ContainerBuilder<Msg, never, { event: Event }, NativeNode> =>
+    View.withFields(base, { props: { props }, handlers: onEvent === undefined ? base.handlers : { event: onEvent } })
 }
 
 function encodeProps(kind: CustomKind, props: unknown): string {
@@ -282,7 +281,7 @@ export function makeHost(bridge: Bridge): Renderer.Host<NativeNode> {
         updateListener(node, s)
         return
       }
-      if (!((kind === "button" || kind === "checkbox") && key === "title" ||
+      if (!(key === "accessibilityIdentifier" || (kind === "button" || kind === "checkbox") && key === "title" ||
         kind === "label" && key === "value" || (kind === "slider" || kind === "textEditor") && key === "accessibilityLabel")) {
         throw new Error(`SwiftUI: unsupported property '${key}' on <${kind}>`)
       }
@@ -342,15 +341,18 @@ function renderRoot<Name extends string, Props, Model, Msg, Events, R>(
   root: Component.Members<Name, Props, Model, Msg, Events, R, Elements, any>,
   props: NoInfer<Props>
 ) {
-  const host = makeHost(bridge)
   const hot = (bridge as Bridge & { __suHot?: true }).__suHot === true
-  return Renderer.mount(root, props, bridge.__suRoot, {
-    fallback: (failure, h) => h.label.prop("value",
-      `EffectSwiftUI: ${root.definition.name} failed\n${String(Cause.squash(failure.cause))}`)
-  }).pipe(
-    Effect.provideService(Renderer.Renderer, { host: hot ? { ...host, hot } : host }),
-    Effect.provideService(SwiftUI, bridge)
-  )
+  const run = (commit?: () => void) => {
+    const host = makeHost(bridge)
+    return Renderer.mount(root, props, bridge.__suRoot, {
+      fallback: (failure, h) => h.label.prop("value",
+        `EffectSwiftUI: ${root.definition.name} failed\n${String(Cause.squash(failure.cause))}`)
+    }).pipe(
+      Effect.provideService(Renderer.Renderer, { host: hot || commit ? { ...host, hot, commit } : host }),
+      Effect.provideService(SwiftUI, bridge)
+    )
+  }
+  return hasDevTools(bridge) ? withDevTools(bridge, run) : run()
 }
 
 /** The caller's scope or the native surface can end this mount, but neither owns the other's resources. */

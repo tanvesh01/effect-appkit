@@ -20,5 +20,6 @@ cat > "$contents/Info.plist" <<EOF
 EOF
 if [ "$#" -gt 1 ]; then
     shift
-    exec /usr/bin/open -n -W "$app" --args "$@"
+    exec /usr/bin/open -n -W --env "EFFECT_SWIFTUI_DEVTOOLS=${EFFECT_SWIFTUI_DEVTOOLS:-}" \
+        --env "EFFECT_SWIFTUI_DEVTOOLS_PORT=${EFFECT_SWIFTUI_DEVTOOLS_PORT-4774}" "$app" --args "$@"
 fi

@@ -36,7 +36,10 @@ for app in NSWorkspace.shared.runningApplications {
 }
 let launch = Process()
 launch.executableURL = URL(fileURLWithPath: "/usr/bin/open")
-launch.arguments = [appURL.path]
+launch.arguments = ["EFFECT_SWIFTUI_DEVTOOLS", "EFFECT_SWIFTUI_DEVTOOLS_PORT"].flatMap { key -> [String] in
+    guard let value = ProcessInfo.processInfo.environment[key] else { return [] }
+    return ["--env", "\(key)=\(value)"]
+} + [appURL.path]
 try launch.run(); launch.waitUntilExit()
 guard launch.terminationStatus == 0 else { exit(launch.terminationStatus) }
 if let position, let size {
