@@ -18,9 +18,9 @@ Use a built-in when the TypeScript component only needs to describe a control’
 | `h.textEditor` | String `value`; optional `accessibilityLabel` and focus | `change` and `submit`, each with the full string |
 | `h.scroll` | Effect-owned children; optional boolean `followBottom` (default `false`) | No event |
 
-For a checkbox or editor, handle `change` and render the new model value. If the model rejects the change, the control returns to the model value. See the [counter](https://github.com/tanvesh01/effect-swiftui/blob/0.3.0/src/counter.ts) for checkbox, slider and keyboard shortcut examples.
+For a checkbox or editor, handle `change` and render the new model value. If the model rejects the change, the control returns to the model value. See the [counter](https://github.com/tanvesh01/effect-swiftui/blob/0.4.0/src/counter.ts) for checkbox, slider and keyboard shortcut examples.
 
-The editor and scroll container require the Swift and TypeScript adapters from the current checkout; they are not in the 0.3.0 release. On macOS, Return inserts a newline and ⌘Return submits the completed draft. Keep the same editor mounted while editing: native focus, selection and marked (IME) text then survive ordinary model updates.
+The 0.4.0 pair includes the editor and scroll container. On macOS, Return inserts a newline and ⌘Return submits the completed draft. Keep the same editor mounted while editing: native focus, selection and marked (IME) text then survive ordinary model updates.
 
 Use `h.scroll.prop("followBottom", true).children(...)` for a growing list. Appending follows the newest content when the reader is at the bottom; scrolling up keeps their place. Children still belong to the Effect component. See [Travel Notebook](../notebook/mac.mdx) for an example.
 
@@ -59,7 +59,7 @@ Changing a token only changes the TypeScript bundle. Changing the wire format is
 
 ## Register a picker
 
-In the [preset example](https://github.com/tanvesh01/effect-swiftui/blob/0.3.0/src/presets.ts), the model owns `step`. TypeScript gives the native view a name and a small JSON contract: a selected number goes in; a chosen number comes out.
+In the [preset example](https://github.com/tanvesh01/effect-swiftui/blob/0.4.0/src/presets.ts), the model owns `step`. TypeScript gives the native view a name and a small JSON contract: a selected number goes in; a chosen number comes out.
 
 ```ts
 const PresetPicker = defineNativeView<{ selected: number }, { step: number }>("PresetPicker")
@@ -67,13 +67,13 @@ const PresetPicker = defineNativeView<{ selected: number }, { step: number }>("P
 PresetPicker({ selected: model.step }, event => Message.Choose(event))
 ```
 
-On the Swift side, register the **same name** with `NativeViewRegistration`. Decode the props, bind a SwiftUI `Picker` to `props.selected`, and call `emit(PresetEvent(step: newValue))` when the user chooses a segment. Pass that registration in `EffectSwiftUISurface(script:registrations:)`. There’s no second stored `step` value in Swift. [See the complete Swift registration.](https://github.com/tanvesh01/effect-swiftui/blob/0.3.0/Sources/EffectCounter/PresetPicker.swift)
+On the Swift side, register the **same name** with `NativeViewRegistration`. Decode the props, bind a SwiftUI `Picker` to `props.selected`, and call `emit(PresetEvent(step: newValue))` when the user chooses a segment. Pass that registration in `EffectSwiftUISurface(script:registrations:)`. There’s no second stored `step` value in Swift. [See the complete Swift registration.](https://github.com/tanvesh01/effect-swiftui/blob/0.4.0/Sources/EffectCounter/PresetPicker.swift)
 
 <Frame caption="From the archived AppKit docs: the segmented picker itself was already a SwiftUI view. The old host wrapped it; the current registration returns the SwiftUI view directly.">
   <img src="/images/presets.png" alt="Original preset demo with 1, 5 and 10 segments alongside the count and visibility controls" />
 </Frame>
 
-From the 0.3.0 checkout, run `bun run demo:presets`. Select **5**, press the count button, then hide and show the picker. The count advances by five, and the selection survives because it belongs to the model.
+From the 0.4.0 checkout, run `bun run demo:presets`. Select **5**, press the count button, then hide and show the picker. The count advances by five, and the selection survives because it belongs to the model.
 
 ## Send a typed event without JSON
 
@@ -99,4 +99,4 @@ The format is explicit, not a translation of `CodingKeys` or `encode(to:)`. Leav
 
 ## When the view needs children
 
-A picker is a leaf. The iPhone notebook is a container: Swift supplies a scroll view and bottom bar while Effect supplies the task rows. Pair `defineNativeContainer` in [the pocket component](https://github.com/tanvesh01/effect-swiftui/blob/0.3.0/examples/pocket/pocket.ts) with `NativeViewRegistration(name:container:)` in [the app](https://github.com/tanvesh01/effect-swiftui/blob/0.3.0/Apple/App/TravelNotebookApp.swift). Render the provided child views rather than creating another set of task rows in Swift.
+A picker is a leaf. The iPhone notebook is a container: Swift supplies a scroll view and bottom bar while Effect supplies the task rows. Pair `defineNativeContainer` in [the pocket component](https://github.com/tanvesh01/effect-swiftui/blob/0.4.0/examples/pocket/pocket.ts) with `NativeViewRegistration(name:container:)` in [the app](https://github.com/tanvesh01/effect-swiftui/blob/0.4.0/Apple/App/TravelNotebookApp.swift). Render the provided child views rather than creating another set of task rows in Swift.

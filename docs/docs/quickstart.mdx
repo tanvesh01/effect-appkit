@@ -12,16 +12,16 @@ For a new app, use **File → New → Project** in Xcode. Choose the **App** tem
 
 ## 1. Add the Swift package
 
-In Xcode, choose **File → Add Package Dependencies**, enter `https://github.com/tanvesh01/effect-swiftui.git`, select **Exact Version: 0.3.0**, and add the **EffectSwiftUI** product to your app target.
+In Xcode, choose **File → Add Package Dependencies**, enter `https://github.com/tanvesh01/effect-swiftui.git`, select **Exact Version: 0.4.0**, and add the **EffectSwiftUI** product to your app target.
 
-For a SwiftPM manifest instead, add `.package(url: "https://github.com/tanvesh01/effect-swiftui.git", exact: "0.3.0")` to the package dependencies and `.product(name: "EffectSwiftUI", package: "effect-swiftui")` to your target dependencies. The Swift module is `EffectSwiftUI` in both cases.
+For a SwiftPM manifest instead, add `.package(url: "https://github.com/tanvesh01/effect-swiftui.git", exact: "0.4.0")` to the package dependencies and `.product(name: "EffectSwiftUI", package: "effect-swiftui")` to your target dependencies. The Swift module is `EffectSwiftUI` in both cases.
 
 ## 2. Bundle the component
 
-In the directory containing your app’s `package.json`, install the adapter and the two packages the component imports. This command targets the **0.3.0 npm release**; if it isn't available in your registry yet, use the source checkout below.
+In the directory containing your app’s `package.json`, install the matching TypeScript adapter and the two packages the component imports:
 
 ```sh
-bun add --exact effect-swiftui@0.3.0 effect@4.1.7 'https://pkg.pr.new/Effect-TS/ui/@effect/ui@82a1750'
+bun add --exact effect-swiftui@0.4.0 effect@4.1.7 'https://pkg.pr.new/Effect-TS/ui/@effect/ui@82a1750'
 ```
 
 `@effect/ui` is a commit-pinned upstream preview; a fresh install needs access to `pkg.pr.new`. Keep the resulting lockfile. Create `src/counter.ts`:
@@ -98,13 +98,13 @@ Ready to share your app? [Distribute your app from Xcode](./distribute.mdx).
 On a Mac, clone the SwiftUI release checkout (skip the first two commands if you already have it). The repository uses Bun 1.3.14:
 
 ```sh
-git clone --branch 0.3.0 --depth 1 https://github.com/tanvesh01/effect-swiftui.git
+git clone --branch 0.4.0 --depth 1 https://github.com/tanvesh01/effect-swiftui.git
 cd effect-swiftui
 bun install --frozen-lockfile --ignore-scripts
 bun run demo
 ```
 
-The [full counter](https://github.com/tanvesh01/effect-swiftui/blob/0.3.0/src/counter.ts) adds a slider, a **Count down** checkbox and a **⌘I** shortcut. Click the count once, drag the slider to **Step: 10**, check **Count down**, then press **⌘I**: the count goes from **1** to **-9**.
+The [full counter](https://github.com/tanvesh01/effect-swiftui/blob/0.4.0/src/counter.ts) adds a slider, a **Count down** checkbox and a **⌘I** shortcut. Click the count once, drag the slider to **Step: 10**, check **Count down**, then press **⌘I**: the count goes from **1** to **-9**.
 
 ## Change the starting step
 
@@ -112,6 +112,6 @@ In the repository’s `src/counter.ts`, set `step: 5` in `init` and run `bun run
 
 ## Next: compose a macOS app in TypeScript
 
-Run [Travel Notebook on macOS](./notebook/mac.mdx) from the **current source checkout**, not the `0.3.0` tag. Open [`examples/travel-notebook/workspace.ts`](https://github.com/tanvesh01/effect-swiftui/blob/main/examples/travel-notebook/workspace.ts): its component tree places the sidebar, queue, rows, reader and Quick Note composer. A draft is a string in the Effect model; an edit updates it and a submit adds the note to the Inbox. No model provider or whole-screen Swift registration is needed.
+Run [Travel Notebook on macOS](./notebook/mac.mdx) from the same 0.4.0 checkout. Open [`examples/travel-notebook/workspace.ts`](https://github.com/tanvesh01/effect-swiftui/blob/0.4.0/examples/travel-notebook/workspace.ts): its component tree places the sidebar, queue, rows, reader and Quick Note composer. A draft is a string in the Effect model; an edit updates it and a submit adds the note to the Inbox. No model provider or whole-screen Swift registration is needed.
 
 Use `h.textEditor` for multiline input and `h.scroll` for a vertical list of Effect-owned children. Reach for a [native registration](./guides/swiftui-controls.mdx) only when a built-in does not do the job. A leaf owns its native contents; a container lays out children passed by Effect. [Work Brief](https://github.com/tanvesh01/effect-swiftui/tree/main/apps/work-brief) is an embedding example for an existing SwiftUI screen, not a template for composing a new one.
