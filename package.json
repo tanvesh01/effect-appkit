@@ -1,6 +1,6 @@
 {
   "name": "effect-swiftui",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Render Effect UI components with SwiftUI on macOS and iOS.",
   "repository": { "type": "git", "url": "git+https://github.com/tanvesh01/effect-swiftui.git" },
   "license": "MIT",
@@ -8,9 +8,11 @@
   "packageManager": "bun@1.3.14",
   "exports": {
     ".": "./src/swiftui.ts",
-    "./runtime": "./src/runtime.js"
+    "./runtime": "./src/runtime.js",
+    "./scripts/bundle-hot.ts": "./scripts/bundle-hot.ts"
   },
-  "files": ["src/swiftui.ts", "src/runtime.js", "src/style.ts", "src/style-wire.ts", "schema/style.schema.json", "src/devtools.ts", "src/native-inspection.ts"],
+  "bin": { "effect-swiftui-bundle-hot": "./scripts/bundle-hot.ts" },
+  "files": ["src/swiftui.ts", "src/runtime.js", "src/style.ts", "src/style-wire.ts", "schema/style.schema.json", "src/devtools.ts", "src/native-inspection.ts", "scripts/bundle-hot.ts", "scripts/hot-runtime.ts"],
   "scripts": {
     "check": "tsc --noEmit",
     "generate:style": "sh scripts/generate-style.sh",
@@ -23,7 +25,7 @@
     "pocket:mac": "sh scripts/pocket.sh mac",
     "demo": "bun run bundle:counter && sh scripts/package-app.sh EffectCounter \"$PWD/dist/counter.js\"",
     "demo:watch": "sh scripts/watch-counter.sh",
-    "test": "bun run check && bun test Tests/native-declarations.test.ts Tests/compatibility/style.test.ts examples/sync/server.test.ts && bun run bundle:counter && bun run bundle:compat && bun run bundle:effects && bun run bundle:presets && swift test --filter 'EffectSwiftUITests|NotebookSyncTests'",
+    "test": "bun run check && bun test Tests/native-declarations.test.ts Tests/compatibility/style.test.ts examples/sync/server.test.ts && sh Tests/pack-hot.sh && bun run bundle:counter && bun run bundle:compat && bun run bundle:effects && bun run bundle:presets && swift test --filter 'EffectSwiftUITests|NotebookSyncTests'",
     "test:windows": "bun run bundle:counter && bun run bundle:workspace && bun run bundle:work-brief && sh scripts/package-app.sh EffectCounter && sh scripts/package-app.sh WorkBrief && sh scripts/test-windows.sh",
     "bundle:compat": "node Tests/compatibility/report.mjs && bun build Tests/compatibility/form.ts --target=browser --format=iife --conditions=production --minify --outfile=dist/compat-form.js",
     "bundle:effects": "bun build Tests/compatibility/lifetime.ts Tests/compatibility/failures.ts --target=browser --format=iife --conditions=production --minify --outdir=dist",
