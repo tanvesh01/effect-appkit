@@ -24,6 +24,39 @@ The editor and scroll container require the Swift and TypeScript adapters from t
 
 Use `h.scroll.prop("followBottom", true).children(...)` for a growing list. Appending follows the newest content when the reader is at the bottom; scrolling up keeps their place. Children still belong to the Effect component. See [Travel Notebook](../notebook/mac.mdx) for an example.
 
+## Style built-ins from TypeScript
+
+Pass a plain object to `style` for a one-off, or use `defineStyles` to name recipes you reuse. The helper returns the same object; it doesn't register tokens or run a generator. TypeScript checks recipe fields and remembers their names.
+
+```ts
+import { defineStyles } from "effect-swiftui"
+
+const paper = { light: "#FFF8E9", dark: "#29241C" }
+const styles = defineStyles({
+  panel: { fill: paper, padding: 8, cornerRadius: 8, spacing: 6, alignment: "leading" },
+  heading: { textStyle: "headline", foreground: "primary" },
+})
+
+// Inside view(h):
+h.stack.prop("style", styles.panel).children(
+  h.label.prop("value", "Travel notes").prop("style", styles.heading),
+  h.button.prop("title", "Save").prop("style", { tint: "accent" }).on("press", Message.Save())
+)
+```
+
+| Builders | Supported fields |
+| --- | --- |
+| All public built-ins | `padding`, `fill`, `border: { color, width }`, `cornerRadius` |
+| `stack`, `row` | `spacing` between children; `alignment` across the stack axis (`leading`, `center`, `trailing` for stacks; `top`, `center`, `bottom` for rows) |
+| `label` | `foreground`; `textStyle`: `title`, `headline`, `subheadline`, `body`, `caption` |
+| `button`, `checkbox`, `slider` | `tint` on the native control; the platform determines how it draws each control state |
+
+Colors accept `primary`, `secondary`, `accent`, or a pair with **both** `light` and `dark`. Use sRGB `#RRGGBB` or `#RRGGBBAA` for each member. The window resolves appearance without a new TypeScript render. Dimensions are finite, nonnegative points; `0` is not the same as omitting a field.
+
+Style order is fixed, independent of object key order: lay out the children, style the native text/control, pad the content, draw a rounded fill behind the padded bounds, then draw the border inside those same bounds. Radius does not clip children or their focus rings. Omit styling to keep the built-in defaults.
+
+Changing a token only changes the TypeScript bundle. Changing the wire format is a renderer change: update the checked-in schema and regenerate both languages with `bun run generate:style`.
+
 ## Register a picker
 
 In the [preset example](https://github.com/tanvesh01/effect-swiftui/blob/0.3.0/src/presets.ts), the model owns `step`. TypeScript gives the native view a name and a small JSON contract: a selected number goes in; a chosen number comes out.

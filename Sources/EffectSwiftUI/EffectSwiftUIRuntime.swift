@@ -24,6 +24,7 @@ final class NativeNode: NSObject, EffectSwiftUINodeExport {
     fileprivate(set) var wantsFocus = false
     fileprivate(set) var focusRevision: UInt = 0
     fileprivate(set) var followBottom = false
+    fileprivate(set) var style: NativeStyle?
     fileprivate(set) var customContent: NativeViewRegistration.ContentBuilder?
 
     fileprivate init(_ kind: String, text: String = "", registration: NativeViewRegistration? = nil) {
@@ -186,7 +187,7 @@ final class EffectSwiftUIRuntime {
         if let exception { context.exceptionHandler?(context, JSValue(jsValueRef: exception, in: context)) }
     }
 
-    private func registrationError(_ message: String) {
+    private func rendererError(_ message: String) {
         // Effect may catch a renderer exception before JSContext sees it.
         lastException = message
         NSLog("EffectSwiftUI: %@", message)
@@ -200,7 +201,7 @@ final class EffectSwiftUIRuntime {
         }
         if let registration = parent.registration {
             guard customNodes.contains(parent) else { return bridgeError("Removed custom SwiftUI node: \(registration.name)") }
-            guard registration.isContainer else { return registrationError("Custom leaf cannot contain children: \(registration.name)") }
+            guard registration.isContainer else { return rendererError("Custom leaf cannot contain children: \(registration.name)") }
         } else if parent.kind != "root" && parent.kind != "stack" && parent.kind != "row" && parent.kind != "scroll" {
             return bridgeError("Only stack, row, scroll and registered containers can have children")
         }
@@ -242,6 +243,14 @@ final class EffectSwiftUIRuntime {
     }
 
     private func set(_ node: NativeNode, key: String, value: String) {
+        if key == "style" {
+            guard node.registration == nil && node.kind != "root" && node.kind != "text" else {
+                return rendererError("Unsupported style on <\(node.kind)>")
+            }
+            do { node.style = value.isEmpty ? nil : try NativeStyle.decode(value, for: node.kind) }
+            catch { rendererError("Invalid style on <\(node.kind)>: \(error)") }
+            return
+        }
         if let registration = node.registration {
             guard key == "props" else { return bridgeError("Unsupported custom SwiftUI property: \(key)") }
             guard customNodes.contains(node) else { return bridgeError("Removed custom SwiftUI node: \(registration.name)") }
@@ -255,7 +264,7 @@ final class EffectSwiftUIRuntime {
                     }
                 }
             } catch {
-                registrationError("Invalid props for custom:\(registration.name): \(error)")
+                rendererError("Invalid props for custom:\(registration.name): \(error)")
             }
             return
         }
@@ -333,7 +342,7 @@ final class EffectSwiftUIRuntime {
                 node = NativeNode(kind, text: value)
             case _ where kind.hasPrefix("custom:"):
                 guard let registration = registrations[String(kind.dropFirst("custom:".count))] else {
-                    self.registrationError("Unregistered custom SwiftUI node: \(kind)")
+                    self.rendererError("Unregistered custom SwiftUI node: \(kind)")
                     return nil
                 }
                 node = NativeNode(kind, registration: registration)

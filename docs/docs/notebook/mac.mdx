@@ -24,6 +24,20 @@ bun run demo:watch workspace
 
 This opens the notebook without widget signing or a model provider. Edit the TypeScript and save to reload it. The notes exercise below works without a sync server.
 
+## Try the trip planner
+
+Open **Trip planner** below the title of **From Naples to the Alps**. Check **Paper map** and watch the packed count change. Move **Walking pace** from Easy to Brisk, close the planner, then reopen it: the selections stay put. These controls are local to the planner; they don’t change the shared itinerary checklist.
+
+<Frame caption="Travel Notebook’s trip planner in a native macOS window.">
+  <img src="/images/notebook-trip-planner.webp" alt="The itinerary reader with its trip planner expanded, showing adaptive cards and controls" />
+</Frame>
+
+## Edit a shared style without restarting
+
+Quick Note and Recent Inbox notes share the adaptive `notePaper` fill in `examples/travel-notebook/styles.ts`. In the watched window, select a folder, type a draft, and leave the caret in the middle of it. Change `notePaper` for the active appearance and save. Both panels should change while the folder, draft and insertion point stay put. Switch **View → Appearance → Light/Dark** to see the other color without editing TypeScript again.
+
+The controls are still native. With a draft present, **Shift-Command-Return** activates the styled **Add to Inbox** button. **Command-Return** remains the editor’s submit command. See [built-in styling](../guides/swiftui-controls.mdx#style-built-ins-from-typescript) for the supported fields.
+
 ## Write a note
 
 1. Click the **Quick Note draft** editor below the reader. Type a title and press Return; the insertion point moves to a new line. Type the body.
@@ -45,7 +59,7 @@ h.textEditor
 
 `Edited` stores the new string. `Submitted` sends the completed draft to the notebook and clears the editor. Swift handles the native selection and input method. The notebook maps its Inbox documents to keyed buttons and passes them to `h.scroll.prop("followBottom", true).children(rows)`: the scroll container takes **Effect nodes**, not an array of titles for Swift to render.
 
-For a control the built-ins don’t cover, a **native leaf** such as `NotebookTaskRow` receives props and sends a row action back. The **native containers** `NotebookWindow`, `NotebookQueue` and `NotebookReader` arrange Effect-owned panes or rows. TypeScript decides which children exist, their order and what happens when a row is checked. See the [registration guide](../guides/swiftui-controls.mdx).
+TypeScript lays out the article, sidebar rows, task groups, due badges and both note panels. `NotebookSearch` is a native leaf for the Mac search field. `NotebookTaskRow` is a native container: it keeps the synchronized checkbox, animation and accessibility behavior, and displays a styled due label supplied by TypeScript. `NotebookWindow` still owns the toolbar and window layout. See the [registration guide](../guides/swiftui-controls.mdx).
 
 ## Sync the checklist and install the widget
 

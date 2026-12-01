@@ -49,39 +49,31 @@ public struct WorkspaceWindow<Content: View>: Scene {
     }
 }
 
-struct WorkspaceTask: Decodable, Identifiable {
+struct WorkspaceTask: Decodable {
     let id, documentID, title, due: String
     let done: Bool
 }
 
-struct WorkspaceDocument: Decodable, Identifiable {
-    let id, title, space: String
-    let tags: [String]
-    let lead, body, nextStop: String
+private struct SearchProps: Decodable { let query: String }
+private struct SectionButtonProps: Decodable {
+    let name, symbol: String
+    let selected: Bool
 }
-
-struct SidebarProps: Decodable {
-    let section, query: String
-    let tags: [String]
-    let counts: [String: Int]
+private struct HeadingProps: Decodable { let anchor: String }
+struct ProgressTitleProps: Decodable {
+    let id: String
+    let fraction: CGFloat
+    let selected: Bool?
 }
 
 struct QueueProps: Decodable {
-    struct Group: Decodable, Identifiable {
-        let id, title: String
-        let fraction: CGFloat
-        let taskIDs: [String]
-    }
-
     let section, filter, documentID, selectedTitle: String
     let canArchive, showCompleted: Bool
-    let groups: [Group]
 }
 
 struct ReaderProps: Decodable {
-    let document: WorkspaceDocument?
-    let taskIDs: [String]
-    let fraction: CGFloat
+    let documentID, title: String
+    let hasChecklist: Bool
 }
 
 struct RowProps: Decodable {
@@ -135,18 +127,35 @@ typealias WorkspaceSend = @MainActor (WorkspaceEvent) -> Void
     NativeViewRegistration(name: "NotebookWindow", container: { (props: WindowProps, send: @escaping WorkspaceSend, children: [AnyView]) in
         Workspace(props: props, send: send, children: children)
     }),
-    NativeViewRegistration(name: "NotebookSidebar") { (props: SidebarProps, send: @escaping WorkspaceSend) in
-        WorkspaceSidebar(props: props, send: send)
+    NativeViewRegistration(name: "NotebookSearch") { (props: SearchProps, send: @escaping WorkspaceSend) in
+        WorkspaceSearch(props: props, send: send)
     },
+    NativeViewRegistration(name: "NotebookSectionButton", container: { (props: SectionButtonProps, send: @escaping WorkspaceSend, children: [AnyView]) in
+        Button { send(.selectedSection(props.name)) } label: {
+            HStack(spacing: 7) {
+                Image(systemName: props.symbol).frame(width: 16)
+                children.first
+                Spacer(minLength: 0)
+                if children.count > 1 { children[1] }
+            }.lineLimit(1).padding(.horizontal, 8).frame(height: 29).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).accessibilityLabel(props.name).accessibilityAddTraits(props.selected ? .isSelected : [])
+    }),
+    NativeViewRegistration(name: "NotebookHeading", container: { (props: HeadingProps, _: @escaping WorkspaceSend, children: [AnyView]) in
+        children.first.accessibilityAddTraits(.isHeader).id(props.anchor)
+    }),
+    NativeViewRegistration(name: "NotebookProgressTitle", container: { (props: ProgressTitleProps, send: @escaping WorkspaceSend, children: [AnyView]) in
+        WorkspaceProgressTitle(props: props, send: send, label: children.first)
+    }),
     NativeViewRegistration(name: "NotebookQueue", container: { (props: QueueProps, send: @escaping WorkspaceSend, children: [AnyView]) in
         WorkspaceQueue(props: props, send: send, children: children)
     }),
     NativeViewRegistration(name: "NotebookReader", container: { (props: ReaderProps, send: @escaping WorkspaceSend, children: [AnyView]) in
         WorkspaceReader(props: props, send: send, children: children)
     }),
-    NativeViewRegistration(name: "NotebookTaskRow") { (props: RowProps, send: @escaping WorkspaceSend) in
-        WorkspaceTaskRow(props: props, send: send)
-    }
+    NativeViewRegistration(name: "NotebookTaskRow", container: { (props: RowProps, send: @escaping WorkspaceSend, children: [AnyView]) in
+        WorkspaceTaskRow(props: props, send: send, dueLabel: children.first)
+    })
 ]
 
 private struct Workspace: View {
@@ -154,7 +163,6 @@ private struct Workspace: View {
     let send: WorkspaceSend
     let children: [AnyView]
     @Environment(NotebookClient.self) private var client
-    @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     @ViewBuilder private func pane(_ index: Int) -> some View {
@@ -181,14 +189,11 @@ private struct Workspace: View {
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                     Divider()
                     pane(props.showSidebar ? 3 : 2)
-                        .frame(height: min(148, geometry.size.height * 0.21))
-                        .padding(12)
+                        .frame(height: min(152, max(136, geometry.size.height * 0.21)))
+                        .padding(.horizontal, 12).padding(.vertical, 8)
                 }
             }
-            .background {
-                Color(white: scheme == .dark ? 0.13 : 0.96)
-                    .opacity(reduceTransparency ? 1 : 0.22)
-            }
+            .background(.background.opacity(reduceTransparency ? 1 : 0.22))
         }
         .ignoresSafeArea(.container, edges: .top)
         .toolbar {
@@ -216,65 +221,22 @@ private struct Workspace: View {
     }
 }
 
-private struct WorkspaceSidebar: View {
-    var props: SidebarProps
+private struct WorkspaceSearch: View {
+    let props: SearchProps
     let send: WorkspaceSend
-    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 6) {
-                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField("Search trip notes…", text: Binding(get: { props.query }, set: { send(.changedSearch($0)) }))
-                    .textFieldStyle(.plain).accessibilityLabel("Search trip notes")
-                if !props.query.isEmpty {
-                    Button { send(.changedSearch("")) } label: { Image(systemName: "xmark.circle.fill") }
-                        .buttonStyle(.plain).accessibilityLabel("Clear search")
-                }
+        HStack(spacing: 6) {
+            Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+            TextField("Search trip notes…", text: Binding(get: { props.query }, set: { send(.changedSearch($0)) }))
+                .textFieldStyle(.plain).accessibilityLabel("Search trip notes")
+            if !props.query.isEmpty {
+                Button { send(.changedSearch("")) } label: { Image(systemName: "xmark.circle.fill") }
+                    .buttonStyle(.plain).accessibilityLabel("Clear search")
             }
-            .padding(7).background(.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 7))
-            .padding(.horizontal, 10).padding(.vertical, 10)
-            ScrollView {
-                VStack(alignment: .leading, spacing: 1) {
-                    row("Inbox", "tray", .secondary)
-                    row("Tasks", "checklist", .primary)
-                    row("Pinned", "pin", .secondary)
-                    row("Archive", "archivebox", .secondary)
-                    heading("Travel notebook")
-                    ForEach(spaces, id: \.0) { item in row(item.0, item.1, item.2) }
-                    heading("Tags")
-                    ForEach(props.tags, id: \.self) { tag in row(tag, "tag", .secondary) }
-                }.padding(.horizontal, 8)
-            }.scrollIndicators(.hidden)
-        }.frame(maxHeight: .infinity, alignment: .top)
-    }
-
-    private var spaces: [(String, String, Color)] {
-        [("Itineraries", "map", .green), ("Naples", "sun.max", .orange), ("Cinque Terre", "water.waves", .teal),
-         ("Turin", "tram", .purple), ("Mont Blanc", "mountain.2", .mint), ("Milan", "building.columns", .pink),
-         ("Zermatt", "snowflake", .blue)]
-    }
-
-    private func heading(_ label: String) -> some View {
-        Text(label).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-            .padding(.leading, 8).padding(.top, 16).padding(.bottom, 4)
-    }
-
-    private func row(_ name: String, _ icon: String, _ tint: Color) -> some View {
-        let selected = props.section == name
-        let count = props.counts[name] ?? 0
-        return Button { send(.selectedSection(name)) } label: {
-            HStack(spacing: 7) {
-                Image(systemName: icon).foregroundStyle(tint).frame(width: 16)
-                Text(name).lineLimit(1)
-                Spacer()
-                if count > 0 && !["Inbox", "Pinned", "Archive"].contains(name) {
-                    Text(count.formatted()).font(.caption).foregroundStyle(.secondary)
-                }
-            }.padding(.horizontal, 8).frame(height: 29)
-                .background(selected ? Color.primary.opacity(scheme == .dark ? 0.15 : 0.08) : .clear, in: RoundedRectangle(cornerRadius: 6))
-                .contentShape(Rectangle())
-        }.buttonStyle(.plain).accessibilityLabel(name).accessibilityAddTraits(selected ? .isSelected : [])
+        }
+        .padding(7).background(.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 7))
+        .padding(.horizontal, 10).padding(.vertical, 10)
     }
 }
 #endif

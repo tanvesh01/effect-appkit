@@ -8,6 +8,10 @@ import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
 import * as Scope from "effect/Scope"
+import { encodeStyle, type StyleProps } from "./style.js"
+
+export { defineStyles } from "./style.js"
+export type { StyleColor, StyleWire } from "./style-wire.js"
 
 /** JavaScriptCore exports native objects, not indexes into a node registry. */
 export interface NativeNode { readonly _nativeNode: unique symbol }
@@ -30,10 +34,12 @@ export interface Bridge {
 
 export class SwiftUI extends Context.Service<SwiftUI, Bridge>()("effect-swiftui/SwiftUI") {}
 
-interface Control<Msg, Props, Events> extends View.ElementBuilder<Msg, never, Events, NativeNode> {
+interface Control<Msg, Props, Events, R = never> extends View.ElementBuilder<Msg, R, Events, NativeNode> {
+  readonly "~With"?: Control<Msg, Props, Events, R | this["~Add"]>
   prop<K extends keyof Props & string>(key: K, value: Props[K]): this
 }
-interface Layout<Msg, Props = {}> extends View.ContainerBuilder<Msg, never, {}, NativeNode> {
+interface Layout<Msg, Props, R = never> extends View.ContainerBuilder<Msg, R, {}, NativeNode> {
+  readonly "~With"?: Layout<Msg, Props, R | this["~Add"]>
   prop<K extends keyof Props & string>(key: K, value: Props[K]): this
 }
 const shortcutKeys = [
@@ -47,7 +53,7 @@ export type KeyboardShortcut = {
   readonly modifiers?: readonly (typeof shortcutModifiers[number])[]
 }
 type FocusProps = { focused: boolean }
-type ButtonProps = FocusProps & { title: string; keyboardShortcut: KeyboardShortcut }
+type ButtonProps = FocusProps & StyleProps<"tint"> & { title: string; keyboardShortcut: KeyboardShortcut }
 
 function encodeShortcut(value: unknown): string {
   if (value === undefined) return ""
@@ -64,14 +70,14 @@ function encodeShortcut(value: unknown): string {
 }
 
 type Tags<Msg> = {
-  readonly stack: Layout<Msg>
-  readonly row: Layout<Msg>
-  readonly scroll: Layout<Msg, { followBottom: boolean }>
-  readonly textEditor: Control<Msg, FocusProps & { value: string; accessibilityLabel: string }, { change: string; submit: string }>
+  readonly stack: Layout<Msg, StyleProps<"spacing", "leading" | "center" | "trailing">>
+  readonly row: Layout<Msg, StyleProps<"spacing", "top" | "center" | "bottom">>
+  readonly scroll: Layout<Msg, StyleProps & { followBottom: boolean }>
+  readonly textEditor: Control<Msg, FocusProps & StyleProps & { value: string; accessibilityLabel: string }, { change: string; submit: string }>
   readonly button: Control<Msg, ButtonProps, { press: undefined }>
   readonly checkbox: Control<Msg, ButtonProps & { checked: boolean }, { change: boolean }>
-  readonly slider: Control<Msg, FocusProps & { value: number; accessibilityLabel: string }, { change: number }>
-  readonly label: Control<Msg, { value: string }, {}>
+  readonly slider: Control<Msg, FocusProps & StyleProps<"tint"> & { value: number; accessibilityLabel: string }, { change: number }>
+  readonly label: Control<Msg, StyleProps<"textStyle" | "foreground"> & { value: string }, {}>
 }
 export interface Elements extends View.Elements {
   readonly Tags: Tags<this["Msg"]>
@@ -246,6 +252,10 @@ export function makeHost(bridge: Bridge): Renderer.Host<NativeNode> {
     },
     setProp(node, key, value) {
       const s = state(node), { kind } = s
+      if (key === "style" && isBuiltin(kind)) {
+        bridge.__suSet(node, key, encodeStyle(kind, value))
+        return
+      }
       if (isCustom(kind) && key === "props") {
         bridge.__suSet(node, key, encodeProps(kind, value))
         return

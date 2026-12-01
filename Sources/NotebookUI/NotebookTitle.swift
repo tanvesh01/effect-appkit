@@ -1,22 +1,36 @@
 import SwiftUI
 
 public struct NotebookTitle: View {
-    private let title: String
-    private let fraction: CGFloat
+    private let heading: NotebookProgressHeading<Text>
     private let font: Font
-    private let ringSize: CGFloat
-    private let spacing: CGFloat
-    private let animationDelay: Double
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public init(_ title: String, fraction: CGFloat, font: Font = .title.bold(), ringSize: CGFloat = 24,
                 spacing: CGFloat = 9, animationDelay: Double = 0) {
-        self.title = title
-        self.fraction = min(1, max(0, fraction))
+        heading = NotebookProgressHeading(fraction: fraction, ringSize: ringSize, spacing: spacing, animationDelay: animationDelay) {
+            Text(title)
+        }
         self.font = font
+    }
+
+    public var body: some View {
+        heading.font(font)
+    }
+}
+
+/// The same animated dial and accessible progress value, with a caller-supplied heading.
+public struct NotebookProgressHeading<Title: View>: View {
+    private let fraction, ringSize, spacing: CGFloat
+    private let animationDelay: Double
+    private let title: Title
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    public init(fraction: CGFloat, ringSize: CGFloat, spacing: CGFloat, animationDelay: Double,
+                @ViewBuilder title: () -> Title) {
+        self.fraction = min(1, max(0, fraction))
         self.ringSize = ringSize
         self.spacing = spacing
         self.animationDelay = animationDelay
+        self.title = title()
     }
 
     public var body: some View {
@@ -27,7 +41,7 @@ public struct NotebookTitle: View {
                 .animation(reduceMotion ? nil : .easeInOut(duration: fraction == 1 ? 0.38 : 0.23)
                     .delay(animationDelay), value: fraction)
                 .accessibilityHidden(true)
-            Text(title).font(font)
+            title
         }
         .accessibilityElement(children: .combine)
         .accessibilityValue(Text(Double(fraction), format: .percent))

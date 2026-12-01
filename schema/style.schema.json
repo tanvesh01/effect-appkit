@@ -1,0 +1,48 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "StyleWire",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "spacing": { "$ref": "#/definitions/Dimension" },
+    "alignment": { "$ref": "#/definitions/StyleAlignment" },
+    "padding": { "$ref": "#/definitions/Dimension" },
+    "fill": { "$ref": "#/definitions/StyleColor" },
+    "cornerRadius": { "$ref": "#/definitions/Dimension" },
+    "border": { "$ref": "#/definitions/StyleBorder" },
+    "textStyle": { "$ref": "#/definitions/StyleText" },
+    "foreground": { "$ref": "#/definitions/StyleColor" },
+    "tint": { "$ref": "#/definitions/StyleColor" }
+  },
+  "definitions": {
+    "Dimension": { "type": "number", "minimum": 0 },
+    "StyleAlignment": { "type": "string", "enum": ["leading", "center", "trailing", "top", "bottom"] },
+    "StyleText": { "type": "string", "enum": ["body", "headline", "subheadline", "caption", "title"] },
+    "StyleColor": {
+      "oneOf": [
+        { "$ref": "#/definitions/StyleRole" },
+        { "$ref": "#/definitions/StylePalette" }
+      ]
+    },
+    "StyleRole": { "type": "string", "enum": ["primary", "secondary", "accent"] },
+    "StylePalette": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "light": { "$ref": "#/definitions/HexColor" },
+        "dark": { "$ref": "#/definitions/HexColor" }
+      },
+      "required": ["light", "dark"]
+    },
+    "HexColor": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$" },
+    "StyleBorder": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "color": { "$ref": "#/definitions/StyleColor" },
+        "width": { "$ref": "#/definitions/Dimension" }
+      },
+      "required": ["color", "width"]
+    }
+  }
+}

@@ -35,6 +35,7 @@ func press(_ control: AXUIElement) throws {
     guard AXUIElementPerformAction(control, kAXPressAction as CFString) == .success else { throw Failure("Control refused AXPress") }
 }
 func checkWindow(_ bundle: String, _ body: (AXUIElement) throws -> Void) async throws {
+    if CommandLine.arguments.count > 1 && !CommandLine.arguments.dropFirst().contains(bundle) { return }
     let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
     let brief = bundle == "work-brief"
     let home = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -49,6 +50,9 @@ func checkWindow(_ bundle: String, _ body: (AXUIElement) throws -> Void) async t
     try body(AXUIElementCreateApplication(app.processIdentifier))
 }
 do {
+    guard CommandLine.arguments.dropFirst().allSatisfy(["counter", "workspace", "work-brief"].contains) else {
+        throw Failure("Expected window names: counter, workspace, work-brief")
+    }
     guard AXIsProcessTrusted() else { throw Failure("Window checks require Accessibility permission for this terminal.") }
     try await checkWindow("counter") { app in
         let button = try wait("Missing initial counter button") { matching(app, kAXButtonRole, "Count: 0").first }
@@ -64,6 +68,38 @@ do {
         try press(both[0])
         _ = try wait("Not all copies of task changed") { let result = rows(); return result.count == 2 && result.allSatisfy { value($0) == !original } ? true : nil }
         print("PASS: One SwiftUI toggle changed both notebook panes")
+
+        func control(_ role: String, _ name: String) throws -> AXUIElement {
+            try wait("Missing \(name)") { matching(app, role, name).first }
+        }
+        try press(control(kAXButtonRole, "Trip planner"))
+        _ = try control(kAXStaticTextRole, "0 of 2 packed")
+        try press(control(kAXCheckBoxRole, "Paper map"))
+        _ = try control(kAXStaticTextRole, "1 of 2 packed")
+        let pace = try control(kAXSliderRole, "Walking pace")
+        for (action, label, walk) in [
+            (kAXDecrementAction, "Pace: Easy", "Walk the valley floor beside the Dora di Ferret."),
+            (kAXIncrementAction, "Pace: Brisk", "Climb to Rifugio Bonatti, then retrace the high trail.")
+        ] {
+            for _ in 0..<12 where matching(app, kAXStaticTextRole, label).isEmpty {
+                guard AXUIElementPerformAction(pace, action as CFString) == .success else {
+                    throw Failure("Walking pace refused \(action)")
+                }
+            }
+            _ = try control(kAXStaticTextRole, label)
+            _ = try control(kAXStaticTextRole, walk)
+        }
+        try press(control(kAXButtonRole, "Close trip planner"))
+        try press(control(kAXButtonRole, "Trip planner"))
+        _ = try control(kAXStaticTextRole, "Pace: Brisk")
+        _ = try control(kAXStaticTextRole, "1 of 2 packed")
+        try press(control(kAXCheckBoxRole, "Rain shell"))
+        _ = try control(kAXStaticTextRole, "2 of 2 packed")
+        try press(control(kAXCheckBoxRole, "Rain shell"))
+        try press(control(kAXCheckBoxRole, "Paper map"))
+        _ = try control(kAXStaticTextRole, "0 of 2 packed")
+        try press(control(kAXButtonRole, "Close trip planner"))
+        print("PASS: Planner packing and pace respond to native controls and survive closing and reopening")
 
         let draft = try wait("Missing Quick Note editor") { matching(app, kAXTextAreaRole, "Quick Note draft").first }
         guard AXUIElementSetAttributeValue(draft, kAXFocusedAttribute as CFString, kCFBooleanTrue) == .success else {
@@ -94,6 +130,31 @@ do {
             attribute(draft, kAXValueAttribute) as? String == "" && !matching(app, kAXStaticTextRole, "Change in Turin").isEmpty ? true : nil
         }
         print("PASS: Quick Note kept a newline and opened the submitted note")
+
+        let save = try wait("Missing styled Add to Inbox button") { matching(app, kAXButtonRole, "Add to Inbox").first }
+        for (title, useKeyboard) in [("Accessible note", false), ("Keyboard note", true)] {
+            guard AXUIElementSetAttributeValue(draft, kAXFocusedAttribute as CFString, kCFBooleanTrue) == .success else {
+                throw Failure("Cannot focus Quick Note editor")
+            }
+            try key(0, title)
+            _ = try wait("Missing draft before button activation") { attribute(draft, kAXValueAttribute) as? String == title ? true : nil }
+            if useKeyboard {
+                // AppKit routes button shortcuts through the active app's key window.
+                guard AXUIElementSetAttributeValue(app, kAXFrontmostAttribute as CFString, kCFBooleanTrue) == .success else {
+                    throw Failure("Cannot activate the notebook window")
+                }
+                _ = try wait("Notebook is not active for its keyboard shortcut") {
+                    (attribute(app, kAXFrontmostAttribute) as? NSNumber)?.boolValue == true ? true : nil
+                }
+                try key(36, flags: [.maskCommand, .maskShift]) // Button shortcut, not the editor's Command-Return.
+            } else {
+                try press(save)
+            }
+            _ = try wait("Button did not save \(title)") {
+                attribute(draft, kAXValueAttribute) as? String == "" && !matching(app, kAXButtonRole, title).isEmpty ? true : nil
+            }
+        }
+        print("PASS: Styled native button saved notes via AXPress and keyboard")
     }
     try await checkWindow("work-brief") { app in
         let settings = try wait("Missing work brief navigation") { matching(app, kAXButtonRole, "Settings").first }
