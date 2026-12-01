@@ -45,6 +45,23 @@ final class EffectSwiftUITests: XCTestCase {
         try await settle { other.text == "Count: 1" }
     }
 
+    #if DEBUG
+    func testInstalledBootstrapRetainsCountAndNativeButtonAcrossEdit() async throws {
+        let runtime = try EffectSwiftUIRuntime(script: fixture("packed-hot"))
+        defer { runtime.close() }
+        let initial = try fixture("packed-counter")
+        runtime.evaluateDevelopmentScript(initial)
+        let count = try XCTUnwrap(child("button", text: "Count: 0", in: runtime.root))
+        count.press()
+        try await settle { count.text == "Count: 1" }
+        runtime.evaluateDevelopmentScript(initial.replacingOccurrences(of: "Count: ${model.count}", with: "Edited: ${model.count}"))
+        try await settle { count.text == "Edited: 1" }
+        XCTAssertTrue(child("button", in: runtime.root) === count)
+        count.press()
+        try await settle { count.text == "Edited: 2" }
+    }
+    #endif
+
     func testBrowserHostControlledCheckbox() async throws {
         let runtime = try EffectSwiftUIRuntime(script: fixture("compat-form"))
         defer { runtime.close() }
