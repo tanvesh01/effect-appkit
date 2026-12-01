@@ -1,0 +1,16 @@
+{
+  "$schema": "https://holocron.so/docs.json",
+  "name": "Effect AppKit 0.2.x archive",
+  "description": "Historical documentation for the AppKit renderer. Not the current Effect SwiftUI API.",
+  "logo": "/images/effect-appkit-wordmark.png",
+  "assistant": { "enabled": false },
+  "search": { "prompt": "Search the 0.2.x archive…" },
+  "navbar": { "links": [{ "label": "Current SwiftUI docs", "href": "https://tanvesh01.github.io/effect-swiftui/" }] },
+  "navigation": {
+    "groups": [
+      { "group": "AppKit 0.2.x", "pages": ["index", "docs/guides/embedding", "docs/examples/travel-notebook"] },
+      { "group": "Integration", "pages": ["docs/guides/custom-views", "docs/guides/services", "docs/guides/devtools"] },
+      { "group": "Reference", "pages": ["docs/reference/controls", "docs/reference/workspace"] }
+    ]
+  }
+}

@@ -4,7 +4,7 @@ Render Effect UI components in native macOS and iOS apps using SwiftUI. Use the 
 
 ![Travel Notebook on macOS and in the iPhone simulator, with the Next Stop widget above the Mac app](docs/public/images/notebook-overview.webp)
 
-**Migrating from Effect AppKit?** The `effect-appkit` npm package and `EffectAppKit` Swift product are deprecated. [AppKit 0.2.1](https://github.com/tanvesh01/effect-swiftui/releases/tag/0.2.1) remains available for existing apps. SwiftUI 0.3 is a new renderer, not a drop-in replacement: controlled text/selection and IME, native services, the AppKit test driver, and DevTools are not ported.
+**Migrating from Effect AppKit?** The `effect-appkit` npm package and `EffectAppKit` Swift product are deprecated. Existing apps can use the [archived 0.2.x guides](https://tanvesh01.github.io/effect-swiftui/archive/appkit-0.2.x/) and [AppKit 0.2.1 release](https://github.com/tanvesh01/effect-swiftui/releases/tag/0.2.1). SwiftUI is a different renderer: its controls, native registration API and development tools are not drop-in replacements.
 
 To run the examples from a source checkout on macOS 14+ with Xcode and Bun:
 
@@ -19,9 +19,13 @@ With `bun run demo:watch`, increment the counter, change a label in `src/counter
 
 Label, layout, and handler changes can reload in place when the current model and props still match and mounted children can keep their identities. Keep the same root and export the child components by name so the watcher can match them. Adding a package import, changing mount props, or changing the component so Effect UI cannot reuse its state requires a reset: the watcher reports it and keeps the old preview. Stop and rerun the command to reset the model or pick up changes to Swift, native registrations, or dependencies. The watcher is development-only; supplying a new script to a normal `EffectSwiftUISurface` still replaces its runtime.
 
-To try the connected Travel Notebook, run `bun run trip:server` in another terminal, then `bun run demo:watch workspace`. TypeScript edits to `examples/kestrel/workspace.ts` can reload without restarting its Swift-owned sync client.
+**After the counter, copy [Travel Notebook](examples/travel-notebook/workspace.ts)** for a larger macOS app. Run `bun run demo:watch workspace`. TypeScript owns the view tree, state and interactions. Use a SwiftUI leaf for a reusable native control such as a task row, or a container for native layout around Effect-owned children such as the task queue.
 
-Try checking “Reserve a bunk near Courmayeur” in the notebook. The task appears in both the queue and the reader; both read the same TypeScript model. For the Work Brief window, install its backend with `bun install --cwd apps/work-brief/backend --frozen-lockfile --ignore-scripts`, then `bun run work-brief` (Node.js 22.19+). The run script defaults its data directory to `.build/work-brief-home` rather than the original app’s saved briefs.
+Try **Quick Note** below the reader. Type a title, press Return, then type a body. Press Command-Return or click **Add to Inbox**: the reader opens the note, the draft clears, and its title appears under **Recent Inbox notes**. Add enough notes to scroll, scroll back to an older title, and submit another: the list leaves your place alone. Return to the bottom to follow new notes again. These notes are local to the window; no server or model provider is needed.
+
+To try the shared checklist, run `bun run trip:server` in a second terminal, then check “Reserve a bunk near Courmayeur”. Both the queue and the reader reflect the change. TypeScript edits to the notebook can reload without restarting its Swift-owned sync client.
+
+**Work Brief is an embedding example**, not the template for a TypeScript-authored app: TypeScript drives a registered whole-screen SwiftUI view. To try it, install its backend with `bun install --cwd apps/work-brief/backend --frozen-lockfile --ignore-scripts`, then `bun run work-brief` (Node.js 22.19+). The run script defaults its data directory to `.build/work-brief-home` rather than the original app’s saved briefs.
 
 `effect-swiftui` (TypeScript) runs Effect UI in JavaScriptCore. `EffectSwiftUI` (Swift) translates its host operations into a tree rendered by SwiftUI. To embed it, pass a trusted bundled script to `EffectSwiftUISurface(script:registrations:)`. Registrations supply SwiftUI views for decoded props and send typed events back to Effect; they no longer mount `NSView` instances.
 

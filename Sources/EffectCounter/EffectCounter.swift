@@ -1,5 +1,5 @@
 import EffectSwiftUI
-import KestrelExample
+import TravelNotebookExample
 import NotebookSync
 import SwiftUI
 

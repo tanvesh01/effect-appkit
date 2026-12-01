@@ -18,7 +18,7 @@
 		D07A27077CC64DC386295D53 /* NotebookUI in Frameworks */ = {isa = PBXBuildFile; productRef = EFB18D4069934DF8BD4F5F7E /* NotebookUI */; };
 		FF0E5D86F8224E49997483D6 /* NotebookSync in Frameworks */ = {isa = PBXBuildFile; productRef = 973A43385ADF4BB3A79A850E /* NotebookSync */; };
 		E77EA6EFA5854E52A911C8EA /* NotebookSync in Frameworks */ = {isa = PBXBuildFile; productRef = F9A5B267DB82414D854831BF /* NotebookSync */; };
-		718925A732A34783AA77B781 /* KestrelExample in Frameworks */ = {isa = PBXBuildFile; platformFilter = macos; productRef = 19F5958BF7684F7AAAE30454 /* KestrelExample */; };
+		718925A732A34783AA77B781 /* TravelNotebookExample in Frameworks */ = {isa = PBXBuildFile; platformFilter = macos; productRef = 19F5958BF7684F7AAAE30454 /* TravelNotebookExample */; };
 		D2CD08E1CD72900501D3B7CE /* TripCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE222AAABAF0FAC89E8B9065 /* TripCard.swift */; };
 /* End PBXBuildFile section */
 
@@ -76,7 +76,7 @@
 				A90DC5BC66FDF7AFA323694B /* EffectSwiftUI in Frameworks */,
 				182FE354FC36436F86F6268C /* NotebookUI in Frameworks */,
 				FF0E5D86F8224E49997483D6 /* NotebookSync in Frameworks */,
-				718925A732A34783AA77B781 /* KestrelExample in Frameworks */,
+				718925A732A34783AA77B781 /* TravelNotebookExample in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -177,7 +177,7 @@
 				E789083B44574EFDDF59264A /* EffectSwiftUI */,
 				82C73C88518E4F48A17ED1BB /* NotebookUI */,
 				973A43385ADF4BB3A79A850E /* NotebookSync */,
-				19F5958BF7684F7AAAE30454 /* KestrelExample */,
+				19F5958BF7684F7AAAE30454 /* TravelNotebookExample */,
 			);
 			productName = TravelNotebook;
 			productReference = 9D683282FA8EAD59357B5FD9 /* TravelNotebook.app */;
@@ -252,7 +252,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "set -eu\ncd \"$SRCROOT/..\"\nif command -v bun >/dev/null 2>&1; then bun=bun; else bun=\"${BUN_INSTALL:-$HOME/.bun}/bin/bun\"; fi\ncase \"$NOTEBOOK_BUNDLE\" in Workspace) entry=examples/kestrel/workspace.ts ;; Pocket) entry=examples/pocket/pocket.ts ;; *) exit 64 ;; esac\n\"$bun\" build \"$entry\" --target=browser --format=iife --conditions=production --minify --outfile=\"$SCRIPT_OUTPUT_FILE_0\"\n";
+			shellScript = "set -eu\ncd \"$SRCROOT/..\"\nif command -v bun >/dev/null 2>&1; then bun=bun; else bun=\"${BUN_INSTALL:-$HOME/.bun}/bin/bun\"; fi\ncase \"$NOTEBOOK_BUNDLE\" in Workspace) entry=examples/travel-notebook/workspace.ts ;; Pocket) entry=examples/pocket/pocket.ts ;; *) exit 64 ;; esac\n\"$bun\" build \"$entry\" --target=browser --format=iife --conditions=production --minify --outfile=\"$SCRIPT_OUTPUT_FILE_0\"\n";
 			showEnvVarsInLog = 0;
 		};
 /* End PBXShellScriptBuildPhase section */
@@ -579,10 +579,10 @@
 			package = B83953716A41FDC8D6B36ACD /* XCLocalSwiftPackageReference ".." */;
 			productName = NotebookSync;
 		};
-		19F5958BF7684F7AAAE30454 /* KestrelExample */ = {
+		19F5958BF7684F7AAAE30454 /* TravelNotebookExample */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = B83953716A41FDC8D6B36ACD /* XCLocalSwiftPackageReference ".." */;
-			productName = KestrelExample;
+			productName = TravelNotebookExample;
 		};
 		82C73C88518E4F48A17ED1BB /* NotebookUI */ = {
 			isa = XCSwiftPackageProductDependency;

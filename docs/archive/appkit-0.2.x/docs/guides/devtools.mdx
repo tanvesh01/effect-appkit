@@ -6,13 +6,14 @@ description: "Watch native component updates in the Effect UI timeline, then use
 icon: "lucide:activity"
 ---
 
-import { KestrelRecording } from '../examples/kestrel-recording'
+import { TravelNotebookRecording } from '../examples/travel-notebook-recording'
+import { SiteLink } from '../../../../site-link'
 
-**AppKit 0.2.x archive.** The [SwiftUI renderer](../quickstart.mdx) does not include this integration. The embedded panel shown below requires the [later AppKit source checkout](https://github.com/tanvesh01/effect-swiftui/tree/7d2adaa7fcf076e932d63e35afb1d5191c495243), not the 0.2.1 release.
+**AppKit 0.2.x archive.** The embedded panel shown below requires the [later AppKit source checkout](https://github.com/tanvesh01/effect-swiftui/tree/7d2adaa7fcf076e932d63e35afb1d5191c495243), not the 0.2.1 release.
 
 This integration connects the native renderer to **`@effect/ui-devtools`**, the inspector for Effect UI component messages and models. It is not a general-purpose Effect fiber debugger or a SwiftUI view inspector. Start in read-only mode; you don’t need an MCP client to see the timeline.
 
-For the separate SwiftUI integration, see [Inspect a SwiftUI app with DevTools](./swiftui-devtools.mdx).
+For the separate SwiftUI integration, see <SiteLink href="https://tanvesh01.github.io/effect-swiftui/docs/guides/swiftui-devtools">Inspect a SwiftUI app with DevTools</SiteLink>.
 
 ## Pick a control in Travel Notebook
 
@@ -23,7 +24,7 @@ From a checkout containing the embedded panel (not the published `0.2.1`), run `
 3. Click a checkbox **normally**. Both copies change. Select the row’s **ToggledTask** entry and open **Message** for `taskID: "hut"`. **Picked native control** describes the control at pick time; pick again to refresh it.
 
 <Frame caption="Travel Notebook and its embedded official inspector. Follow a native checklist interaction into its component tree and timeline.">
-  <KestrelRecording video="travel-notebook-devtools.mp4" poster="travel-notebook-devtools.jpg" label="Travel Notebook and the Effect UI inspector side by side on macOS" />
+  <TravelNotebookRecording video="travel-notebook-devtools.mp4" poster="travel-notebook-devtools.jpg" label="Travel Notebook and the Effect UI inspector side by side on macOS" />
 </Frame>
 
 ## Use the picker in your own app
@@ -32,7 +33,7 @@ Link `EffectAppKit`, bundle your component with the matching `effect-appkit` ada
 
 The tree reflects **Effect components**, not every private SwiftUI view. Use a stable key for each repeated child and a message name that describes the action. Use a [native container](./custom-views.mdx#native-containers-and-kept-children) when Swift lays out Effect-owned children. A native leaf can still expose a checkbox’s accessibility label and checked state, but picking it selects the nearest Effect owner. Swift-only drafts don’t become Effect models.
 
-For the MCP version of the checklist example, see [Test the running app with an agent](../examples/kestrel-workspace.mdx#test-the-running-app-with-an-agent).
+For the MCP version of the checklist example, see [Test the running app with an agent](../examples/travel-notebook.mdx#test-the-running-app-with-an-agent).
 
 ## Watch one update
 

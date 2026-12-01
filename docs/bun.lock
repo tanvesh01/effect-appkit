@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "effect-appkit-docs",
+      "name": "effect-swiftui-docs",
       "dependencies": {
         "@holocron.so/vite": "0.39.2",
         "react": "19.3.1",

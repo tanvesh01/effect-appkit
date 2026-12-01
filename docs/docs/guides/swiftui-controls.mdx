@@ -6,7 +6,7 @@ description: Choose a built-in control, register a SwiftUI picker, or give Effec
 
 Use a built-in when the TypeScript component only needs to describe a control’s value and handle its events. Register a SwiftUI view when your app needs platform-specific layout or a control outside the vocabulary. You don’t need to change the renderer to add a picker.
 
-## Built-ins in 0.3.0
+## Built-in controls
 
 | Builder | What you supply | What comes back |
 | --- | --- | --- |
@@ -15,8 +15,14 @@ Use a built-in when the TypeScript component only needs to describe a control’
 | `h.button` | `title`; optional focus and keyboard shortcut | `press` |
 | `h.checkbox` | `title` and `checked`; optional focus and keyboard shortcut | `change` with a boolean |
 | `h.slider` | Numeric `value`; optional `accessibilityLabel` and focus | `change` with a number |
+| `h.textEditor` | String `value`; optional `accessibilityLabel` and focus | `change` and `submit`, each with the full string |
+| `h.scroll` | Effect-owned children; optional boolean `followBottom` (default `false`) | No event |
 
-For a checkbox, emit a message on `change` and read `checked` from the model on the next render. The model can reject the change; the control should then show the old value. Text fields with controlled selection and IME composition are **not** built-ins in this release. See the [counter](https://github.com/tanvesh01/effect-swiftui/blob/0.3.0/src/counter.ts) for a working checkbox, slider and keyboard shortcut together.
+For a checkbox or editor, handle `change` and render the new model value. If the model rejects the change, the control returns to the model value. See the [counter](https://github.com/tanvesh01/effect-swiftui/blob/0.3.0/src/counter.ts) for checkbox, slider and keyboard shortcut examples.
+
+The editor and scroll container require the Swift and TypeScript adapters from the current checkout; they are not in the 0.3.0 release. On macOS, Return inserts a newline and ⌘Return submits the completed draft. Keep the same editor mounted while editing: native focus, selection and marked (IME) text then survive ordinary model updates.
+
+Use `h.scroll.prop("followBottom", true).children(...)` for a growing list. Appending follows the newest content when the reader is at the bottom; scrolling up keeps their place. Children still belong to the Effect component. See [Travel Notebook](../notebook/mac.mdx) for an example.
 
 ## Register a picker
 

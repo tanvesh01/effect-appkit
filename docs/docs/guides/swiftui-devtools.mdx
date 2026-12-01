@@ -27,7 +27,7 @@ Use a checkout that includes SwiftUI DevTools. If you don't have one, clone the 
 
 3. Open the [DevTools timeline](http://127.0.0.1:4774) in a separate browser window and select **Counter**. Click **Count: 0** in the app. The timeline records a `Count` message and shows the model's `count` change from `0` to `1`.
 
-For Travel Notebook, run the [sync server](../notebook/mac.mdx#start-the-notebook) and use `pocket:mac` or `pocket:ios` instead of `demo`. For your own app, set `EFFECT_SWIFTUI_DEVTOOLS=inspect` in the Xcode scheme under **Run → Arguments → Environment Variables**. A sandboxed Mac app needs **Outgoing Connections (Client)**.
+For Travel Notebook, run the [sync server](../notebook/mac.mdx#sync-the-checklist-and-install-the-widget) and use `pocket:mac` or `pocket:ios` instead of `demo`. For your own app, set `EFFECT_SWIFTUI_DEVTOOLS=inspect` in the Xcode scheme under **Run → Arguments → Environment Variables**. A sandboxed Mac app needs **Outgoing Connections (Client)**.
 
 <Frame caption="Travel Notebook runs in the iPhone simulator. In a separate Mac browser window, DevTools shows the TripCommitted message and the new checklist revision.">
   <img src="/images/swiftui-devtools-iphone.webp" alt="Travel Notebook in the iPhone simulator beside the DevTools timeline, with the TripCommitted model diff showing revision 5 changing to 6" />

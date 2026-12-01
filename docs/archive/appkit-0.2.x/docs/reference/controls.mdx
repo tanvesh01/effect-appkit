@@ -7,7 +7,9 @@ prompt: |
   Check the vocabulary and controlled input behavior in @/src/appkit.ts against @/Sources/EffectAppKit/EffectAppKit.swift.
 ---
 
-**AppKit 0.2.x archive.** This table describes the deprecated AppKit renderer. For the current controls, see the [SwiftUI overview](../../index.mdx).
+import { SiteLink } from '../../../../site-link'
+
+**AppKit 0.2.x archive.** This table describes the deprecated AppKit renderer. For the current controls, see the <SiteLink href="https://tanvesh01.github.io/effect-swiftui/docs/guides/swiftui-controls">SwiftUI controls guide</SiteLink>.
 
 Inside a component’s `view(h, model)`, use `h` to describe native elements. `.children(...)` sets layout order, `.prop(key, value)` writes a native property, and `.on(name, handler)` turns a native action into a component message.
 

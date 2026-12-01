@@ -2,18 +2,28 @@ import { component, start } from "effect-swiftui"
 import * as UiSchema from "@effect/ui/UiSchema"
 import * as Schema from "effect/Schema"
 
-// The checkbox projection of BrowserHost.test.ts's Form at Effect-TS/ui@82a1750.
-// Do not return a fresh model: the host must restore the control even without a render.
-const Message = UiSchema.TaggedEnum({ Checked: { checked: Schema.Boolean } })
+const Message = UiSchema.TaggedEnum({
+  Checked: { checked: Schema.Boolean }, Edited: { text: Schema.String }, Submitted: { text: Schema.String }
+})
 const Form = component({
   name: "Form",
-  model: Schema.Struct({ checked: Schema.Boolean }),
+  model: Schema.Struct({ checked: Schema.Boolean, draft: Schema.String, lastSubmission: Schema.String }),
   message: Message
 }).make({
-  init: () => ({ checked: false }),
-  update: ($) => $.model,
-  view: (h, model) => h.checkbox.prop("title", "Agree").prop("checked", model.checked)
-    .on("change", checked => Message.Checked({ checked }))
+  init: () => ({ checked: false, draft: "", lastSubmission: "" }),
+  update: {
+    Checked: ({ model }) => model,
+    Edited: ({ model }, { text }) => text.length <= 16 ? { ...model, draft: text } : model,
+    Submitted: ({ model }, { text }) => ({ ...model, draft: "", lastSubmission: text })
+  },
+  view: (h, model) => h.scroll.children(
+    h.checkbox.prop("title", "Agree").prop("checked", model.checked)
+      .on("change", checked => Message.Checked({ checked })),
+    h.textEditor.prop("value", model.draft)
+      .on("change", text => Message.Edited({ text }))
+      .on("submit", text => Message.Submitted({ text })),
+    h.label.prop("value", model.lastSubmission)
+  )
 })
 
 start(Form, {})

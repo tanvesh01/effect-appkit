@@ -2,7 +2,7 @@
 set -eu
 case "$#:${1:-counter}" in
     0:counter|1:counter) entry=src/counter.ts ;;
-    1:workspace) entry=examples/kestrel/workspace.ts ;;
+    1:workspace) entry=examples/travel-notebook/workspace.ts ;;
     *) echo 'Usage: bun run demo:watch [counter|workspace]' >&2; exit 64 ;;
 esac
 cd -P "$(dirname "$0")/.."

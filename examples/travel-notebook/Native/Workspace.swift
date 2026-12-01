@@ -93,13 +93,13 @@ private struct WindowProps: Decodable { let showSidebar: Bool }
 
 enum WorkspaceEvent: Encodable {
     case toggledSidebar, closedDocument
-    case changedSearch(String), selectedSection(String), createdNote(String), selectedFilter(String)
+    case changedSearch(String), selectedSection(String), selectedFilter(String)
     case changedShowCompleted(Bool), addedTask(documentID: String, title: String), archivedDocument(String), openedDocument(String)
     case setLocalTaskDone(documentID: String, taskID: String, done: Bool)
     case tripCommitted(TripSnapshot)
 
     private enum Field: String, CodingKey {
-        case _tag, query, section, text, filter, showCompleted, title, documentID, taskID, done, snapshot
+        case _tag, query, section, filter, showCompleted, title, documentID, taskID, done, snapshot
     }
 
     func encode(to encoder: Encoder) throws {
@@ -110,7 +110,6 @@ enum WorkspaceEvent: Encodable {
         case .closedDocument: tag = "ClosedDocument"
         case let .changedSearch(query): tag = "ChangedSearch"; try fields.encode(query, forKey: .query)
         case let .selectedSection(section): tag = "SelectedSection"; try fields.encode(section, forKey: .section)
-        case let .createdNote(text): tag = "CreatedNote"; try fields.encode(text, forKey: .text)
         case let .selectedFilter(filter): tag = "SelectedFilter"; try fields.encode(filter, forKey: .filter)
         case let .changedShowCompleted(value): tag = "ChangedShowCompleted"; try fields.encode(value, forKey: .showCompleted)
         case let .addedTask(documentID, title):
@@ -177,8 +176,14 @@ private struct Workspace: View {
                         if !props.showSidebar { toolbarClearance }
                     }
                     .frame(width: min(365, max(272, geometry.size.width * 0.255)))
-                pane(props.showSidebar ? 2 : 1)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                VStack(spacing: 0) {
+                    pane(props.showSidebar ? 2 : 1)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    Divider()
+                    pane(props.showSidebar ? 3 : 2)
+                        .frame(height: min(148, geometry.size.height * 0.21))
+                        .padding(12)
+                }
             }
             .background {
                 Color(white: scheme == .dark ? 0.13 : 0.96)
@@ -215,8 +220,6 @@ private struct WorkspaceSidebar: View {
     var props: SidebarProps
     let send: WorkspaceSend
     @Environment(\.colorScheme) private var scheme
-    @State private var composing = false
-    @State private var note = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -233,21 +236,6 @@ private struct WorkspaceSidebar: View {
             .padding(.horizontal, 10).padding(.vertical, 10)
             ScrollView {
                 VStack(alignment: .leading, spacing: 1) {
-                    Button { note = ""; composing = true } label: {
-                        Label("Quick Note", systemImage: "square.and.pencil")
-                            .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 8).frame(height: 29)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .popover(isPresented: $composing) {
-                        VStack(alignment: .leading, spacing: 10) {
-                            Text("Quick Note").font(.headline)
-                            TextField("Title, then your note on the next line", text: $note, axis: .vertical)
-                                .lineLimit(3...8).textFieldStyle(.roundedBorder)
-                            Button("Add to Inbox") { send(.createdNote(note)); composing = false }
-                                .disabled(note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                        }.padding(16).frame(width: 300)
-                    }
                     row("Inbox", "tray", .secondary)
                     row("Tasks", "checklist", .primary)
                     row("Pinned", "pin", .secondary)

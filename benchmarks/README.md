@@ -46,7 +46,7 @@ Defaults per build and payload: `ROUNDS=4`, `WARMUP=64` discarded deliveries and
 
 ## Renderer and notebook measurements
 
-Use a logged-in macOS 14+ desktop, Swift 5.10+ with the macOS SDK and Xcode command-line tools, Bun, and Python 3. `APPKIT_ROOT` must name a **separate** compatible `effect-appkit` checkout with the Kestrel notebook; this repository supplies the SwiftUI side. From this repository's root:
+Use a logged-in macOS 14+ desktop, Swift 5.10+ with the macOS SDK and Xcode command-line tools, Bun, and Python 3. `APPKIT_ROOT` must name a **separate** compatible `effect-appkit` checkout with its Travel Notebook example; this repository supplies the SwiftUI side. From this repository's root:
 
 ```sh
 export APPKIT_ROOT=/absolute/path/to/effect-appkit

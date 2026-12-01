@@ -10,9 +10,11 @@ description: "Build a native SwiftUI interface for an Effect UI component on mac
 icon: "lucide:home"
 ---
 
-Write the model and its updates in TypeScript; render the interface with SwiftUI. In Travel Notebook, checking a train booking on the Mac also checks it on the iPhone. The Next Stop widget drops that booking from its list when WidgetKit refreshes.
+import { SiteLink } from './site-link'
 
-[Install Effect SwiftUI 0.3 and build a counter](./docs/quickstart.mdx) for macOS 14+ or iOS 17+.
+Describe the view tree, state and interactions in TypeScript. Swift hosts the component in JavaScriptCore and renders native controls; there’s no web view.
+
+Start with the [counter quickstart](./docs/quickstart.mdx) for macOS 14+ or iOS 17+. Next, [open Travel Notebook on macOS](./docs/notebook/mac.mdx) and edit [`examples/travel-notebook/workspace.ts`](https://github.com/tanvesh01/effect-swiftui/blob/main/examples/travel-notebook/workspace.ts) to change a three-pane app.
 
 <Frame caption="From Naples to the Alps in three places: edit bookings in the Mac or iPhone app, and see upcoming stops in the desktop widget.">
   <img src="/images/notebook-overview.webp" alt="Travel Notebook on the Mac at left and in the iPhone simulator at right, with the Next Stop widget above the Mac window listing three upcoming bookings" />
@@ -22,7 +24,7 @@ Write the model and its updates in TypeScript; render the interface with SwiftUI
 
 <CardGroup cols={1}>
   <Card title="macOS" icon="monitor" href="/docs/notebook/mac" horizontal>
-    <span style={{ maxWidth: '48ch' }}>Start the local server, open the signed notebook and check a booking from either pane.</span>
+    <span style={{ maxWidth: '48ch' }}>Write a multiline note, save it to the Inbox, and inspect the TypeScript that places the editor and list.</span>
   </Card>
   <Card title="iOS" icon="smartphone" href="/docs/notebook/iphone" horizontal>
     <span style={{ maxWidth: '48ch' }}>Run the companion in Simulator and watch a Mac edit appear in the Completed list.</span>
@@ -34,12 +36,14 @@ Write the model and its updates in TypeScript; render the interface with SwiftUI
 
 ## Build your own interface
 
-Both apps host an Effect UI component in JavaScriptCore, without a web view. Start with the [counter quickstart](./docs/quickstart.mdx), then [register your own SwiftUI control](./docs/guides/swiftui-controls.mdx). The widget reuses SwiftUI components and a saved snapshot; it does not run JavaScript.
+In [Travel Notebook](./docs/notebook/mac.mdx), Effect UI composes the sidebar, queue, reader and note composer. Use the [built-in controls](./docs/guides/swiftui-controls.mdx) first. Register a native leaf for a single reusable SwiftUI control; register a container when Swift should lay out children that TypeScript still creates and updates.
+
+By contrast, [Work Brief](https://github.com/tanvesh01/effect-swiftui/tree/main/apps/work-brief) embeds an existing SwiftUI screen as a single leaf. It demonstrates **embedding**, not how to author a new app’s interface.
 
 To watch component messages and models in a Debug build, [inspect a SwiftUI app with DevTools](./docs/guides/swiftui-devtools.mdx).
 
 ## Coming from Effect AppKit?
 
-`effect-appkit` and the `EffectAppKit` Swift product are deprecated. SwiftUI 0.3 is a new renderer, not a new name for the old API. It does not implement AppKit’s controlled text editing, selection and IME handling, native services, or test driver. The SwiftUI source checkout uses a separate DevTools window instead of AppKit’s embedded inspector. Custom native views must return SwiftUI views rather than mount `NSView` instances.
+`effect-appkit` and the `EffectAppKit` Swift product are deprecated. SwiftUI is a different renderer: keep the Swift host and TypeScript adapter paired, and rebuild registrations as SwiftUI views rather than `NSView` mounts. AppKit’s service and test-driver APIs are not part of the SwiftUI adapter.
 
-Maintaining an existing app? Keep the Swift and npm versions paired and use the [AppKit 0.2.x installation guide](./docs/guides/embedding.mdx). The [0.2.1 release and its assets](https://github.com/tanvesh01/effect-swiftui/releases/tag/0.2.1) remain separate from SwiftUI.
+For an existing AppKit app, use the <SiteLink href="https://tanvesh01.github.io/effect-swiftui/archive/appkit-0.2.x/">versioned AppKit 0.2.x archive</SiteLink>. It has its own examples, API reference and agent downloads. The [0.2.1 release and its assets](https://github.com/tanvesh01/effect-swiftui/releases/tag/0.2.1) are unchanged.

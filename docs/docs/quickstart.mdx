@@ -110,4 +110,8 @@ The [full counter](https://github.com/tanvesh01/effect-swiftui/blob/0.3.0/src/co
 
 In the repository’s `src/counter.ts`, set `step: 5` in `init` and run `bun run demo` again. The first click now takes the count from **0** to **5**.
 
-For the deprecated renderer, use the [archived AppKit installation guide](./guides/embedding.mdx) instead. Its host, controls and DevTools are not the SwiftUI API.
+## Next: compose a macOS app in TypeScript
+
+Run [Travel Notebook on macOS](./notebook/mac.mdx) from the **current source checkout**, not the `0.3.0` tag. Open [`examples/travel-notebook/workspace.ts`](https://github.com/tanvesh01/effect-swiftui/blob/main/examples/travel-notebook/workspace.ts): its component tree places the sidebar, queue, rows, reader and Quick Note composer. A draft is a string in the Effect model; an edit updates it and a submit adds the note to the Inbox. No model provider or whole-screen Swift registration is needed.
+
+Use `h.textEditor` for multiline input and `h.scroll` for a vertical list of Effect-owned children. Reach for a [native registration](./guides/swiftui-controls.mdx) only when a built-in does not do the job. A leaf owns its native contents; a container lays out children passed by Effect. [Work Brief](https://github.com/tanvesh01/effect-swiftui/tree/main/apps/work-brief) is an embedding example for an existing SwiftUI screen, not a template for composing a new one.

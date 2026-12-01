@@ -7,7 +7,9 @@ prompt: |
   Use @/src/presets.ts, @/Sources/EffectCounter/PresetPicker.swift, and @/Sources/EffectAppKit/NativeViewRegistration.swift for the contract and lifecycle.
 ---
 
-**AppKit 0.2.x archive.** These registrations mount AppKit views, not SwiftUI views. For the current renderer, see the [SwiftUI quickstart](../quickstart.mdx).
+import { SiteLink } from '../../../../site-link'
+
+**AppKit 0.2.x archive.** These registrations mount AppKit views, not SwiftUI views. For the current renderer, see the <SiteLink href="https://tanvesh01.github.io/effect-swiftui/docs/quickstart">SwiftUI quickstart</SiteLink>.
 
 The [built-in controls](../reference/controls.mdx) include a slider but no segmented picker. To offer fixed steps of 1, 5, and 10, let Swift implement the picker and let the TypeScript component own the selected step. The picker is a **leaf**: TypeScript places it in the layout, but doesn’t describe its children.
 
@@ -23,7 +25,7 @@ swift run EffectCounter dist/presets.js
 Select **5**, then press **Count: 0**. The button now reads **Count: 5**. Press **Hide presets**: the picker disappears, but the count and step remain. Press **Show presets**: the new picker already has **5** selected.
 
 <Frame caption="The segmented picker is supplied by SwiftUI. The step label and the two buttons around it are built-in AppKit elements.">
-  <img src="/images/presets.png" alt="Effect Presets window containing the step label, a segmented picker for 1, 5, or 10, a count button, and a Hide presets button" />
+  <img src="https://tanvesh01.github.io/effect-swiftui/images/presets.png" alt="Effect Presets window containing the step label, a segmented picker for 1, 5, or 10, a count button, and a Hide presets button" />
 </Frame>
 
 ## Declare the contract in TypeScript
