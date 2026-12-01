@@ -6,7 +6,7 @@ import SwiftUI
 @main
 @MainActor
 private struct EffectCounter: App {
-    let script: String
+    @State private var source: CounterScript
     let example: String
     @State private var client: NotebookClient
 
@@ -25,7 +25,7 @@ private struct EffectCounter: App {
         let url = URL(fileURLWithPath: CommandLine.arguments[1])
         example = url.deletingPathExtension().lastPathComponent
         do {
-            script = try String(contentsOf: url, encoding: .utf8)
+            _source = State(initialValue: CounterScript(try String(contentsOf: url, encoding: .utf8)))
         } catch {
             FileHandle.standardError.write(Data("EffectCounter: \(error.localizedDescription)\n".utf8))
             exit(1)
@@ -37,12 +37,48 @@ private struct EffectCounter: App {
     var body: some Scene {
         WorkspaceWindow(isWorkspace ? "Travel Notebook Example" : "Effect \(example.capitalized)", isWorkspace: isWorkspace) {
             if isWorkspace {
-                EffectSwiftUISurface(script: script, registrations: workspaceRegistrations)
+                surface(registrations: workspaceRegistrations)
                     .environment(client)
                     .task { await client.run() }
             } else {
-                EffectSwiftUISurface(script: script, registrations: [presetPicker])
+                surface(registrations: [presetPicker])
             }
         }
+    }
+
+    private func surface(registrations: [NativeViewRegistration]) -> EffectSwiftUISurface {
+        #if DEBUG
+        EffectSwiftUISurface(script: source.script, registrations: registrations, developmentScript: source.revision)
+        #else
+        EffectSwiftUISurface(script: source.script, registrations: registrations)
+        #endif
+    }
+}
+
+@MainActor @Observable
+private final class CounterScript {
+    let script: String
+    #if DEBUG
+    private(set) var revision: String?
+    #endif
+
+    init(_ script: String) {
+        self.script = script
+        #if DEBUG
+        guard let footer = ProcessInfo.processInfo.environment["EFFECT_COUNTER_WATCH_FOOTER"] else { return }
+        let boundary = footer + "\n"
+        DispatchQueue.global(qos: .userInitiated).async {
+            var next = ""
+            while let line = readLine(strippingNewline: false) {
+                if line == boundary {
+                    let complete = next
+                    DispatchQueue.main.async { self.revision = complete }
+                    next = ""
+                } else {
+                    next += line
+                }
+            }
+        }
+        #endif
     }
 }

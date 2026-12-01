@@ -11,8 +11,15 @@ To run the examples from a source checkout on macOS 14+ with Xcode and Bun:
 ```sh
 bun install --frozen-lockfile --ignore-scripts
 bun run demo              # counter, checkbox, slider, keyboard shortcut
+bun run demo:watch        # state-preserving TypeScript reload in the counter's Debug window
 bun run demo:presets      # a registered SwiftUI leaf
 ```
+
+With `bun run demo:watch`, increment the counter, change a label in `src/counter.ts`, and save. The same window shows the new label without losing the count. The watcher prints build errors to the terminal and keeps the last good UI running; save a valid edit to recover.
+
+Label, layout, and handler changes can reload in place when the current model and props still match and mounted children can keep their identities. Keep the same root and export the child components by name so the watcher can match them. Adding a package import, changing mount props, or changing the component so Effect UI cannot reuse its state requires a reset: the watcher reports it and keeps the old preview. Stop and rerun the command to reset the model or pick up changes to Swift, native registrations, or dependencies. The watcher is development-only; supplying a new script to a normal `EffectSwiftUISurface` still replaces its runtime.
+
+To try the connected Travel Notebook, run `bun run trip:server` in another terminal, then `bun run demo:watch workspace`. TypeScript edits to `examples/kestrel/workspace.ts` can reload without restarting its Swift-owned sync client.
 
 Try checking “Reserve a bunk near Courmayeur” in the notebook. The task appears in both the queue and the reader; both read the same TypeScript model. For the Work Brief window, install its backend with `bun install --cwd apps/work-brief/backend --frozen-lockfile --ignore-scripts`, then `bun run work-brief` (Node.js 22.19+). The run script defaults its data directory to `.build/work-brief-home` rather than the original app’s saved briefs.
 

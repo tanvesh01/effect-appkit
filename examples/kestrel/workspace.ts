@@ -39,7 +39,7 @@ const EmptyModel = Schema.Struct({})
 const empty = () => ({})
 const RowProps = Schema.Struct({ task: Task, inQueue: Schema.Boolean })
 const RowView = defineNativeView<typeof RowProps.Type, typeof RowMessage.Type>("NotebookTaskRow")
-const TaskRow = component({
+export const TaskRow = component({
   name: "TaskRow", props: RowProps, model: EmptyModel, message: RowMessage, events: RowMessage
 }).make({
   init: empty,
@@ -51,7 +51,7 @@ const SidebarProps = Schema.Struct({
   section: Schema.String, query: Schema.String, tags: Schema.Array(Schema.String), counts: Schema.Record(Schema.String, Schema.Number)
 })
 const SidebarView = defineNativeView<typeof SidebarProps.Type, typeof SidebarMessage.Type>("NotebookSidebar")
-const Sidebar = component({
+export const Sidebar = component({
   name: "Sidebar", props: SidebarProps, model: EmptyModel, message: SidebarMessage, events: SidebarMessage
 }).make({
   init: empty,
@@ -67,7 +67,7 @@ const QueueProps = Schema.Struct({
 type NativeGroup = Omit<typeof Group.Type, "tasks"> & { taskIDs: string[] }
 type NativeQueue = Omit<typeof QueueProps.Type, "groups"> & { groups: NativeGroup[] }
 const QueueView = defineNativeContainer<NativeQueue, typeof QueueMessage.Type>("NotebookQueue")
-const TaskQueue = component({
+export const TaskQueue = component({
   name: "TaskQueue", props: QueueProps, model: EmptyModel, message: QueueMessage, events: QueueMessage
 }).make({
   init: empty,
@@ -82,7 +82,7 @@ const TaskQueue = component({
 const ReaderProps = Schema.Struct({ document: Schema.NullOr(Document), tasks: Schema.Array(Task), fraction: Schema.Number })
 type NativeReader = Omit<typeof ReaderProps.Type, "tasks"> & { taskIDs: string[] }
 const ReaderView = defineNativeContainer<NativeReader, typeof ReaderMessage.Type>("NotebookReader")
-const DocumentReader = component({
+export const DocumentReader = component({
   name: "DocumentReader", props: ReaderProps, model: EmptyModel, message: ReaderMessage, events: ReaderMessage
 }).make({
   init: empty,
