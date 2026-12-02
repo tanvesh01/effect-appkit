@@ -49,6 +49,8 @@ final class TextFieldTests: XCTestCase {
         try await settle { ownsEditor(plain) && !ownsEditor(secure) }
         step.press()
         try await settle { !ownsEditor(plain) && !ownsEditor(secure) }
+        plain.selectText(nil)
+        try await settle { ownsEditor(plain) }
     }
 
     #if DEBUG
@@ -98,6 +100,8 @@ final class TextFieldTests: XCTestCase {
             __suInsert(__suRoot, field, null); __suInsert(__suRoot, report, null);
             __suSet(field, 'placeholder', '**Name** %@');
             const submits = __suCreate('label', ''); __suInsert(__suRoot, submits, null);
+            const reset = __suCreate('button', 'Reset'); __suInsert(__suRoot, reset, null);
+            __suListen(reset, () => __suSet(field, 'value', 'Remote'));
             let saved = '', edits = 0, submissions = 0;
             __suListen(field, (value, event) => {
               if (event === 'submit') { __suSet(submits, 'value', `${++submissions}:${value}`); return; }
@@ -154,6 +158,13 @@ final class TextFieldTests: XCTestCase {
         try await settle { !submits.text.isEmpty }
         XCTAssertEqual(Array(submits.text.utf8), Array("1:e\u{301}".utf8))
         XCTAssertEqual(report.text, "2:e\u{301}!")
+        control.selectText(nil)
+        let nextEditor = try XCTUnwrap(control.currentEditor() as? NSTextView)
+        nextEditor.insertText("!", replacementRange: NSRange(location: nextEditor.string.utf16.count, length: 0))
+        try await settle { report.text == "3:e\u{301}!" && nextEditor.string == "e\u{301}" }
+        runtime.root.children[3].press()
+        try await settle { nextEditor.string == "Remote" }
+        XCTAssertEqual(report.text, "3:e\u{301}!")
     }
 }
 #elseif os(iOS)

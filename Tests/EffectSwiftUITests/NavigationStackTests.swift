@@ -4,23 +4,27 @@ import SwiftUI
 import XCTest
 @testable import EffectSwiftUI
 
-private struct PageProbe: View {
+private struct PageProbe: NSViewRepresentable {
+    final class Label: NSTextField {
+        var identity: UUID?
+        var dismiss: DismissAction?
+    }
     let name: String
-    let appeared: (String, UUID, DismissAction) -> Void
     @State private var identity = UUID()
     @Environment(\.dismiss) private var dismiss
 
-    var body: some View {
-        Text(verbatim: name).onAppear { appeared(name, identity, dismiss) }
+    func makeNSView(context: Context) -> Label { Label(labelWithString: name) }
+    func updateNSView(_ label: Label, context: Context) {
+        label.identity = identity
+        label.dismiss = dismiss
     }
 }
 
 @MainActor
 final class NavigationStackTests: XCTestCase {
     func testModelNavigationAndNativeDismissReturnToTheSameRoot() async throws {
-        var visible = "", identity: UUID?, dismiss: DismissAction?
         let probe = NativeViewRegistration(name: "PageProbe") { (name: String, _: @escaping @MainActor (Bool) -> Void) in
-            PageProbe(name: name) { visible = $0; identity = $1; dismiss = $2 }
+            PageProbe(name: name)
         }
         let runtime = try EffectSwiftUIRuntime(script: """
             const stack = __suCreate('navigationStack', ''), step = __suCreate('button', ''), count = __suCreate('label', '0');
@@ -47,27 +51,36 @@ final class NavigationStackTests: XCTestCase {
         window.contentViewController = NSHostingController(rootView: NodeView(node: stack))
         window.orderFront(nil)
         defer { window.close() }
-        func settle(_ page: String, line: UInt = #line) async throws {
-            let deadline = ContinuousClock.now + .seconds(3)
-            while visible != page, ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(5)) }
-            XCTAssertEqual(visible, page, line: line)
+        func visible(_ view: NSView) -> PageProbe.Label? {
+            guard !view.isHidden, !view.visibleRect.isEmpty else { return nil }
+            if let label = view as? PageProbe.Label { return label }
+            for child in view.subviews { if let label = visible(child) { return label } }
+            return nil
         }
-        try await settle("Root")
-        let rootIdentity = try XCTUnwrap(identity)
-        step.press(); try await settle("Detail")
+        func settle(_ page: String, line: UInt = #line) async throws -> PageProbe.Label {
+            let content = try XCTUnwrap(window.contentView)
+            let deadline = ContinuousClock.now + .seconds(3)
+            while visible(content)?.stringValue != page, ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(5)) }
+            let label = try XCTUnwrap(visible(content), line: line)
+            XCTAssertEqual(label.stringValue, page, line: line)
+            return label
+        }
+        let root = try await settle("Root")
+        let rootIdentity = try XCTUnwrap(root.identity)
+        step.press(); _ = try await settle("Detail")
         // Only the binding proposal is observable. These are not simulated gestures.
         stack.requestBack(from: ["detail"], to: ["detail"])
         stack.requestBack(from: ["old"], to: [])
         XCTAssertEqual(stack.navigationPath, ["detail"])
-        step.press(); try await settle("Root")
-        XCTAssertEqual(identity, rootIdentity)
+        step.press(); let popped = try await settle("Root")
+        XCTAssertEqual(popped.identity, rootIdentity)
         XCTAssertEqual(count.text, "0")
-        step.press(); try await settle("Detail")
-        let detailDismiss = try XCTUnwrap(dismiss)
-        detailDismiss(); try await settle("Root")
+        step.press(); let detail = try await settle("Detail")
+        let detailDismiss = try XCTUnwrap(detail.dismiss)
+        detailDismiss(); let dismissed = try await settle("Root")
         XCTAssertEqual(count.text, "1")
         XCTAssertEqual(stack.navigationPath, [])
-        XCTAssertEqual(identity, rootIdentity)
+        XCTAssertEqual(dismissed.identity, rootIdentity)
     }
 }
 #endif

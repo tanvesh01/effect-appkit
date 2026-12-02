@@ -291,21 +291,8 @@ struct NodeView: View {
                 #endif
         case "textEditor":
             MultilineEditor(node: node)
-        case "textField":
-            let field = TextField(node.controlLabel, text: fieldText, prompt: Text(verbatim: node.controlLabel))
-                .submitLabel(node.submitLabel.native)
-                .onSubmit { node.submitText(node.text) }
-                .nodeLabel(node.fieldAccessibilityLabel)
-                .modifier(NodeFocus(node: node))
-            switch node.textFieldStyle {
-            case .plain: field.textFieldStyle(.plain)
-            case .roundedBorder: field.textFieldStyle(.roundedBorder)
-            case nil: field
-            }
-        case "secureField":
-            SecureField(node.controlLabel, text: fieldText, prompt: Text(verbatim: node.controlLabel))
-                .onSubmit { node.submitText(node.text) }
-                .modifier(NodeFocus(node: node))
+        case "textField", "secureField":
+            SingleLineField(node: node)
         case "label":
             let text = node.labelModifiers.apply(to: label).nodeHint(node.hintText)
                 .accessibilityAddTraits(node.accessibilityHeading ? .isHeader : [])
@@ -448,12 +435,6 @@ struct NodeView: View {
         return image.resizable(capInsets: resizing.capInsets, resizingMode: resizing.mode)
     }
 
-    private var fieldText: Binding<String> {
-        Binding(get: { node.text }, set: { value in
-            if !node.text.utf8.elementsEqual(value.utf8) { node.editText(value) }
-        })
-    }
-
     private var label: Text {
         var text = Text(verbatim: node.text)
         if let size = node.fontSize { text = text.font(.system(size: size)) }
@@ -585,6 +566,51 @@ private struct NodeNavigationStack: View {
     }
 }
 
+private struct SingleLineField: View {
+    let node: NativeNode
+    // SwiftUI may write the same edit twice. Compare with the editor's draft, not
+    // node.text: the model can reject the first write before the second arrives.
+    @State private var draft: String
+    @State private var editRevision: UInt = 0
+
+    init(node: NativeNode) {
+        self.node = node
+        _draft = State(initialValue: node.text)
+    }
+
+    var body: some View {
+        input.modifier(NodeFocus(node: node))
+            .onSubmit { node.submitText(node.text) }
+            .onChange(of: editRevision) { reconcile() }
+            .onChange(of: Array(node.text.utf8)) { reconcile() }
+    }
+
+    private func reconcile() {
+        if !draft.utf8.elementsEqual(node.text.utf8) { draft = node.text }
+    }
+
+    @ViewBuilder private var input: some View {
+        let text = Binding(get: { draft }, set: { value in
+            guard !draft.utf8.elementsEqual(value.utf8) else { return }
+            draft = value
+            editRevision &+= 1
+            node.editText(value)
+        })
+        if node.kind == "secureField" {
+            SecureField(node.controlLabel, text: text)
+        } else {
+            let field = TextField(node.controlLabel, text: text, prompt: Text(verbatim: node.controlLabel))
+                .submitLabel(node.submitLabel.native)
+                .nodeLabel(node.fieldAccessibilityLabel)
+            switch node.textFieldStyle {
+            case .plain: field.textFieldStyle(.plain)
+            case .roundedBorder: field.textFieldStyle(.roundedBorder)
+            case nil: field
+            }
+        }
+    }
+}
+
 private extension SubmitLabelNodeValue {
     var native: SubmitLabel {
         switch self {
@@ -711,15 +737,26 @@ private struct NodeTint: ViewModifier {
 @MainActor
 private struct NodeFocus: ViewModifier {
     let node: NativeNode
+    @Environment(\.isEnabled) private var enabled
     @FocusState private var focused: Bool
+    @State private var acquiring = false
 
     func body(content: Content) -> some View {
         content.focused($focused)
             .onAppear { apply() }
             .onChange(of: node.focusRevision) { apply() }
+            .onChange(of: focused) { _, hasFocus in
+                guard hasFocus, acquiring else { return }
+                acquiring = false
+                // The field editor can move before SwiftUI reports the new focus.
+                if !node.wantsFocus { focused = false }
+            }
     }
 
     private func apply() {
-        node.applyFocusRequest { if focused != $0 { focused = $0 } }
+        node.applyFocusRequest { requested in
+            if requested { acquiring = enabled && !focused }
+            if focused != requested { focused = requested }
+        }
     }
 }
