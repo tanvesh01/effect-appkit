@@ -31,7 +31,7 @@ final class GaugeTests: XCTestCase {
     /// GaugeStyleConfiguration.value is the fraction SwiftUI computes from value and bounds. The probe style reports
     /// it and draws only configuration.label, so the node's gauge and a stock Gauge(value:in:label:) with the same
     /// verbatim Text must agree on the fraction and render the same label pixels at every step.
-    func testFractionAndLabelMatchStockGaugeAcrossWritesWithoutRemounting() throws {
+    func testFractionAndLabelMatchStockGaugeAcrossWritesWithoutRemounting() async throws {
         final class Probe { var fraction: Double? }
         struct ProbeStyle: GaugeStyle {
             let probe: Probe
@@ -63,7 +63,7 @@ final class GaugeTests: XCTestCase {
         let live = Probe()
         let renderer = ImageRenderer(content: NodeView(node: gauge).gaugeStyle(ProbeStyle(probe: live)))
         for (step, state) in expected.enumerated() {
-            if step > 0 { next.press() }
+            if step > 0 { await redraw(renderer) { next.press() } }
             XCTAssertEqual(gauge.gaugeValue, state.value, "step \(step)")
             XCTAssertEqual(gauge.gaugeBounds, state.bounds, "step \(step)")
             XCTAssertEqual(gauge.text, state.title, "step \(step)")
@@ -103,7 +103,7 @@ final class GaugeTests: XCTestCase {
     /// GaugeStyleConfiguration reports each label slot as optional. The probe draws the label, current-value, minimum and
     /// maximum slots and records which are present, so for each label set the node's gauge and a stock Gauge with the
     /// same Apple overload and verbatim Text must agree on presence and pixels, across writes to one node.
-    func testLabelSlotsMatchStockGaugeOverloadsAcrossWrites() throws {
+    func testLabelSlotsMatchStockGaugeOverloadsAcrossWrites() async throws {
         final class Probe { var slots: [Bool]? }
         struct ProbeStyle: GaugeStyle {
             let probe: Probe
@@ -158,7 +158,7 @@ final class GaugeTests: XCTestCase {
         let renderer = ImageRenderer(content: NodeView(node: gauge).gaugeStyle(ProbeStyle(probe: live)))
         var images: [[UInt8]] = []
         for (step, state) in expected.enumerated() {
-            if step > 0 { next.press() }
+            if step > 0 { await redraw(renderer) { next.press() } }
             XCTAssertEqual(gauge.gaugeCurrentValueLabel, state.current, "step \(step)")
             XCTAssertEqual(gauge.gaugeBoundsLabels, state.bounds.map { GaugeBoundsLabels(minimum: $0.0, maximum: $0.1) }, "step \(step)")
             let reference = Probe()
@@ -191,6 +191,14 @@ final class GaugeTests: XCTestCase {
             try rgba(try XCTUnwrap(ImageRenderer(content: NodeView(node: node).frame(width: 200, height: 80)).cgImage))
         }
         XCTAssertEqual(try render(live), try render(drawing))
+    }
+
+    private func redraw<V>(_ renderer: ImageRenderer<V>, after write: () -> Void) async {
+        let invalidated = expectation(description: "Gauge snapshot invalidated after model write")
+        let observation = renderer.objectWillChange.prefix(1).sink { invalidated.fulfill() }
+        write()
+        await fulfillment(of: [invalidated], timeout: 2)
+        observation.cancel()
     }
 
     /// Premultiplied sRGB RGBA of every pixel, row by row from the top.

@@ -94,7 +94,10 @@ final class ButtonRoleTests: XCTestCase {
         let probe = Probe()
         let window = host(NodeView(node: live).buttonStyle(RoleProbe(probe: probe)))
         defer { window.close() }
-        try await settle { probe.trigger != nil }
+        try await settle {
+            window.contentView?.layoutSubtreeIfNeeded()
+            return probe.trigger != nil && window.contentView.flatMap(field) != nil
+        }
         XCTAssertNil(probe.role)
         let control = try XCTUnwrap(field(try XCTUnwrap(window.contentView)))
         XCTAssertTrue(window.makeFirstResponder(control))
