@@ -1,0 +1,456 @@
+---
+title: Built-in binding reference
+description: Look up the props and events on each Effect SwiftUI builder.
+---
+
+Use `.prop(name, value)` to supply a property and `.on(name, handler)` to handle an event. The event type below is the payload sent to the handler. `undefined` as an event payload means no value is sent.
+
+These builders target macOS 14+ and iOS 17+. Dynamic table columns need macOS 14.4+ or iOS 17.4+. See [Controls and custom views](../guides/swiftui-controls.mdx) for native behavior, style options, and restrictions.
+
+## h.alert
+
+| Binding | Name | Value or payload |
+| --- | --- | --- |
+| Prop | `isPresented` | `boolean \| undefined` |
+| Prop | `message` | `string \| undefined` |
+| Prop | `title` | `string \| undefined` |
+| Event | `dismissed` | `undefined` |
+
+## h.assetImage
+
+| Binding | Name | Value or payload |
+| --- | --- | --- |
+| Prop | `accessibilityIdentifier` | `string` |
+| Prop | `name` | `string \| undefined` |
+| Prop | `resizable` | `ImageResizable \| undefined` |
+| Prop | `style` | `style object \| undefined` |
+
+## h.button
+
+| Binding | Name | Value or payload |
+| --- | --- | --- |
+| Prop | `accessibilityAction` | `string \| undefined` |
+| Prop | `accessibilityHint` | `string \| undefined` |
+| Prop | `accessibilityIdentifier` | `string` |
+| Prop | `accessibilityLabel` | `string \| undefined` |
+| Prop | `allowsTightening` | `boolean \| undefined` |
+| Prop | `bold` | `boolean \| undefined` |
+| Prop | `disabled` | `boolean \| undefined` |
+| Prop | `focused` | `boolean` |
+| Prop | `fontWeight` | `"black" \| "bold" \| "heavy" \| "light" \| "medium" \| "regular" \| "semibold" \| "thin" \| "ultraLight" \| undefined` |
+| Prop | `italic` | `boolean \| undefined` |
+| Prop | `keyboardShortcut` | `KeyboardShortcut` |
+| Prop | `lineSpacing` | `number \| undefined` |
+| Prop | `minimumScaleFactor` | `number \| undefined` |
+| Prop | `monospaced` | `boolean \| undefined` |
+| Prop | `multilineTextAlignment` | `"center" \| "leading" \| "trailing" \| undefined` |
+| Prop | `role` | `"cancel" \| "destructive" \| undefined` |
+| Prop | `style` | `style object \| undefined` |
+| Prop | `textCase` | `"lowercase" \| "uppercase" \| undefined` |
+| Prop | `title` | `string` |
+| Prop | `truncationMode` | `"head" \| "middle" \| "tail" \| undefined` |
+| Event | `accessibilityAction` | `string` |
+| Event | `press` | `undefined` |
+
+## h.capsule
+
+| Binding | Name | Value or payload |
+| --- | --- | --- |
+| Prop | `accessibilityIdentifier` | `string` |
+| Prop | `cornerStyle` | `"circular" \| "continuous" \| undefined` |
+| Prop | `fill` | `StyleColor \| undefined` |
+| Prop | `stroke` | `{ color: StyleColor; lineWidth: number; } \| undefined` |
+| Prop | `style` | `style object \| undefined` |
+
+## h.checkbox
+
+| Binding | Name | Value or payload |
+| --- | --- | --- |
+| Prop | `accessibilityAction` | `string \| undefined` |
+| Prop | `accessibilityHint` | `string \| undefined` |
+| Prop | `accessibilityIdentifier` | `string` |
+| Prop | `accessibilityLabel` | `string \| undefined` |
+| Prop | `allowsTightening` | `boolean \| undefined` |
+| Prop | `bold` | `boolean \| undefined` |
+| Prop | `checked` | `boolean` |
+| Prop | `disabled` | `boolean \| undefined` |
+| Prop | `focused` | `boolean` |
+| Prop | `fontWeight` | `"black" \| "bold" \| "heavy" \| "light" \| "medium" \| "regular" \| "semibold" \| "thin" \| "ultraLight" \| undefined` |
+| Prop | `italic` | `boolean \| undefined` |
+| Prop | `keyboardShortcut` | `KeyboardShortcut` |
+| Prop | `lineSpacing` | `number \| undefined` |
+| Prop | `minimumScaleFactor` | `number \| undefined` |
+| Prop | `monospaced` | `boolean \| undefined` |
+| Prop | `multilineTextAlignment` | `"center" \| "leading" \| "trailing" \| undefined` |
+| Prop | `style` | `style object \| undefined` |
+| Prop | `textCase` | `"lowercase" \| "uppercase" \| undefined` |
+| Prop | `title` | `string` |
+| Prop | `truncationMode` | `"head" \| "middle" \| "tail" \| undefined` |
+| Event | `accessibilityAction` | `string` |
+| Event | `change` | `boolean` |
+
+## h.circle
+
+| Binding | Name | Value or payload |
+| --- | --- | --- |
+| Prop | `accessibilityIdentifier` | `string` |
+| Prop | `fill` | `StyleColor \| undefined` |
+| Prop | `stroke` | `{ color: StyleColor; lineWidth: number; } \| undefined` |
+| Prop | `style` | `style object \| undefined` |
+
+## h.confirmationDialog
+
+| Binding | Name | Value or payload |
+| --- | --- | --- |
+| Prop | `isPresented` | `boolean \| undefined` |
+| Prop | `message` | `string \| undefined` |
+| Prop | `title` | `string \| undefined` |
+| Event | `dismissed` | `undefined` |
+
+## h.disclosureGroup
+
+| Binding | Name | Value or payload |
+| --- | --- | --- |
+| Prop | `accessibilityIdentifier` | `string` |
+| Prop | `disabled` | `boolean \| undefined` |
+| Prop | `isExpanded` | `boolean \| undefined` |
+| Prop | `style` | `style object \| undefined` |
+| Prop | `title` | `string` |
+| Event | `change` | `boolean` |
+
+## h.divider
+
+| Binding | Name | Value or payload |
+| --- | --- | --- |
+| Prop | `accessibilityIdentifier` | `string` |
+| Prop | `style` | `style object \| undefined` |
+
+## h.ellipse
+
+| Binding | Name | Value or payload |
+| --- | --- | --- |
+| Prop | `accessibilityIdentifier` | `string` |
+| Prop | `fill` | `StyleColor \| undefined` |
+| Prop | `stroke` | `{ color: StyleColor; lineWidth: number; } \| undefined` |
+| Prop | `style` | `style object \| undefined` |
+
+## h.form
+
+| Binding | Name | Value or payload |
+| --- | --- | --- |
+| Prop | `accessibilityIdentifier` | `string` |
+| Prop | `disabled` | `boolean \| undefined` |
+| Prop | `style` | `style object \| undefined` |
+
+## h.gauge
+
+| Binding | Name | Value or payload |
+| --- | --- | --- |
+| Prop | `accessibilityHint` | `string \| undefined` |
+| Prop | `accessibilityIdentifier` | `string` |
+| Prop | `bounds` | `GaugeBounds \| undefined` |
+| Prop | `boundsLabels` | `GaugeBoundsLabels \| undefined` |
+| Prop | `currentValueLabel` | `string \| undefined` |
+| Prop | `style` | `style object \| undefined` |
+| Prop | `title` | `string` |
+| Prop | `value` | `number` |
+
+## h.grid
+
+| Binding | Name | Value or payload |
+| --- | --- | --- |
+| Prop | `accessibilityIdentifier` | `string` |
+| Prop | `style` | `style object \| undefined` |
+
+## h.gridRow
+
+No properties or events.
+
+## h.groupBox
+
+| Binding | Name | Value or payload |
+| --- | --- | --- |
+| Prop | `accessibilityIdentifier` | `string` |
+| Prop | `disabled` | `boolean \| undefined` |
+| Prop | `style` | `style object \| undefined` |
+| Prop | `title` | `string` |
+
+## h.label
+
+| Binding | Name | Value or payload |
+| --- | --- | --- |
+| Prop | `accessibilityHeading` | `boolean \| undefined` |
+| Prop | `accessibilityHint` | `string \| undefined` |
+| Prop | `accessibilityIdentifier` | `string` |
+| Prop | `allowsTightening` | `boolean \| undefined` |
+| Prop | `bold` | `boolean \| undefined` |
+| Prop | `fontSize` | `number \| undefined` |
+| Prop | `fontWeight` | `"black" \| "bold" \| "heavy" \| "light" \| "medium" \| "regular" \| "semibold" \| "thin" \| "ultraLight" \| undefined` |
+| Prop | `italic` | `boolean \| undefined` |
+| Prop | `lineLimit` | `number \| null \| undefined` |
+| Prop | `lineSpacing` | `number \| undefined` |
+| Prop | `minimumScaleFactor` | `number \| undefined` |
+| Prop | `monospaced` | `boolean \| undefined` |
+| Prop | `multilineTextAlignment` | `"center" \| "leading" \| "trailing" \| undefined` |
+| Prop | `scrollAnchor` | `string \| undefined` |
+| Prop | `style` | `style object \| undefined` |
+| Prop | `textCase` | `"lowercase" \| "uppercase" \| undefined` |
+| Prop | `textSelectable` | `boolean \| undefined` |
+| Prop | `truncationMode` | `"head" \| "middle" \| "tail" \| undefined` |
+| Prop | `value` | `string` |
+
+## h.labeledContent
+
+| Binding | Name | Value or payload |
+| --- | --- | --- |
+| Prop | `accessibilityIdentifier` | `string` |
+| Prop | `labelsHidden` | `boolean \| undefined` |
+| Prop | `style` | `style object \| undefined` |
+| Prop | `title` | `string` |
+| Prop | `value` | `string \| undefined` |
+
+## h.list
+
+| Binding | Name | Value or payload |
+| --- | --- | --- |
+| Prop | `accessibilityIdentifier` | `string` |
+| Prop | `disabled` | `boolean \| undefined` |
+| Prop | `style` | `style object \| undefined` |
+
+## h.navigationStack
+
+| Binding | Name | Value or payload |
+| --- | --- | --- |
+| Prop | `accessibilityIdentifier` | `string` |
+| Prop | `path` | `readonly string[] \| undefined` |
+| Prop | `style` | `style object \| undefined` |
+| Event | `back` | `readonly string[]` |
+
+## h.popover
+
+| Binding | Name | Value or payload |
+| --- | --- | --- |
+| Prop | `isPresented` | `boolean \| undefined` |
+| Event | `dismissed` | `undefined` |
+
+## h.progress
+
+| Binding | Name | Value or payload |
+| --- | --- | --- |
+| Prop | `accessibilityHint` | `string \| undefined` |
+| Prop | `accessibilityIdentifier` | `string` |
+| Prop | `style` | `style object \| undefined` |
+| Prop | `title` | `string` |
+| Prop | `total` | `number` |
+| Prop | `value` | `number \| undefined` |
+
+## h.rectangle
+
+| Binding | Name | Value or payload |
+| --- | --- | --- |
+| Prop | `accessibilityIdentifier` | `string` |
+| Prop | `fill` | `StyleColor \| undefined` |
+| Prop | `stroke` | `{ color: StyleColor; lineWidth: number; } \| undefined` |
+| Prop | `style` | `style object \| undefined` |
+
+## h.roundedRectangle
+
+| Binding | Name | Value or payload |
+| --- | --- | --- |
+| Prop | `accessibilityIdentifier` | `string` |
+| Prop | `cornerRadius` | `number` |
+| Prop | `cornerSize` | `{ width: number; height: number; } \| undefined` |
+| Prop | `cornerStyle` | `"circular" \| "continuous" \| undefined` |
+| Prop | `fill` | `StyleColor \| undefined` |
+| Prop | `stroke` | `{ color: StyleColor; lineWidth: number; } \| undefined` |
+| Prop | `style` | `style object \| undefined` |
+
+## h.row
+
+| Binding | Name | Value or payload |
+| --- | --- | --- |
+| Prop | `accessibilityIdentifier` | `string` |
+| Prop | `disabled` | `boolean \| undefined` |
+| Prop | `relativeFrame` | `RelativeFrame \| undefined` |
+| Prop | `style` | `style object \| undefined` |
+
+## h.scroll
+
+| Binding | Name | Value or payload |
+| --- | --- | --- |
+| Prop | `accessibilityIdentifier` | `string` |
+| Prop | `axis` | `"horizontal" \| "vertical" \| undefined` |
+| Prop | `disabled` | `boolean \| undefined` |
+| Prop | `followBottom` | `boolean` |
+| Prop | `scrollTo` | `ScrollRequest \| undefined` |
+| Prop | `style` | `style object \| undefined` |
+
+## h.section
+
+| Binding | Name | Value or payload |
+| --- | --- | --- |
+| Prop | `title` | `string` |
+
+## h.sectionWithFooter
+
+| Binding | Name | Value or payload |
+| --- | --- | --- |
+| Prop | `footer` | `string` |
+| Prop | `title` | `string` |
+
+## h.secureField
+
+| Binding | Name | Value or payload |
+| --- | --- | --- |
+| Prop | `accessibilityIdentifier` | `string` |
+| Prop | `focused` | `boolean` |
+| Prop | `placeholder` | `string \| undefined` |
+| Prop | `style` | `style object \| undefined` |
+| Prop | `value` | `string \| undefined` |
+| Event | `change` | `string` |
+| Event | `submit` | `string` |
+
+## h.sheet
+
+| Binding | Name | Value or payload |
+| --- | --- | --- |
+| Prop | `isPresented` | `boolean \| undefined` |
+| Event | `dismissed` | `undefined` |
+
+## h.slider
+
+| Binding | Name | Value or payload |
+| --- | --- | --- |
+| Prop | `accessibilityAction` | `string \| undefined` |
+| Prop | `accessibilityHint` | `string \| undefined` |
+| Prop | `accessibilityIdentifier` | `string` |
+| Prop | `accessibilityLabel` | `string \| undefined` |
+| Prop | `disabled` | `boolean \| undefined` |
+| Prop | `focused` | `boolean` |
+| Prop | `style` | `style object \| undefined` |
+| Prop | `value` | `number` |
+| Event | `accessibilityAction` | `string` |
+| Event | `change` | `number` |
+
+## h.spacer
+
+| Binding | Name | Value or payload |
+| --- | --- | --- |
+| Prop | `accessibilityIdentifier` | `string` |
+| Prop | `style` | `style object \| undefined` |
+
+## h.stack
+
+| Binding | Name | Value or payload |
+| --- | --- | --- |
+| Prop | `accessibilityIdentifier` | `string` |
+| Prop | `disabled` | `boolean \| undefined` |
+| Prop | `relativeFrame` | `RelativeFrame \| undefined` |
+| Prop | `scrollAnchor` | `string \| undefined` |
+| Prop | `style` | `style object \| undefined` |
+
+## h.stepper
+
+| Binding | Name | Value or payload |
+| --- | --- | --- |
+| Prop | `accessibilityHint` | `string \| undefined` |
+| Prop | `accessibilityIdentifier` | `string` |
+| Prop | `disabled` | `boolean \| undefined` |
+| Prop | `range` | `StepperRange \| undefined` |
+| Prop | `step` | `number \| undefined` |
+| Prop | `style` | `style object \| undefined` |
+| Prop | `title` | `string` |
+| Prop | `value` | `number` |
+| Event | `change` | `number` |
+
+## h.symbolImage
+
+| Binding | Name | Value or payload |
+| --- | --- | --- |
+| Prop | `accessibilityHint` | `string \| undefined` |
+| Prop | `accessibilityIdentifier` | `string` |
+| Prop | `accessibilityLabel` | `string \| undefined` |
+| Prop | `foregroundStyles` | `SymbolForegroundStyles \| undefined` |
+| Prop | `resizable` | `ImageResizable \| undefined` |
+| Prop | `style` | `style object \| undefined` |
+| Prop | `symbolRenderingMode` | `"hierarchical" \| "monochrome" \| "multicolor" \| undefined` |
+| Prop | `systemName` | `string` |
+| Prop | `variableValue` | `number \| undefined` |
+
+## h.symbolLabel
+
+| Binding | Name | Value or payload |
+| --- | --- | --- |
+| Prop | `accessibilityHint` | `string \| undefined` |
+| Prop | `accessibilityIdentifier` | `string` |
+| Prop | `style` | `style object \| undefined` |
+| Prop | `systemImage` | `string` |
+| Prop | `title` | `string` |
+
+## h.tabView
+
+| Binding | Name | Value or payload |
+| --- | --- | --- |
+| Prop | `accessibilityIdentifier` | `string` |
+| Prop | `selection` | `string \| undefined` |
+| Prop | `style` | `style object \| undefined` |
+| Prop | `tabs` | `readonly { readonly id: string; readonly title: string; }[] \| undefined` |
+| Event | `select` | `string` |
+
+## h.table
+
+| Binding | Name | Value or payload |
+| --- | --- | --- |
+| Prop | `accessibilityIdentifier` | `string` |
+| Prop | `columns` | `readonly TableColumn<string>[] \| undefined` |
+| Prop | `rows` | `readonly TableRow<string>[] \| undefined` |
+| Prop | `selection` | `string \| undefined` |
+| Prop | `sort` | `TableSort<string> \| undefined` |
+| Prop | `style` | `style object \| undefined` |
+| Event | `select` | `string \| null` |
+| Event | `sort` | `TableSort<string>` |
+
+## h.textEditor
+
+| Binding | Name | Value or payload |
+| --- | --- | --- |
+| Prop | `accessibilityIdentifier` | `string` |
+| Prop | `accessibilityLabel` | `string \| undefined` |
+| Prop | `disabled` | `boolean \| undefined` |
+| Prop | `focused` | `boolean` |
+| Prop | `style` | `style object \| undefined` |
+| Prop | `value` | `string` |
+| Event | `change` | `string` |
+| Event | `submit` | `string` |
+
+## h.textField
+
+| Binding | Name | Value or payload |
+| --- | --- | --- |
+| Prop | `accessibilityIdentifier` | `string` |
+| Prop | `accessibilityLabel` | `string \| undefined` |
+| Prop | `focused` | `boolean` |
+| Prop | `placeholder` | `string \| undefined` |
+| Prop | `style` | `style object \| undefined` |
+| Prop | `submitLabel` | `"continue" \| "done" \| "go" \| "join" \| "next" \| "return" \| "route" \| "search" \| "send" \| undefined` |
+| Prop | `textFieldStyle` | `"plain" \| "roundedBorder" \| undefined` |
+| Prop | `value` | `string \| undefined` |
+| Event | `change` | `string` |
+| Event | `submit` | `string` |
+
+## h.untitledGroupBox
+
+| Binding | Name | Value or payload |
+| --- | --- | --- |
+| Prop | `accessibilityIdentifier` | `string` |
+| Prop | `disabled` | `boolean \| undefined` |
+| Prop | `style` | `style object \| undefined` |
+
+## h.zStack
+
+| Binding | Name | Value or payload |
+| --- | --- | --- |
+| Prop | `accessibilityIdentifier` | `string` |
+| Prop | `disabled` | `boolean \| undefined` |
+| Prop | `ignoresSafeArea` | `"all" \| "bottom" \| "horizontal" \| "leading" \| "top" \| "trailing" \| "vertical" \| undefined` |
+| Prop | `style` | `style object \| undefined` |

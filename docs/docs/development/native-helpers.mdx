@@ -1,0 +1,39 @@
+---
+title: Native helpers
+description: Give custom artwork native semantics, copy text, or configure a Mac window.
+---
+
+These imports ship with the library. They do not require an app-specific Swift registration.
+
+## Draw a mark and give it a label
+
+`VectorDrawing` draws decorative layers in a unit square. Wrap the drawing in `SemanticGroup` when it conveys information that a screen reader should announce:
+
+```ts
+import { SemanticGroup, VectorDrawing } from "effect-swiftui/drawing";
+
+const available = SemanticGroup({ label: "Available" }).children(
+  VectorDrawing({
+    size: 16,
+    phase: 0,
+    layers: [{ shape: "ellipse", radius: 0.4, color: "accent" }],
+  }),
+);
+```
+
+The same module exports four containers for Effect-owned children:
+
+| Helper                                     | When to use it                                                                                             |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| `ActionLabel({ label }, handler)`          | Use artwork or multiple children as a button label. Activation sends `true`.                               |
+| `ToggleLabel({ label, checked }, handler)` | Present a custom checkbox. The handler receives the proposed boolean; render the accepted `checked` value. |
+| `AdaptiveLabelRow({ spacing })`            | Place children on a text baseline; stack them vertically at accessibility text sizes.                      |
+| `StrikeLabel({ active })`                  | Strike through child text while `active` is true.                                                          |
+
+## Copy text from a command
+
+Import `copyText` from `effect-swiftui`. Run `copyText(text)` in a command, not in `view`. The Effect returns a boolean indicating whether the host reported success. It cannot read the clipboard.
+
+## Configure a macOS window before mounting
+
+Use the `WindowConfiguration` type from `effect-swiftui/window` to describe a window's `id`, `title`, `width`, and `height`. You can also set `minWidth`, `minHeight`, `material`, or `appearanceMenu`. Bundle the configuration as JSON. The Mac host reads it with `EffectWindowConfiguration(contentsOf:)` and supplies it to `EffectWindow`. This is startup configuration, not a way to resize a mounted window from `view`.

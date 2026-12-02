@@ -26,7 +26,8 @@
           { "group": "Components", "icon": "blocks", "pages": ["docs/components/text", "docs/components/input", "docs/components/collections", "docs/guides/swiftui-controls"] },
           { "group": "User interface", "icon": "layers", "pages": ["docs/interface/layout", "docs/interface/keyboard"] },
           { "group": "Navigation", "icon": "map", "pages": ["docs/navigation/screens", "docs/navigation/presentations"] },
-          { "group": "App development", "icon": "wrench", "pages": ["docs/development/networking", "docs/guides/swiftui-devtools", "docs/distribute"] },
+          { "group": "App development", "icon": "wrench", "pages": ["docs/development/networking", "docs/development/native-helpers", "docs/guides/swiftui-devtools", "docs/distribute"] },
+          { "group": "API reference", "icon": "library", "pages": ["docs/components/bindings"] },
           { "group": "Examples", "icon": "app-window", "pages": [
             { "group": "Travel Notebook", "icon": "map", "pages": ["docs/notebook/mac", "docs/notebook/iphone", "docs/notebook/widget"] }
           ] }
