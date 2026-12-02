@@ -90,7 +90,7 @@ final class SectionTests: XCTestCase {
                               styleMask: [.borderless], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.alphaValue = 0
-        let host = NSHostingView(rootView: NodeView(node: list))
+        let host = NSHostingView(rootView: NodeView(node: list).environment(\.accessibilityEnabled, true))
         window.contentView = host
         window.orderFront(nil)
         defer { window.close() }
@@ -100,23 +100,12 @@ final class SectionTests: XCTestCase {
             for child in view.subviews { if let table = findTable(in: child) { return table } }
             return nil
         }
-        func texts(in view: NSView) -> [String] {
-            var found: [String] = []
-            // SwiftUI Text is exposed as a static text element whose value is the string.
-            func visit(_ element: NSAccessibilityProtocol) {
-                if element.accessibilityRole() == .staticText,
-                   let value = element.accessibilityValue() as? String ?? element.accessibilityLabel() { found.append(value) }
-                for case let child as NSAccessibilityProtocol in element.accessibilityChildren() ?? [] { visit(child) }
-            }
-            visit(view)
-            return found
-        }
         func wait(_ ready: () -> Bool) async throws {
             let deadline = ContinuousClock.now + .seconds(2)
             while !ready(), ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(5)) }
         }
 
-        try await wait { findTable(in: host) != nil && mounts == 1 && texts(in: host).contains("Today") }
+        try await wait { findTable(in: host) != nil && mounts == 1 && window.axTexts.contains("Today") }
         let table = try XCTUnwrap(findTable(in: host))
         let rowCount = table.numberOfRows
         XCTAssertGreaterThanOrEqual(rowCount, 2)
@@ -126,8 +115,8 @@ final class SectionTests: XCTestCase {
         for title in ["Due today", "", "Later"] {
             next.press()
             XCTAssertEqual(section.text, title)
-            try await wait { let shown = texts(in: host); return !shown.contains(previous) && (title.isEmpty || shown.contains(title)) }
-            let shown = texts(in: host)
+            try await wait { let shown = window.axTexts; return !shown.contains(previous) && (title.isEmpty || shown.contains(title)) }
+            let shown = window.axTexts
             XCTAssertFalse(shown.contains(previous), title)
             if !title.isEmpty { XCTAssertTrue(shown.contains(title), title) }
             XCTAssertTrue(shown.contains("Alpha"), title)
@@ -170,7 +159,7 @@ final class SectionTests: XCTestCase {
                               styleMask: [.borderless], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.alphaValue = 0
-        let host = NSHostingView(rootView: NodeView(node: list))
+        let host = NSHostingView(rootView: NodeView(node: list).environment(\.accessibilityEnabled, true))
         window.contentView = host
         window.orderFront(nil)
         defer { window.close() }
@@ -180,26 +169,16 @@ final class SectionTests: XCTestCase {
             for child in view.subviews { if let table = findTable(in: child) { return table } }
             return nil
         }
-        func texts(in view: NSView) -> [String] {
-            var found: [String] = []
-            func visit(_ element: NSAccessibilityProtocol) {
-                if element.accessibilityRole() == .staticText,
-                   let value = element.accessibilityValue() as? String ?? element.accessibilityLabel() { found.append(value) }
-                for case let child as NSAccessibilityProtocol in element.accessibilityChildren() ?? [] { visit(child) }
-            }
-            visit(view)
-            return found
-        }
         func wait(_ ready: () -> Bool) async throws {
             let deadline = ContinuousClock.now + .seconds(2)
             while !ready(), ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(5)) }
         }
 
-        try await wait { findTable(in: host) != nil && mounts == 1 && texts(in: host).contains("2 items") }
+        try await wait { findTable(in: host) != nil && mounts == 1 && window.axTexts.contains("2 items") }
         let table = try XCTUnwrap(findTable(in: host))
         let rowCount = table.numberOfRows
         XCTAssertGreaterThanOrEqual(rowCount, 2)
-        XCTAssertTrue(texts(in: host).contains("Today"))
+        XCTAssertTrue(window.axTexts.contains("Today"))
 
         // Expected header and footer after each press, from the script's steps.
         let expected = [("Today", "2 open"), ("Due today", "2 open"), ("Due today", ""), ("Due today", "Nothing due"), ("", "Nothing due")]
@@ -209,8 +188,8 @@ final class SectionTests: XCTestCase {
             XCTAssertEqual(section.text, title)
             XCTAssertEqual(section.footerText, footer)
             let visible = [title, footer].filter { !$0.isEmpty }
-            try await wait { let shown = texts(in: host); return visible.allSatisfy(shown.contains) && !gone.contains(where: shown.contains) }
-            let shown = texts(in: host)
+            try await wait { let shown = window.axTexts; return visible.allSatisfy(shown.contains) && !gone.contains(where: shown.contains) }
+            let shown = window.axTexts
             for text in visible { XCTAssertTrue(shown.contains(text), "\(title)/\(footer): \(text)") }
             for text in gone { XCTAssertFalse(shown.contains(text), "\(title)/\(footer): \(text)") }
             XCTAssertTrue(shown.contains("Alpha"))

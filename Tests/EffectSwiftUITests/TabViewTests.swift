@@ -60,25 +60,22 @@ final class TabViewTests: XCTestCase {
         window.isReleasedWhenClosed = false
         window.alphaValue = 0
         let tabs = runtime.root.children[0], step = runtime.root.children[1], log = runtime.root.children[2]
-        window.contentViewController = NSHostingController(rootView: NodeView(node: tabs))
+        window.contentViewController = NSHostingController(rootView: NodeView(node: tabs).frame(width: 420, height: 280).environment(\.accessibilityEnabled, true))
         window.makeKeyAndOrderFront(nil)
         defer { window.close() }
-        func mapTab(_ element: NSAccessibilityProtocol) -> NSAccessibilityProtocol? {
-            if element.accessibilityLabel() == "Map tab" || element.accessibilityTitle() == "Map tab" { return element }
-            for case let child as NSAccessibilityProtocol in element.accessibilityChildren() ?? [] {
-                if let found = mapTab(child) { return found }
-            }
-            return nil
+        func mapTab() -> AnyObject? {
+            window.axElements.first { $0.accessibilityLabel?() == "Map tab" || $0.accessibilityTitle?() == "Map tab" }
         }
         func settle(_ condition: () -> Bool, line: UInt = #line) async throws {
             let deadline = ContinuousClock.now + .seconds(3)
             while !condition(), ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(5)) }
             XCTAssertTrue(condition(), line: line)
         }
-        try await settle { visible == "inbox" && mapTab(window) != nil }
+        try await settle { visible == "inbox" && mapTab() != nil }
         let inbox = try XCTUnwrap(token)
-        let control = try XCTUnwrap(mapTab(window))
-        XCTAssertTrue(control.accessibilityPerformPress())
+        let control = try XCTUnwrap(mapTab() as? NSObject)
+        XCTAssertTrue(control.accessibilityActionNames().contains(.press))
+        control.accessibilityPerformAction(.press)
         try await settle { visible == "map" && log.text == "map" }
         XCTAssertEqual(tabs.tabSelection, "map")
         step.press()

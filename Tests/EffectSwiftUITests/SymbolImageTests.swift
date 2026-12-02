@@ -274,7 +274,7 @@ final class SymbolImageTests: XCTestCase {
             const image = __suCreate('symbolImage', ''), next = __suCreate('button', 'Next');
             __suInsert(__suRoot, image, null); __suInsert(__suRoot, next, null);
             __suSet(image, 'systemName', 'star.fill');
-            const steps = [[['accessibilityLabel', 'Favorite'], ['accessibilityHint', 'Marked by you']],
+            const steps = [[['accessibilityLabel', 'Trip favorite'], ['accessibilityHint', 'Marked by you']],
               [['accessibilityLabel', ''], ['accessibilityHint', '']]];
             __suListen(next, () => { for (const [key, value] of steps.shift()) __suSet(image, key, value); });
             """)
@@ -285,26 +285,19 @@ final class SymbolImageTests: XCTestCase {
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 80, height: 80),
                               styleMask: [.borderless], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
-        let host = NSHostingView(rootView: NodeView(node: image))
+        let host = NSHostingView(rootView: NodeView(node: image).environment(\.accessibilityEnabled, true))
         window.contentView = host
         window.orderFront(nil)
         defer { window.close() }
 
-        func imageElement(_ element: NSAccessibilityProtocol) -> NSAccessibilityProtocol? {
-            if element.accessibilityRole() == .image { return element }
-            for case let child as NSAccessibilityProtocol in element.accessibilityChildren() ?? [] {
-                if let found = imageElement(child) { return found }
-            }
-            return nil
-        }
         func read() -> (label: String?, help: String?)? {
-            imageElement(host).map { ($0.accessibilityLabel(), $0.accessibilityHelp()) }
+            window.axElements.first { $0.accessibilityRole?() == .image }.map { ($0.accessibilityLabel?(), $0.accessibilityHelp?()) }
         }
         try await waitFor { read() != nil }
         let derived = read()?.label
-        XCTAssertNotEqual(derived, "Favorite")
+        XCTAssertNotEqual(derived, "Trip favorite")
         next.press()
-        try await waitFor { read()?.label == "Favorite" && read()?.help == "Marked by you" }
+        try await waitFor { read()?.label == "Trip favorite" && read()?.help == "Marked by you" }
         next.press()
         try await waitFor {
             guard let image = read() else { return false }

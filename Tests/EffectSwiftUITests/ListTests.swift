@@ -50,7 +50,7 @@ final class ListTests: XCTestCase {
                               styleMask: [.borderless], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.alphaValue = 0
-        let host = NSHostingView(rootView: NodeView(node: list))
+        let host = NSHostingView(rootView: NodeView(node: list).environment(\.accessibilityEnabled, true))
         window.contentView = host
         window.orderFront(nil)
         defer { window.close() }
@@ -59,17 +59,6 @@ final class ListTests: XCTestCase {
             if let table = view as? NSTableView { return table }
             for child in view.subviews { if let table = findTable(in: child) { return table } }
             return nil
-        }
-        func labels(in view: NSView) -> [String] {
-            var found: [String] = []
-            // SwiftUI Text is exposed as a static text element whose value is the string.
-            func visit(_ element: NSAccessibilityProtocol) {
-                if element.accessibilityRole() == .staticText,
-                   let value = element.accessibilityValue() as? String ?? element.accessibilityLabel() { found.append(value) }
-                for case let child as NSAccessibilityProtocol in element.accessibilityChildren() ?? [] { visit(child) }
-            }
-            visit(view)
-            return found
         }
 
         // Each step's displayed rows, derived from the script above.
@@ -80,12 +69,12 @@ final class ListTests: XCTestCase {
             XCTAssertEqual(list.children.map(\.text), titles, "step \(step)")
             let deadline = ContinuousClock.now + .seconds(2)
             while ContinuousClock.now < deadline {
-                if let table = findTable(in: host), table.numberOfRows == titles.count, labels(in: host) == titles { break }
+                if let table = findTable(in: host), table.numberOfRows == titles.count, window.axTexts == titles { break }
                 try await Task.sleep(for: .milliseconds(5))
             }
             let table = try XCTUnwrap(findTable(in: host), "step \(step)")
             XCTAssertEqual(table.numberOfRows, titles.count, "step \(step)")
-            XCTAssertEqual(labels(in: host), titles, "step \(step)")
+            XCTAssertEqual(window.axTexts, titles, "step \(step)")
             // Row changes update the same native list; they do not replace it.
             if let firstTable { XCTAssertTrue(table === firstTable, "step \(step)") } else { firstTable = table }
         }

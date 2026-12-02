@@ -66,32 +66,28 @@ final class StepperTests: XCTestCase {
                               styleMask: [.titled], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.alphaValue = 0
-        window.contentView = NSHostingView(rootView: NodeView(node: node))
+        window.contentView = NSHostingView(rootView: NodeView(node: node).environment(\.accessibilityEnabled, true))
         window.makeKeyAndOrderFront(nil)
         defer { window.close() }
-        func incrementor(_ element: NSAccessibilityProtocol) -> NSAccessibilityProtocol? {
-            if element.accessibilityRole() == .incrementor { return element }
-            for case let child as NSAccessibilityProtocol in element.accessibilityChildren() ?? [] {
-                if let found = incrementor(child) { return found }
-            }
-            return nil
+        func incrementor() -> AnyObject? {
+            window.axElements.first { $0.accessibilityRole?() == .incrementor }
         }
         func settle(_ done: () -> Bool) async throws {
             let deadline = ContinuousClock.now + .seconds(2)
             while !done(), ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(5)) }
         }
-        let host = try XCTUnwrap(window.contentView)
-        try await settle { incrementor(host) != nil }
-        let control = try XCTUnwrap(incrementor(host))
+        try await settle { incrementor() != nil }
+        let control = try XCTUnwrap(incrementor() as? NSObject)
         // 1 + 3 = 4 is accepted; 4 + 3 = 7 is rejected and restored to 4.
         for (step, proposed) in [(1, 4), (2, 7)] {
-            XCTAssertTrue(control.accessibilityPerformIncrement())
+            XCTAssertTrue(control.accessibilityActionNames().contains(.increment))
+            control.accessibilityPerformAction(.increment)
             let receipt = "\(step): proposed \(proposed)"
             try await settle { node.text == receipt && node.stepperValue == 4 }
             XCTAssertEqual(node.text, receipt)
             XCTAssertEqual(node.stepperValue, 4)
         }
-        XCTAssertTrue(incrementor(host) === control, "the same native stepper")
+        XCTAssertTrue(incrementor() === control, "the same native stepper")
     }
     #endif
 }
