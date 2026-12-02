@@ -27,4 +27,4 @@ Tap an unchecked booking, then **Completed**. The booking appears there when the
 
 ## What’s shared with the Mac?
 
-The [pocket component](https://github.com/tanvesh01/effect-swiftui/blob/main/examples/pocket/pocket.ts) maps a committed snapshot to task rows. The [Swift app](https://github.com/tanvesh01/effect-swiftui/blob/main/Apple/App/TravelNotebookApp.swift) registers those rows with `EffectSwiftUISurface` and uses the same `NotebookTaskRow` as the desktop reader. The bottom bar and phone layout stay local. The [widget](./widget.mdx) reuses the title and task label, not the interactive phone layout.
+The [pocket component](https://github.com/tanvesh01/effect-swiftui/blob/main/examples/pocket/pocket.ts) declares the page, bottom bar and selected section. Both apps use the same TypeScript task row and scoped trip subscription. A tap requests a write; the checkbox changes only when the server commits the edit. The Apple host saves committed snapshots for the [widget](./widget.mdx).

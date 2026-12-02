@@ -1,3 +1,4 @@
+import EffectSnapshotUI
 import NotebookSync
 import SwiftUI
 import WidgetKit
@@ -12,14 +13,8 @@ private struct StopEntry: TimelineEntry {
 }
 
 private struct StopProvider: TimelineProvider {
-    private static let example = TripSnapshot(title: "From Naples to the Alps", tasks: [
-        .init(id: "levanto", title: "Book a room in Levanto", done: true),
-        .init(id: "turin-train", title: "Choose the train to Turin", done: false),
-        .init(id: "hut", title: "Reserve a bunk near Courmayeur", done: false)
-    ])
-
     func placeholder(in context: Context) -> StopEntry {
-        StopEntry(date: .now, state: .ready(Self.example))
+        StopEntry(date: .now, state: TripWidgetViews.bundled.map { .ready($0.example) } ?? .unreadable)
     }
 
     func getSnapshot(in context: Context, completion: @escaping (StopEntry) -> Void) {
@@ -87,45 +82,27 @@ private struct StopProvider: TimelineProvider {
     }
 }
 
-private struct StopView: View {
-    let entry: StopEntry
-    @Environment(\.widgetFamily) private var family
-    @Environment(\.widgetRenderingMode) private var renderingMode
-
-    var body: some View {
-        Group {
-            switch entry.state {
-            case .ready(let snapshot):
-                TripCard(snapshot: snapshot, widgetFamily: family)
-            case .notStarted:
-                notice("No itinerary yet", "Open Travel Notebook to start.", symbol: "map")
-            case .unreadable:
-                notice("Can’t read itinerary", "Open Travel Notebook to check it.", symbol: "exclamationmark.triangle")
-            }
+private extension StopEntry {
+    func project(family: WidgetFamily, accessibility: Bool) -> BoundSnapshot? {
+        guard let views = TripWidgetViews.bundled else { return nil }
+        switch state {
+        case .ready(let snapshot):
+            return views.families.first { $0.id.family == family }?.project(snapshot, accessibility: accessibility)
+        case .notStarted: return BoundSnapshot(views.notStarted)
+        case .unreadable: return BoundSnapshot(views.unreadable)
         }
-        .tint(renderingMode == .fullColor ? Color.blue : Color.primary)
-        .containerBackground(.background, for: .widget)
-    }
-
-    private func notice(_ title: String, _ message: String, symbol: String) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Image(systemName: symbol).foregroundStyle(.tint).widgetAccentable().accessibilityHidden(true)
-            Text(verbatim: title).font(.headline)
-            Text(verbatim: message).font(.caption).foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
     }
 }
 
 @main
 struct NextStopWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: TripStore.widgetKind, provider: StopProvider()) { entry in
-            StopView(entry: entry)
+        let views = TripWidgetViews.bundled
+        return StaticConfiguration(kind: TripStore.widgetKind, provider: StopProvider()) { entry in
+            SnapshotWidgetView(tint: .blue, project: entry.project)
         }
-        .configurationDisplayName("Next Stop")
-        .description("See upcoming items on your Travel Notebook checklist.")
-        .supportedFamilies([.systemSmall, .systemMedium])
+        .configurationDisplayName(Text(verbatim: views?.displayName ?? TripStore.widgetKind))
+        .description(Text(verbatim: views?.description ?? ""))
+        .supportedFamilies(views?.families.map(\.id.family) ?? [.systemSmall])
     }
 }

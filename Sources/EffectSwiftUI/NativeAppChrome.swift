@@ -1,0 +1,100 @@
+import SwiftUI
+
+/// Stock native registrations for the TypeScript Picker, Menu, Toolbar and WindowCommands declarations.
+@MainActor enum NativeAppChrome {
+    static let registrations: [NativeViewRegistration] = [
+        NativeViewRegistration(name: "EffectSwiftUI.Picker", event: .string) { (props: ChromePicker, emit) in
+            let picker = Picker(props.title, selection: Binding(get: { props.selection }, set: { id in
+                if id != props.selection, props.items.contains(where: { $0.id == id && $0.disabled != true }) { emit(id) }
+            })) {
+                ForEach(props.items, id: \.id) { item in
+                    item.label.tag(item.id).disabled(item.disabled == true)
+                }
+            }
+            if props.adaptiveSegmented == true {
+                ViewThatFits(in: .horizontal) {
+                    picker.pickerStyle(.segmented).labelsHidden().fixedSize()
+                    picker.pickerStyle(.menu).labelsHidden().fixedSize()
+                }
+            } else { picker }
+        },
+        NativeViewRegistration(name: "EffectSwiftUI.Menu", event: .string) { (props: ChromeMenu, emit) in
+            if let symbol = props.systemImage {
+                Menu { actions(props.items, emit) } label: { Image(systemName: symbol).frame(width: 30, height: 30) }
+                    #if os(macOS)
+                    .menuStyle(.borderlessButton)
+                    #endif
+                    .menuIndicator(.hidden).fixedSize().accessibilityLabel(Text(verbatim: props.title)).help(props.title)
+            } else { Menu(props.title) { actions(props.items, emit) } }
+        },
+        NativeViewRegistration(name: "EffectSwiftUI.Toolbar", event: .string) { (props: ChromeToolbar, emit, children) in
+            let toolbar = content(children).toolbar {
+                ToolbarItemGroup(placement: props.navigation == true ? .navigation : .primaryAction) { actions(props.items, emit) }
+            }
+            if props.hiddenBackground == true {
+                #if os(macOS)
+                toolbar.toolbarBackground(.hidden, for: .windowToolbar)
+                #else
+                toolbar.toolbarBackground(.hidden, for: .navigationBar)
+                #endif
+            } else { toolbar }
+        },
+        NativeViewRegistration(name: "EffectSwiftUI.WindowCommands", event: .string) { (props: ChromeMenu, emit, children) in
+            #if os(macOS)
+            content(children).focusedSceneValue(\.effectCommands, FocusedActions(menu: props, emit: emit))
+            #else
+            VStack {
+                Menu(props.title) { actions(props.items, emit) }
+                content(children)
+            }
+            #endif
+        }
+    ]
+
+    private static func content(_ children: [AnyView]) -> some View {
+        VStack { ForEach(children.indices, id: \.self) { children[$0] } }
+    }
+
+    fileprivate static func actions(_ items: [ChromeItem], _ emit: @escaping @MainActor (String) -> Void) -> some View {
+        ForEach(items, id: \.id) { item in
+            if let checked = item.checked {
+                Toggle(isOn: Binding(get: { checked }, set: { if $0 != checked { emit(item.id) } })) { item.label }
+                    .disabled(item.disabled == true)
+            } else { Button { emit(item.id) } label: { item.label }.disabled(item.disabled == true) }
+        }
+    }
+}
+
+private extension ChromeItem {
+    @ViewBuilder var label: some View {
+        if let systemImage { Label(title, systemImage: systemImage) } else { Text(verbatim: title) }
+    }
+}
+
+#if os(macOS)
+private struct FocusedActions: FocusedValueKey {
+    typealias Value = Self
+    let menu: ChromeMenu
+    let emit: @MainActor (String) -> Void
+}
+
+private extension FocusedValues {
+    var effectCommands: FocusedActions? {
+        get { self[FocusedActions.self] }
+        set { self[FocusedActions.self] = newValue }
+    }
+}
+
+/// Add to a macOS scene's commands to show the active window's Effect actions under Window.
+public struct EffectWindowCommands: Commands {
+    @FocusedValue(\.effectCommands) private var actions
+    public init() {}
+    public var body: some Commands {
+        CommandGroup(after: .windowArrangement) {
+            if let actions {
+                Menu(actions.menu.title) { NativeAppChrome.actions(actions.menu.items, actions.emit) }
+            }
+        }
+    }
+}
+#endif

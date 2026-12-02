@@ -1,16 +1,50 @@
 export interface StyleWire {
-    alignment?:    StyleAlignment;
-    border?:       StyleBorder;
-    cornerRadius?: number;
-    fill?:         StyleColor;
-    foreground?:   StyleColor;
-    padding?:      number;
-    spacing?:      number;
-    textStyle?:    StyleText;
-    tint?:         StyleColor;
+    alignment?:      StyleAlignment;
+    aspectRatio?:    AspectRatio;
+    blur?:           StyleBlur;
+    border?:         StyleBorder;
+    brightness?:     number;
+    clipped?:        StyleClip;
+    contrast?:       number;
+    cornerRadius?:   number;
+    fill?:           StyleColor;
+    fixedSize?:      FixedSize;
+    foreground?:     StyleColor;
+    frameAlignment?: StyleAlignment;
+    grayscale?:      number;
+    height?:         number;
+    idealHeight?:    number;
+    idealWidth?:     number;
+    layoutPriority?: number;
+    maxHeight?:      FrameLimit;
+    maxWidth?:       FrameLimit;
+    minHeight?:      number;
+    minWidth?:       number;
+    opacity?:        number;
+    padding?:        Padding;
+    saturation?:     number;
+    spacing?:        number;
+    textStyle?:      StyleText;
+    tint?:           StyleColor;
+    width?:          number;
+    zIndex?:         number;
 }
 
-export type StyleAlignment = "leading" | "center" | "trailing" | "top" | "bottom";
+export type StyleAlignment = "topLeading" | "top" | "topTrailing" | "leading" | "center" | "trailing" | "bottomLeading" | "bottom" | "bottomTrailing";
+
+export type AspectRatio = StyleAspectRatio | StyleContentMode;
+
+export interface StyleAspectRatio {
+    contentMode: StyleContentMode;
+    ratio?:      number;
+}
+
+export type StyleContentMode = "fit" | "fill";
+
+export interface StyleBlur {
+    opaque?: boolean;
+    radius:  number;
+}
 
 export interface StyleBorder {
     color: StyleColor;
@@ -26,4 +60,28 @@ export interface StylePalette {
 
 export type StyleRole = "primary" | "secondary" | "accent";
 
-export type StyleText = "body" | "headline" | "subheadline" | "caption" | "title";
+export interface StyleClip {
+    antialiased?: boolean;
+}
+
+export type FixedSize = boolean | StyleFixedAxes;
+
+export interface StyleFixedAxes {
+    horizontal: boolean;
+    vertical:   boolean;
+}
+
+export type FrameLimit = number | FrameLimitEnum;
+
+export type FrameLimitEnum = "fill";
+
+export type Padding = StyleInsets | number;
+
+export interface StyleInsets {
+    bottom?:   number;
+    leading?:  number;
+    top?:      number;
+    trailing?: number;
+}
+
+export type StyleText = "largeTitle" | "title" | "title2" | "title3" | "headline" | "subheadline" | "body" | "callout" | "footnote" | "caption" | "caption2";

@@ -2,6 +2,8 @@
 
 Render Effect UI components in native macOS and iOS apps using SwiftUI. Use the `effect-swiftui` npm adapter with the `EffectSwiftUI` Swift package from [this repository](https://github.com/tanvesh01/effect-swiftui). See the [quickstart](https://tanvesh01.github.io/effect-swiftui/docs/quickstart) for installation.
 
+For the SwiftUI API inventory, run `bun run catalog:refresh`. See [catalog inputs, matching rules and coverage evidence](research/swiftui-catalog.md).
+
 ![Travel Notebook on macOS and in the iPhone simulator, with the Next Stop widget above the Mac app](docs/public/images/notebook-overview.webp)
 
 **Migrating from Effect AppKit?** The `effect-appkit` npm package and `EffectAppKit` Swift product are deprecated. Existing apps can use the [archived 0.2.x guides](https://tanvesh01.github.io/effect-swiftui/archive/appkit-0.2.x/) and [AppKit 0.2.1 release](https://github.com/tanvesh01/effect-swiftui/releases/tag/0.2.1). SwiftUI is a different renderer: its controls, native registration API and development tools are not drop-in replacements.

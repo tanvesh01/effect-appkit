@@ -1,0 +1,638 @@
+{
+  "/documentation/swiftui/button": {
+    "status": "partial",
+    "binding": "h.button takes a string title and emits press with no payload; it does not expose roles or arbitrary label views.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/windows.swift"
+  },
+  "/documentation/swiftui/capsule/init(style:)": {
+    "status": "partial",
+    "binding": "h.capsule accepts circular or continuous cornerStyle, or omits the argument to use the SDK default. It does not take child views.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/EffectSwiftUITests/ShapeTests.swift"
+  },
+  "/documentation/swiftui/circle/init()": {
+    "status": "partial",
+    "binding": "h.circle creates a Circle leaf on macOS and iOS.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/EffectSwiftUITests/ShapeTests.swift"
+  },
+  "/documentation/swiftui/divider": {
+    "status": "partial",
+    "binding": "h.divider inserts a native Divider as a leaf; the packed column fixture uses it in a vertical stack.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/compatibility/reading-column.ts"
+  },
+  "/documentation/swiftui/edgeinsets/init(top:leading:bottom:trailing:)": {
+    "status": "partial",
+    "binding": "The object form of style.padding constructs EdgeInsets with finite nonnegative points. Omitted edges are zero.",
+    "source": "Sources/EffectSwiftUI/NativeStyle.swift",
+    "test": "Tests/EffectSwiftUITests/StyleTests.swift"
+  },
+  "/documentation/swiftui/ellipse/init()": {
+    "status": "partial",
+    "binding": "h.ellipse creates an Ellipse leaf on macOS and iOS.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/EffectSwiftUITests/ShapeTests.swift"
+  },
+  "/documentation/swiftui/hstack": {
+    "status": "partial",
+    "binding": "h.row lays out Effect children horizontally. Its style accepts nonnegative spacing and top, center or bottom alignment; the compatibility test checks style encoding, not screen geometry.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/compatibility/style.test.ts"
+  },
+  "/documentation/swiftui/grid": {
+    "status": "partial",
+    "binding": "h.grid uses leading alignment and one spacing for both axes. Direct gridRow children share column widths. No spanning cells or custom alignment guides.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/compatibility/data-layout.ts"
+  },
+  "/documentation/swiftui/gridrow": {
+    "status": "partial",
+    "binding": "h.gridRow lays out one native GridRow with one cell per Effect child view. It requires a direct h.grid parent.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/compatibility/data-layout.ts"
+  },
+  "/documentation/swiftui/table": {
+    "status": "partial",
+    "binding": "h.table binds identified model rows, a single selected ID and a primary sort descriptor. The model supplies filtered and sorted rows. Dynamic columns need macOS 14.4 or iOS 17.4.",
+    "source": "Sources/EffectSwiftUI/DataTable.swift",
+    "test": "Tests/EffectSwiftUITests/DataTableTests.swift"
+  },
+  "/documentation/swiftui/tablecolumn": {
+    "status": "partial",
+    "binding": "A table column descriptor supplies a stable ID and string title. Cells display strings by column ID. Native header clicks propose a sort; the model chooses how to compare records.",
+    "source": "Sources/EffectSwiftUI/DataTable.swift",
+    "test": "Tests/EffectSwiftUITests/DataTableTests.swift"
+  },
+  "/documentation/swiftui/image/init(_:bundle:)": {
+    "status": "partial",
+    "binding": "h.assetImage supplies a named resource in Bundle.main. SwiftUI owns localization of its accessibility label. No custom bundle or file/URL binding.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/compatibility/asset-image.test.ts"
+  },
+  "/documentation/swiftui/image/init(systemname:)": {
+    "status": "partial",
+    "binding": "h.symbolImage forwards a systemName string to SwiftUI on macOS and iOS. Symbol availability depends on the running OS. Asset and custom images are separate declarations.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/compatibility/symbol-image.test.ts"
+  },
+  "/documentation/swiftui/image/init(systemname:variablevalue:)": {
+    "status": "partial",
+    "binding": "h.symbolImage accepts a finite variableValue from 0 through 1. Clearing it restores Image(systemName:). The OS determines which symbols support variable rendering.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/compatibility/symbol-image.test.ts"
+  },
+  "/documentation/swiftui/image/resizable(capinsets:resizingmode:)": {
+    "status": "partial",
+    "binding": "h.symbolImage and h.assetImage accept resizable with stretch or tile and optional nonnegative cap insets. An empty object selects zero insets and stretch; clearing restores the original image.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/EffectSwiftUITests/SymbolImageTests.swift"
+  },
+  "/documentation/swiftui/image/symbolrenderingmode(_:)": {
+    "status": "partial",
+    "binding": "h.symbolImage accepts monochrome, hierarchical and multicolor modes. Clearing the field removes the explicit mode. Two or three foregroundStyles request palette layers without an explicit mode.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/EffectSwiftUITests/SymbolImageTests.swift"
+  },
+  "/documentation/swiftui/gauge": {
+    "status": "partial",
+    "binding": "h.gauge displays a model-owned Double with verbatim title, optional current reading and paired endpoint text. No input event, custom styles or marked-value labels.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/compatibility/gauge.test.ts"
+  },
+  "/documentation/swiftui/gauge/init(value:in:label:)": {
+    "status": "partial",
+    "binding": "The value is a finite Double, bounds are strictly increasing and default to 0...1, and the label is verbatim Text rather than arbitrary content.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/EffectSwiftUITests/GaugeTests.swift"
+  },
+  "/documentation/swiftui/gauge/init(value:in:label:currentvaluelabel:)": {
+    "status": "partial",
+    "binding": "currentValueLabel supplies verbatim Text, including an explicitly empty string; undefined removes the slot. No custom label views.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/EffectSwiftUITests/GaugeTests.swift"
+  },
+  "/documentation/swiftui/gauge/init(value:in:label:currentvaluelabel:markedvaluelabels:)": {
+    "status": "notExposed",
+    "usr": "s:7SwiftUI5GaugeV5value2in5label17currentValueLabel06markedH6LabelsACyxq_AA9EmptyViewVq1_Gqd___SNyqd__GxyXEq_yXEq1_yXEtcAJRs0_SBRd__lufc",
+    "reason": "Apple documents markedValueLabels as: \"The method ignores this parameter.\" GaugeStyleConfiguration has no property that exposes marked-value labels to a style. Decided from the documented API, not from a runtime observation.",
+    "source": "https://developer.apple.com/documentation/swiftui/gauge/init(value:in:label:currentvaluelabel:markedvaluelabels:)"
+  },
+  "/documentation/swiftui/gauge/init(value:in:label:currentvaluelabel:minimumvaluelabel:maximumvaluelabel:)": {
+    "status": "partial",
+    "binding": "boundsLabels supplies both endpoint labels as verbatim Text. If currentValueLabel is absent the current reading uses EmptyView. No arbitrary label views.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/EffectSwiftUITests/GaugeTests.swift"
+  },
+  "/documentation/swiftui/gauge/init(value:in:label:currentvaluelabel:minimumvaluelabel:maximumvaluelabel:markedvaluelabels:)": {
+    "status": "notExposed",
+    "usr": "s:7SwiftUI5GaugeV5value2in5label17currentValueLabel07minimumhI007maximumhI006markedH6LabelsACyxq_q0_q1_Gqd___SNyqd__GxyXEq_yXEq0_yXEq0_yXEq1_yXEtcSBRd__lufc",
+    "reason": "Apple documents markedValueLabels as: \"The method ignores this parameter.\" GaugeStyleConfiguration has no property that exposes marked-value labels to a style. Decided from the documented API, not from a runtime observation.",
+    "source": "https://developer.apple.com/documentation/swiftui/gauge/init(value:in:label:currentvaluelabel:minimumvaluelabel:maximumvaluelabel:markedvaluelabels:)"
+  },
+  "/documentation/swiftui/form": {
+    "status": "partial",
+    "binding": "h.form accepts Effect-owned children, including titled sections with or without a footer. It does not expose a form style selector.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/compatibility/list.test.ts"
+  },
+  "/documentation/swiftui/form/init(content:)": {
+    "status": "partial",
+    "binding": "h.form uses Form(content:) with the renderer’s child views. SwiftUI chooses the layout from the environment.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/EffectSwiftUITests/FormTests.swift"
+  },
+  "/documentation/swiftui/disclosuregroup": {
+    "status": "partial",
+    "binding": "h.disclosureGroup uses a verbatim title, model-owned expansion and Effect-owned children. No custom label, style or internal expansion state.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/EffectSwiftUITests/DisclosureGroupTests.swift"
+  },
+  "/documentation/swiftui/disclosuregroup/init(_:isexpanded:content:)": {
+    "status": "partial",
+    "binding": "Only the StringProtocol overload (-3s5nf) with Binding<Bool>; not LocalizedStringKey or LocalizedStringResource.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/EffectSwiftUITests/DisclosureGroupTests.swift"
+  },
+  "/documentation/swiftui/groupbox": {
+    "status": "partial",
+    "binding": "h.groupBox groups Effect-owned children under a verbatim title; h.untitledGroupBox has no label. Custom label views are not exposed.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/compatibility/list.test.ts"
+  },
+  "/documentation/swiftui/groupbox/init(_:content:)": {
+    "status": "partial",
+    "binding": "StringProtocol title and child content (-24usz), not localized title overloads.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/EffectSwiftUITests/GroupBoxTests.swift"
+  },
+  "/documentation/swiftui/groupbox/init(content:)": {
+    "status": "partial",
+    "binding": "h.untitledGroupBox uses the content-only initializer with an EmptyView label and Effect-owned children.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/EffectSwiftUITests/GroupBoxTests.swift"
+  },
+  "/documentation/swiftui/securefield": {
+    "status": "partial",
+    "binding": "h.secureField masks entry and provides controlled string change and submit events. Visual history does not paint the value. Application model and message recording require separate redaction.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/compatibility/text-field.test.ts"
+  },
+  "/documentation/swiftui/securefield/init(_:text:prompt:)": {
+    "status": "partial",
+    "binding": "The StringProtocol overload (-40n4d) receives a String binding and a verbatim Text prompt, with the same string as its title.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/EffectSwiftUITests/TextFieldTests.swift"
+  },
+  "/documentation/swiftui/textfield": {
+    "status": "partial",
+    "binding": "h.textField edits one string on a single line and sends whole-string change events. No formatted values or selection binding.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/compatibility/text-field.test.ts"
+  },
+  "/documentation/swiftui/textfield/init(_:text:prompt:)": {
+    "status": "partial",
+    "binding": "The StringProtocol overload (-4kzyv) receives a String binding and a verbatim Text prompt. The same placeholder string sets the title and prompt.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/EffectSwiftUITests/TextFieldTests.swift"
+  },
+  "/documentation/swiftui/insettableshape/strokeborder(_:linewidth:antialiased:)": {
+    "status": "partial",
+    "binding": "style.border paints a rounded rectangle's inset stroke over a built-in using a color and nonnegative width. The caller cannot supply a shape or select antialiasing.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/EffectSwiftUITests/StyleTests.swift"
+  },
+  "/documentation/swiftui/labeledcontent": {
+    "status": "partial",
+    "binding": "h.labeledContent displays a verbatim title and string value. It does not accept custom label or content views.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/compatibility/labeled-content.test.ts"
+  },
+  "/documentation/swiftui/labeledcontent/init(_:value:)": {
+    "status": "partial",
+    "binding": "LabeledContent(_:value:) with two StringProtocol arguments; no LocalizedStringKey, LocalizedStringResource or format-style binding.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/EffectSwiftUITests/LabeledContentTests.swift"
+  },
+  "/documentation/swiftui/label": {
+    "status": "partial",
+    "binding": "h.symbolLabel displays a verbatim title and SF Symbol; h.label remains plain Text. Asset images and custom child views are not exposed.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/EffectSwiftUITests/SymbolLabelTests.swift"
+  },
+  "/documentation/swiftui/label/init(_:systemimage:)": {
+    "status": "partial",
+    "binding": "h.symbolLabel accepts a string title and systemImage name. Only the StringProtocol title overload is used.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/compatibility/symbol-label.test.ts"
+  },
+  "/documentation/swiftui/list/init(content:)": {
+    "status": "partial",
+    "binding": "h.list renders Effect-owned rows and titled sections without selection or data-source overloads.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/EffectSwiftUITests/ListTests.swift"
+  },
+  "/documentation/swiftui/navigationstack": {
+    "status": "partial",
+    "binding": "h.navigationStack maps a model path of distinct string IDs to keyed Effect pages. It reports native proposals to shorten that path. No NavigationLink, title or gesture-phase binding.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/EffectSwiftUITests/NavigationStackTests.swift"
+  },
+  "/documentation/swiftui/progressview": {
+    "status": "partial",
+    "binding": "h.progress is a read-only indicator with an optional title. An absent value selects indeterminate progress. Timers, Foundation Progress and custom label content are not exposed.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/compatibility/progress.test.ts"
+  },
+  "/documentation/swiftui/progressview/init(value:total:label:)": {
+    "status": "partial",
+    "binding": "h.progress uses an optional numeric value, a positive total (default 1) and an optional verbatim text title, not an arbitrary label view.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/EffectSwiftUITests/ProgressViewTests.swift"
+  },
+  "/documentation/swiftui/rectangle/init()": {
+    "status": "partial",
+    "binding": "h.rectangle creates a Rectangle leaf on macOS and iOS.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/EffectSwiftUITests/ShapeTests.swift"
+  },
+  "/documentation/swiftui/roundedrectangle/init(cornerradius:style:)": {
+    "status": "partial",
+    "binding": "h.roundedRectangle uses a finite nonnegative corner radius and optional corner style when cornerSize is absent.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/EffectSwiftUITests/ShapeTests.swift"
+  },
+  "/documentation/swiftui/roundedrectangle/init(cornersize:style:)": {
+    "status": "partial",
+    "binding": "cornerSize on h.roundedRectangle sets separate horizontal and vertical radii in finite nonnegative points. It takes precedence over cornerRadius until cleared.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/EffectSwiftUITests/ShapeTests.swift"
+  },
+  "/documentation/swiftui/scrollview": {
+    "status": "partial",
+    "binding": "h.scroll accepts a vertical (default) or horizontal axis and arranges children along that axis. Indicators and simultaneous axes are not configurable.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/EffectSwiftUITests/AdaptiveControlsTests.swift"
+  },
+  "/documentation/swiftui/scrollviewproxy/scrollto(_:anchor:)": {
+    "status": "partial",
+    "binding": "h.scroll.prop('followBottom', true) scrolls to the bottom when content grows while already at the bottom. It exposes neither a proxy nor arbitrary target IDs or anchors.",
+    "source": "Sources/EffectSwiftUI/VerticalScroll.swift",
+    "test": "Tests/EffectSwiftUITests/VerticalScrollTests.swift"
+  },
+  "/documentation/swiftui/section/init(_:content:)": {
+    "status": "partial",
+    "binding": "h.section uses only the StringProtocol title member (-3saon), with child rows and no footer. Its parent must be h.list or h.form. Localized and table-row overloads are not bound.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/EffectSwiftUITests/SectionTests.swift"
+  },
+  "/documentation/swiftui/section/init(content:header:footer:)": {
+    "status": "partial",
+    "binding": "h.sectionWithFooter is a direct child of h.list or h.form. Header and footer are always verbatim Text; arbitrary header and footer views are not exposed.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/EffectSwiftUITests/SectionTests.swift"
+  },
+  "/documentation/swiftui/button/init(role:action:label:)": {
+    "status": "partial",
+    "binding": "h.button takes a text title, a press event and a cancel or destructive role. Undefined removes the role. No custom label view.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/EffectSwiftUITests/ButtonRoleTests.swift"
+  },
+  "/documentation/swiftui/buttonrole/cancel": {
+    "status": "partial",
+    "binding": "h.button accepts the cancel role. No general ButtonRole value is exported to other controls.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUIRuntime.swift",
+    "test": "Tests/EffectSwiftUITests/ButtonRoleTests.swift"
+  },
+  "/documentation/swiftui/buttonrole/destructive": {
+    "status": "partial",
+    "binding": "h.button accepts the destructive role. No general ButtonRole value is exported to other controls.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUIRuntime.swift",
+    "test": "Tests/EffectSwiftUITests/ButtonRoleTests.swift"
+  },
+  "/documentation/swiftui/shape/fill(_:style:)": {
+    "status": "partial",
+    "binding": "The fill prop paints the interior of a stock shape with a semantic color or light/dark pair. Without fill or stroke the shape inherits the foreground; with only a stroke its interior is clear. Separately, style.fill paints a rounded background behind a built-in. Neither binding exposes the fill rule.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/EffectSwiftUITests/StyleTests.swift"
+  },
+  "/documentation/swiftui/roundedcornerstyle": {
+    "status": "partial",
+    "binding": "h.capsule and h.roundedRectangle support circular and continuous corners. Clearing cornerStyle selects the native initializer's default.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUIRuntime.swift",
+    "test": "Tests/EffectSwiftUITests/ShapeTests.swift"
+  },
+  "/documentation/swiftui/shape/stroke(_:linewidth:)": {
+    "status": "partial",
+    "binding": "The stroke prop draws a solid outline centered on a stock shape's path, with a semantic or light/dark color and a finite positive width. A stroke alone leaves the interior clear; it is independent of the box border.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/EffectSwiftUITests/ShapeTests.swift"
+  },
+  "/documentation/swiftui/slider": {
+    "status": "partial",
+    "binding": "h.slider takes a numeric value in 0...1 and emits change with the new value; custom ranges, steps and editing callbacks are not exposed.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/EffectSwiftUITests/EffectSwiftUITests.swift"
+  },
+  "/documentation/swiftui/spacer": {
+    "status": "partial",
+    "binding": "h.spacer inserts a native Spacer with the default minimum length. The packed fixture places it between row labels; no minLength parameter is exposed.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/compatibility/reading-column.ts"
+  },
+  "/documentation/swiftui/stepper": {
+    "status": "partial",
+    "binding": "h.stepper exposes an integer-valued control with a text title and a change event. Custom labels, formatting and increment/decrement actions are not exposed.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/compatibility/stepper.test.ts"
+  },
+  "/documentation/swiftui/stepper/init(_:value:in:step:oneditingchanged:)": {
+    "status": "partial",
+    "binding": "Only the StringProtocol member (-99t9q) with Binding<Int>, closed safe-integer bounds and a positive integer step. No editing-change callback or localized-title overload.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/EffectSwiftUITests/StepperTests.swift"
+  },
+  "/documentation/swiftui/tabview": {
+    "status": "partial",
+    "binding": "h.tabView binds selection by string ID and native tab titles to keyed Effect pages. Native selection proposes an ID; model writes do not emit. No badges, icons or lazy Effect mounting.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/EffectSwiftUITests/TabViewTests.swift"
+  },
+  "/documentation/swiftui/text": {
+    "status": "partial",
+    "binding": "h.label.prop('value', string) displays verbatim text and updates when the string changes. It is Text, not a SwiftUI Label with an icon.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/windows.swift"
+  },
+  "/documentation/swiftui/text/font(_:)": {
+    "status": "partial",
+    "binding": "h.label style.textStyle selects body, caption, headline, subheadline or title, not an arbitrary Font. The compatibility test checks accepted and rejected recipes, not rendered typography.",
+    "source": "Sources/EffectSwiftUI/NativeStyle.swift",
+    "test": "Tests/compatibility/style.test.ts"
+  },
+  "/documentation/swiftui/text/foregroundstyle(_:)": {
+    "status": "partial",
+    "binding": "h.label style.foreground takes a semantic color or light/dark hex pair, not an arbitrary ShapeStyle. The compatibility test checks the label-only style contract, not rendered color.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/compatibility/style.test.ts"
+  },
+  "/documentation/swiftui/toggle": {
+    "status": "partial",
+    "binding": "h.checkbox binds a string title and boolean checked value and emits change; a model can reject the change. There is no mixed state or custom label view.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/EffectSwiftUITests/EffectSwiftUITests.swift"
+  },
+  "/documentation/swiftui/togglestyle/checkbox": {
+    "status": "partial",
+    "binding": "h.checkbox uses checkbox style on macOS only. The macOS window test checks its checkbox role and toggled value; callers cannot select a different toggle style.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/windows.swift"
+  },
+  "/documentation/swiftui/view/accessibilityhint(_:)": {
+    "status": "partial",
+    "binding": "The accessibilityHint prop accepts plain text on h.button, h.checkbox, h.stepper, h.slider, h.label, h.symbolLabel, h.symbolImage, h.gauge and h.progress. The Swift binding uses the Text overload with verbatim content. Other element kinds and localized or styled hints are not exposed.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/EffectSwiftUITests/AccessibilityHintTests.swift"
+  },
+  "/documentation/swiftui/view/accessibilitylabel(_:)": {
+    "status": "partial",
+    "binding": "A verbatim accessibilityLabel names a button, checkbox, slider, text editor or symbol image. It does not replace the visible title. This is not a general modifier on Effect views.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/windows.swift"
+  },
+  "/documentation/swiftui/view/blur(radius:opaque:)": {
+    "status": "partial",
+    "binding": "Built-in style.blur accepts a nonnegative radius and optional opaque flag. Blur applies after grayscale and before opacity; custom ordering is not exposed.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/EffectSwiftUITests/StyleTests.swift"
+  },
+  "/documentation/swiftui/view/brightness(_:)": {
+    "status": "partial",
+    "binding": "Built-in style.brightness accepts 0...1 and applies before saturation and opacity. The style object does not express arbitrary modifier ordering.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/EffectSwiftUITests/StyleTests.swift"
+  },
+  "/documentation/swiftui/view/contrast(_:)": {
+    "status": "partial",
+    "binding": "Built-in style.contrast accepts any finite number, including negative values, in a fixed rendering order.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/EffectSwiftUITests/StyleTests.swift"
+  },
+  "/documentation/swiftui/view/grayscale(_:)": {
+    "status": "partial",
+    "binding": "Built-in style.grayscale accepts Apple's documented range [0, 1). The style object does not express arbitrary modifier order.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/EffectSwiftUITests/StyleTests.swift"
+  },
+  "/documentation/swiftui/view/fixedsize()": {
+    "status": "partial",
+    "binding": "style.fixedSize: true requests the built-in's ideal size on both axes before padding and frames, using the two-axis overload.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/EffectSwiftUITests/StyleTests.swift"
+  },
+  "/documentation/swiftui/view/fixedsize(horizontal:vertical:)": {
+    "status": "partial",
+    "binding": "style.fixedSize accepts both horizontal and vertical flags on built-ins, before padding and frames. The order cannot be changed.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/EffectSwiftUITests/StyleTests.swift"
+  },
+  "/documentation/swiftui/view/disabled(_:)": {
+    "status": "partial",
+    "binding": "The disabled node prop sets View.disabled on the controls and containers in the schema eligibility list. SwiftUI combines ancestor state. This does not expose direct writes to EnvironmentValues.isEnabled.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/EffectSwiftUITests/DisabledTests.swift"
+  },
+  "/documentation/swiftui/view/frame(minwidth:idealwidth:maxwidth:minheight:idealheight:maxheight:alignment:)": {
+    "status": "partial",
+    "binding": "Built-in styles expose min, ideal and max dimensions on both axes; only a maximum accepts fill. Contradictory bounds reject the entire style write. Both frames share one of nine standard alignments; custom alignments are not exposed.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/EffectSwiftUITests/StyleTests.swift"
+  },
+  "/documentation/swiftui/view/aspectratio(_:contentmode:)": {
+    "status": "partial",
+    "binding": "Asset images, symbol images and the five childless shapes accept a finite positive scalar ratio or an intrinsic ratio with fit or fill. No CGSize overload or generic view binding.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/EffectSwiftUITests/AspectRatioTests.swift"
+  },
+  "/documentation/swiftui/view/clipped(antialiased:)": {
+    "status": "partial",
+    "binding": "Only asset images, symbol images and five childless shapes. Omitting style.clipped keeps overflow; an empty object invokes the default non-antialiased rectangular clip.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/EffectSwiftUITests/StyleTests.swift"
+  },
+  "/documentation/swiftui/view/scaledtofit()": {
+    "status": "partial",
+    "binding": "style.aspectRatio fit preserves the intrinsic aspect ratio of asset images, symbol images and childless shapes within the proposal.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/EffectSwiftUITests/AspectRatioTests.swift"
+  },
+  "/documentation/swiftui/view/scaledtofill()": {
+    "status": "partial",
+    "binding": "style.aspectRatio fill preserves the intrinsic aspect ratio of asset images, symbol images and childless shapes without clipping overflow.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/EffectSwiftUITests/AspectRatioTests.swift"
+  },
+  "/documentation/swiftui/view/foregroundstyle(_:_:)": {
+    "status": "partial",
+    "binding": "h.symbolImage accepts two foreground colors for the primary and secondary layers, not arbitrary ShapeStyle values.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/EffectSwiftUITests/SymbolImageTests.swift"
+  },
+  "/documentation/swiftui/view/foregroundstyle(_:_:_:)": {
+    "status": "partial",
+    "binding": "h.symbolImage accepts three foreground colors for primary, secondary and tertiary layers, not arbitrary ShapeStyle values.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/EffectSwiftUITests/SymbolImageTests.swift"
+  },
+  "/documentation/swiftui/view/frame(width:height:alignment:)": {
+    "status": "partial",
+    "binding": "Built-in styles support fixed width and height with nine standard frame alignments. Alignment defaults to center and does not set stack child alignment. Custom alignments are not exposed.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/EffectSwiftUITests/StyleTests.swift"
+  },
+  "/documentation/swiftui/view/keyboardshortcut(_:)": {
+    "status": "partial",
+    "binding": "h.button and h.checkbox accept keyboardShortcut with a lowercase ASCII letter, digit, return, escape or space plus command/option/control/shift modifiers. The macOS window test activates a button with Command-Shift-Return.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/windows.swift"
+  },
+  "/documentation/swiftui/view/labelshidden()": {
+    "status": "partial",
+    "binding": "Only h.labeledContent exposes labelsHidden. Clearing the property removes the local modifier without forcing visibility under a hidden ancestor.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/EffectSwiftUITests/LabeledContentTests.swift"
+  },
+  "/documentation/swiftui/view/layoutpriority(_:)": {
+    "status": "partial",
+    "binding": "style.layoutPriority sets the priority of a built-in in its parent layout. It accepts any finite number and defaults to zero. It applies to the finished, styled view.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/EffectSwiftUITests/StyleTests.swift"
+  },
+  "/documentation/swiftui/view/zindex(_:)": {
+    "status": "partial",
+    "binding": "style.zIndex sets the relative paint order of styled built-in siblings. Any finite Double; default zero. Equal values keep declaration order.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/EffectSwiftUITests/StyleTests.swift"
+  },
+  "/documentation/swiftui/view/linelimit(_:)": {
+    "status": "partial",
+    "binding": "Only h.label binds the Int? overload (-513mb, s:7SwiftUI4ViewPAAE9lineLimityQrSiSgF). Positive safe integers cap lines; null means unlimited; undefined removes the modifier. No ranges or reserved space.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/EffectSwiftUITests/StyleTests.swift"
+  },
+  "/documentation/swiftui/view/linespacing(_:)": {
+    "status": "partial",
+    "binding": "Only h.label exposes View.lineSpacing(_ lineSpacing: CGFloat). Finite nonnegative points set the gap between lines; zero is explicit and undefined inherits.",
+    "source": "Sources/EffectSwiftUI/LabelModifiers.swift",
+    "test": "Tests/EffectSwiftUITests/StyleTests.swift"
+  },
+  "/documentation/swiftui/view/allowstightening(_:)": {
+    "status": "partial",
+    "binding": "Only h.label exposes View.allowsTightening(_ flag: Bool). True permits narrower inter-character spacing if needed; false forbids it. Undefined omits the modifier.",
+    "source": "Sources/EffectSwiftUI/LabelModifiers.swift",
+    "test": "Tests/EffectSwiftUITests/StyleTests.swift"
+  },
+  "/documentation/swiftui/view/minimumscalefactor(_:)": {
+    "status": "partial",
+    "binding": "Only h.label binds View.minimumScaleFactor(_ factor: CGFloat). It forwards the modifier’s documented [0, 1] range, including an explicit zero; undefined omits the modifier. SwiftUI determines how zero renders.",
+    "source": "Sources/EffectSwiftUI/LabelModifiers.swift",
+    "test": "Tests/EffectSwiftUITests/StyleTests.swift"
+  },
+  "/documentation/swiftui/view/bold(_:)": {
+    "status": "partial",
+    "binding": "Only h.label binds View.bold(_:). False calls the modifier; undefined omits it. Set and clear matched stock text with both ancestor settings on macOS 26.3.1.",
+    "source": "Sources/EffectSwiftUI/LabelModifiers.swift",
+    "test": "Tests/EffectSwiftUITests/StyleTests.swift"
+  },
+  "/documentation/swiftui/view/truncationmode(_:)": {
+    "status": "partial",
+    "binding": "Only h.label exposes View.truncationMode(_ mode: Text.TruncationMode). It accepts head, middle and tail; undefined leaves SwiftUI's inherited mode intact.",
+    "source": "Sources/EffectSwiftUI/LabelModifiers.swift",
+    "test": "Tests/EffectSwiftUITests/StyleTests.swift"
+  },
+  "/documentation/swiftui/view/multilinetextalignment(_:)": {
+    "status": "partial",
+    "binding": "Only h.label exposes View.multilineTextAlignment(_ alignment: TextAlignment). Leading, center and trailing align lines, not the frame. Undefined removes the modifier.",
+    "source": "Sources/EffectSwiftUI/LabelModifiers.swift",
+    "test": "Tests/EffectSwiftUITests/StyleTests.swift"
+  },
+  "/documentation/swiftui/view/italic(_:)": {
+    "status": "partial",
+    "binding": "Only h.label exposes View.italic(Bool); undefined omits it.",
+    "source": "Sources/EffectSwiftUI/LabelModifiers.swift",
+    "test": "Tests/EffectSwiftUITests/StyleTests.swift"
+  },
+  "/documentation/swiftui/view/monospaced(_:)": {
+    "status": "partial",
+    "binding": "Only h.label exposes View.monospaced(Bool); undefined omits it.",
+    "source": "Sources/EffectSwiftUI/LabelModifiers.swift",
+    "test": "Tests/EffectSwiftUITests/StyleTests.swift"
+  },
+  "/documentation/swiftui/view/textcase(_:)": {
+    "status": "partial",
+    "binding": "Only h.label accepts uppercase or lowercase. Undefined omits the modifier; explicit nil is not exposed.",
+    "source": "Sources/EffectSwiftUI/LabelModifiers.swift",
+    "test": "Tests/EffectSwiftUITests/StyleTests.swift"
+  },
+  "/documentation/swiftui/view/fontweight(_:)": {
+    "status": "partial",
+    "binding": "Only h.label accepts the nine standard named weights. Undefined omits the modifier; explicit nil and custom weights are not exposed.",
+    "source": "Sources/EffectSwiftUI/LabelModifiers.swift",
+    "test": "Tests/EffectSwiftUITests/StyleTests.swift"
+  },
+  "/documentation/swiftui/view/submitlabel(_:)": {
+    "status": "partial",
+    "binding": "Only h.textField accepts the nine stock SubmitLabel values. Clearing explicitly selects return; it does not restore an inherited submit label.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/EffectSwiftUITests/TextFieldTests.swift"
+  },
+  "/documentation/swiftui/view/onsubmit(of:_:)": {
+    "status": "partial",
+    "binding": "h.textField uses the default text trigger and sends the current string on submit. No configurable trigger set or ancestor handler.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/EffectSwiftUITests/TextFieldTests.swift"
+  },
+  "/documentation/swiftui/view/opacity(_:)": {
+    "status": "partial",
+    "binding": "Built-in style.opacity accepts 0...1 and affects the complete styled view including its background and border.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/EffectSwiftUITests/StyleTests.swift"
+  },
+  "/documentation/swiftui/view/padding(_:)": {
+    "status": "partial",
+    "binding": "For padding(_ length: CGFloat) (-68shk), a finite nonnegative number sets all four insets equally. For padding(_ insets: EdgeInsets) (-6pgqq), an object sets top, leading, bottom and trailing separately, defaulting missing edges to zero. Both forms render using EdgeInsets. Neither exposes platform-default spacing.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/EffectSwiftUITests/StyleTests.swift"
+  },
+  "/documentation/swiftui/view/saturation(_:)": {
+    "status": "partial",
+    "binding": "Built-in style.saturation accepts finite nonnegative values, including values above 1. It affects the complete styled view after brightness and before opacity.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/EffectSwiftUITests/StyleTests.swift"
+  },
+  "/documentation/swiftui/view/tint(_:)": {
+    "status": "partial",
+    "binding": "style.tint overrides the inherited tint on button, checkbox and slider using a semantic color or light/dark hex pair. The button swatch test checks that clearing the override restores the embedding view's tint.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/EffectSwiftUITests/StyleTests.swift"
+  },
+  "/documentation/swiftui/vstack": {
+    "status": "partial",
+    "binding": "h.stack lays out Effect children vertically. Its style accepts nonnegative spacing and leading, center or trailing alignment; the style test checks replacement and clearing on the native node.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/EffectSwiftUITests/StyleTests.swift"
+  },
+  "/documentation/swiftui/zstack": {
+    "status": "partial",
+    "binding": "h.zStack overlaps Effect-owned children. With equal zIndex the last child paints in front.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/EffectSwiftUITests/StyleTests.swift"
+  },
+  "/documentation/swiftui/zstack/init(alignment:content:)": {
+    "status": "partial",
+    "binding": "Stock ZStack(alignment:content:) with center (default), edge and corner alignments. No baseline or custom alignment guides.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/EffectSwiftUITests/StyleTests.swift"
+  }
+}

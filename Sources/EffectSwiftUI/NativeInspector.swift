@@ -29,10 +29,13 @@ final class NativeInspector {
             switch key {
             case "tag": return query == "*" || query == node.kind
             case "id": return !query.isEmpty && node.accessibilityIdentifier == query
-            case "label" where node.kind == "slider" || node.kind == "textEditor": return node.controlLabel == query
+            case "label" where node.kind == "slider" || node.kind == "textEditor" || node.kind == "textField" || node.kind == "secureField" || node.kind == "symbolImage":
+                return node.controlLabel == query
             case "label", "text":
                 switch node.kind {
-                case "button", "checkbox", "text", "label": return node.text == query
+                case "button", "checkbox", "stepper", "progress", "gauge", "symbolLabel", "groupBox", "disclosureGroup", "section", "text", "label": return node.text == query
+                case "sectionWithFooter": return node.text == query || node.footerText == query
+                case "labeledContent": return node.text == query || node.contentValue == query
                 default: return false
                 }
             default: return false
@@ -67,13 +70,7 @@ final class NativeInspector {
     fileprivate func pick(in regions: [PickRegion], at point: CGPoint, geometry: GeometryProxy) {
         guard isPicking else { return }
         defer { mode = .live }
-        var hit: NativeNode?
-        // SwiftUI reduces siblings in paint order. Prefer the frontmost subtree, then its deepest hit.
-        for region in regions.reversed() where region.visibleBounds(in: geometry).contains(point) {
-            if let hit, !region.node.isInside(hit) { continue }
-            hit = region.node
-        }
-        if let hit { select(hit) }
+        if let hit = regions.first(where: { $0.visibleBounds(in: geometry).contains(point) }) { select(hit.node) }
     }
 
     fileprivate func select(_ hit: NativeNode) {
@@ -108,16 +105,18 @@ private extension NativeNode {
     // Never run a registered view builder or mount a second copy of a live control for history.
     var isHistoryDrawing: Bool {
         switch kind {
-        case "row", "stack", "scroll": return children.allSatisfy(\.isHistoryDrawing)
-        case "button", "checkbox", "slider", "label", "text": return true
+        case "row", "stack", "zStack", "scroll", "list", "form", "groupBox", "untitledGroupBox", "disclosureGroup", "section", "sectionWithFooter": return children.allSatisfy(\.isHistoryDrawing)
+        case "button", "checkbox", "slider", "stepper", "label", "progress", "gauge", "labeledContent", "symbolLabel", "symbolImage", "text",
+             "assetImage", "rectangle", "roundedRectangle", "capsule", "circle", "ellipse": return true
         default: return false
         }
     }
 }
 
-private struct PickRegion {
+struct PickRegion {
     let node: NativeNode
     let bounds: Anchor<CGRect>
+    var siblingZIndex: Double
     var viewports: [Anchor<CGRect>] = []
 
     func visibleBounds(in geometry: GeometryProxy) -> CGRect {
@@ -125,10 +124,23 @@ private struct PickRegion {
     }
 }
 
-private struct PickRegions: PreferenceKey {
+struct PickRegions: PreferenceKey {
     static var defaultValue: [PickRegion] { [] }
     static func reduce(value: inout [PickRegion], nextValue: () -> [PickRegion]) {
         value.append(contentsOf: nextValue())
+    }
+
+    // Rank the deepest target in the frontmost subtree first, for both tap and simulator hover.
+    @MainActor static func frontToBack(_ regions: [PickRegion]) -> [PickRegion] {
+        var ordered: [PickRegion] = [], ancestors: [PickRegion] = []
+        for region in regions.reversed() {
+            while let parent = ancestors.last, !region.node.isInside(parent.node) {
+                ordered.append(ancestors.removeLast())
+            }
+            ancestors.append(region)
+        }
+        ordered.append(contentsOf: ancestors.reversed())
+        return ordered
     }
 }
 
@@ -143,25 +155,12 @@ extension View {
 
 #if targetEnvironment(simulator)
 private struct SimulatorPickTargets: View {
-    let regions: [PickRegion]
+    let targets: [PickRegion]
     let geometry: GeometryProxy
     let inspector: NativeInspector
     @State private var hovered: NativeNode?
 
-    private var frontToBack: [PickRegion] {
-        var ordered: [PickRegion] = [], ancestors: [PickRegion] = []
-        for region in regions.reversed() {
-            while let parent = ancestors.last, !region.node.isInside(parent.node) {
-                ordered.append(ancestors.removeLast())
-            }
-            ancestors.append(region)
-        }
-        ordered.append(contentsOf: ancestors.reversed())
-        return ordered
-    }
-
     var body: some View {
-        let targets = frontToBack
         ZStack(alignment: .topLeading) {
             ForEach(targets.indices, id: \.self) { rank in
                 let region = targets[rank]
@@ -196,11 +195,21 @@ struct InspectionTarget: ViewModifier {
 
     func body(content: Content) -> some View {
         let picking = inspector.isPicking
+        let zIndex = picking ? node.style?.zIndex ?? 0 : 0
+        let ordersChildren = node.registration == nil
         return content
             .onAppear { inspector.appeared(node) }
             .onDisappear { inspector.disappeared(node) }
             .transformAnchorPreference(key: PickRegions.self, value: .bounds) { regions, bounds in
-                if picking { regions.append(PickRegion(node: node, bounds: bounds)) }
+                guard picking else { return }
+                // Stable sort: equal layers retain SwiftUI's sibling order. A descendant's index competes
+                // only with its siblings, so pass the whole finished subtree up at this node's index.
+                let hasLayers = regions.contains { $0.siblingZIndex != 0 }
+                if hasLayers && ordersChildren { regions.sort { $0.siblingZIndex < $1.siblingZIndex } }
+                if hasLayers || zIndex != 0 {
+                    for i in regions.indices { regions[i].siblingZIndex = zIndex }
+                }
+                regions.append(PickRegion(node: node, bounds: bounds, siblingZIndex: zIndex))
             }
     }
 }
@@ -242,16 +251,17 @@ struct DevToolsSurface: View {
                 .opacity(inspector.isPreviewing ? 0 : 1)
                 .overlayPreferenceValue(PickRegions.self) { regions in
                     if inspector.isPicking {
+                        let targets = PickRegions.frontToBack(regions)
                         GeometryReader { geometry in
                             ZStack {
                                 Color.clear
                                 #if targetEnvironment(simulator)
-                                SimulatorPickTargets(regions: regions, geometry: geometry, inspector: inspector)
+                                SimulatorPickTargets(targets: targets, geometry: geometry, inspector: inspector)
                                 #endif
                             }
                                 .contentShape(Rectangle())
                                 .onTapGesture(coordinateSpace: .local) { point in
-                                    inspector.pick(in: regions, at: point, geometry: geometry)
+                                    inspector.pick(in: targets, at: point, geometry: geometry)
                                 }
                         }
                     }

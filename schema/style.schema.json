@@ -3,21 +3,141 @@
   "title": "StyleWire",
   "type": "object",
   "additionalProperties": false,
+  "x-containers": {
+    "root": false, "stack": true, "row": true, "grid": false, "gridRow": true, "zStack": true,
+    "sheet": true, "popover": true, "alert": false, "confirmationDialog": false, "navigationStack": false, "tabView": false,
+    "scroll": true, "list": true, "form": true, "groupBox": true, "untitledGroupBox": true, "disclosureGroup": true,
+    "section": true, "sectionWithFooter": true
+  },
+  "x-single-line-fields": {
+    "kinds": { "textField": true, "secureField": true },
+    "stringEvents": { "change": true, "submit": true }
+  },
+  "x-text-label-kinds": { "label": true, "button": true, "checkbox": true },
+  "x-label-modifiers": {
+    "truncationMode": { "swift": "Text.TruncationMode", "cases": { "head": true, "middle": true, "tail": true } },
+    "multilineTextAlignment": { "swift": "TextAlignment", "cases": { "leading": true, "center": true, "trailing": true } },
+    "lineSpacing": { "number": { "minimum": 0 } },
+    "minimumScaleFactor": { "number": { "minimum": 0, "maximum": 1 } },
+    "allowsTightening": { "boolean": true },
+    "bold": { "boolean": true },
+    "italic": { "boolean": true },
+    "monospaced": { "boolean": true },
+    "textCase": { "swift": "Text.Case", "cases": { "uppercase": true, "lowercase": true } },
+    "fontWeight": { "swift": "Font.Weight", "cases": { "ultraLight": true, "thin": true, "light": true, "regular": true, "medium": true, "semibold": true, "bold": true, "heavy": true, "black": true } }
+  },
+  "x-node-props": {
+    "scrollTo": { "scroll": true },
+    "scrollAnchor": { "stack": true, "label": true },
+    "accessibilityHeading": { "label": true },
+    "textSelectable": { "label": true },
+    "fontSize": { "label": true },
+    "relativeFrame": { "stack": true, "row": true },
+    "columns": { "table": true },
+    "rows": { "table": true },
+    "selection": { "table": true },
+    "sort": { "table": true },
+    "axis": { "scroll": { "vertical": true, "horizontal": true } },
+    "ignoresSafeArea": { "zStack": { "all": true, "top": true, "bottom": true, "leading": true, "trailing": true, "horizontal": true, "vertical": true } },
+    "accessibilityLabel": { "button": true, "checkbox": true, "slider": true, "textEditor": true, "textField": true, "symbolImage": true },
+    "accessibilityAction": { "button": true, "checkbox": true, "slider": true },
+    "currentValueLabel": { "gauge": true },
+    "boundsLabels": { "gauge": true },
+    "placeholder": { "textField": true, "secureField": true },
+    "textFieldStyle": { "textField": { "plain": true, "roundedBorder": true } },
+    "submitLabel": { "textField": { "continue": true, "done": true, "go": true, "join": true, "next": true, "return": true, "route": true, "search": true, "send": true } },
+    "value": { "labeledContent": true, "textField": true, "secureField": true },
+    "lineLimit": { "label": true },
+    "labelsHidden": { "labeledContent": true },
+    "isExpanded": { "disclosureGroup": true },
+    "isPresented": { "sheet": true, "popover": true, "alert": true, "confirmationDialog": true },
+    "message": { "alert": true, "confirmationDialog": true },
+    "title": { "alert": true, "confirmationDialog": true },
+    "disabled": { "button": true, "checkbox": true, "slider": true, "stepper": true, "textEditor": true, "stack": true, "row": true, "zStack": true, "scroll": true, "list": true, "form": true, "groupBox": true, "untitledGroupBox": true, "disclosureGroup": true },
+    "role": { "button": { "cancel": true, "destructive": true } },
+    "symbolRenderingMode": { "symbolImage": { "monochrome": true, "hierarchical": true, "multicolor": true } }
+  },
+  "x-style-controls": {
+    "aspectRatio": { "symbolImage": true, "assetImage": true, "rectangle": true, "roundedRectangle": true, "capsule": true, "circle": true, "ellipse": true },
+    "clipped": { "symbolImage": true, "assetImage": true, "rectangle": true, "roundedRectangle": true, "capsule": true, "circle": true, "ellipse": true },
+    "foreground": { "label": true, "symbolLabel": true, "symbolImage": true },
+    "spacing": { "stack": true, "row": true, "grid": true },
+    "textStyle": { "label": true, "symbolLabel": true, "symbolImage": true },
+    "tint": { "button": true, "checkbox": true, "slider": true }
+  },
   "properties": {
+    "width": { "$ref": "#/definitions/Dimension" },
+    "height": { "$ref": "#/definitions/Dimension" },
+    "minWidth": { "$ref": "#/definitions/Dimension" },
+    "idealWidth": { "$ref": "#/definitions/Dimension" },
+    "maxWidth": { "$ref": "#/definitions/FrameLimit" },
+    "minHeight": { "$ref": "#/definitions/Dimension" },
+    "idealHeight": { "$ref": "#/definitions/Dimension" },
+    "maxHeight": { "$ref": "#/definitions/FrameLimit" },
+    "frameAlignment": { "$ref": "#/definitions/StyleAlignment" },
+    "fixedSize": { "$ref": "#/definitions/FixedSize" },
+    "layoutPriority": { "type": "number" },
+    "zIndex": { "type": "number" },
+    "aspectRatio": { "$ref": "#/definitions/AspectRatio" },
+    "clipped": { "$ref": "#/definitions/StyleClip" },
     "spacing": { "$ref": "#/definitions/Dimension" },
     "alignment": { "$ref": "#/definitions/StyleAlignment" },
-    "padding": { "$ref": "#/definitions/Dimension" },
+    "padding": { "$ref": "#/definitions/Padding" },
     "fill": { "$ref": "#/definitions/StyleColor" },
     "cornerRadius": { "$ref": "#/definitions/Dimension" },
     "border": { "$ref": "#/definitions/StyleBorder" },
     "textStyle": { "$ref": "#/definitions/StyleText" },
     "foreground": { "$ref": "#/definitions/StyleColor" },
-    "tint": { "$ref": "#/definitions/StyleColor" }
+    "tint": { "$ref": "#/definitions/StyleColor" },
+    "opacity": { "$ref": "#/definitions/Fraction" },
+    "brightness": { "$ref": "#/definitions/Fraction" },
+    "saturation": { "type": "number", "minimum": 0 },
+    "contrast": { "type": "number" },
+    "grayscale": { "type": "number", "minimum": 0, "exclusiveMaximum": 1 },
+    "blur": { "$ref": "#/definitions/StyleBlur" }
   },
   "definitions": {
     "Dimension": { "type": "number", "minimum": 0 },
-    "StyleAlignment": { "type": "string", "enum": ["leading", "center", "trailing", "top", "bottom"] },
-    "StyleText": { "type": "string", "enum": ["body", "headline", "subheadline", "caption", "title"] },
+    "StyleClip": { "type": "object", "additionalProperties": false, "properties": { "antialiased": { "type": "boolean" } } },
+    "Fraction": { "type": "number", "minimum": 0, "maximum": 1 },
+    "FrameLimit": { "oneOf": [{ "$ref": "#/definitions/Dimension" }, { "type": "string", "enum": ["fill"] }] },
+    "AspectRatio": { "oneOf": [{ "$ref": "#/definitions/StyleContentMode" }, { "$ref": "#/definitions/StyleAspectRatio" }] },
+    "StyleContentMode": { "type": "string", "enum": ["fit", "fill"] },
+    "StyleAspectRatio": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ratio": { "type": "number", "exclusiveMinimum": 0 },
+        "contentMode": { "$ref": "#/definitions/StyleContentMode" }
+      },
+      "required": ["contentMode"]
+    },
+    "Padding": { "oneOf": [{ "$ref": "#/definitions/Dimension" }, { "$ref": "#/definitions/StyleInsets" }] },
+    "StyleInsets": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "top": { "$ref": "#/definitions/Dimension" },
+        "leading": { "$ref": "#/definitions/Dimension" },
+        "bottom": { "$ref": "#/definitions/Dimension" },
+        "trailing": { "$ref": "#/definitions/Dimension" }
+      }
+    },
+    "FixedSize": { "oneOf": [{ "type": "boolean" }, { "$ref": "#/definitions/StyleFixedAxes" }] },
+    "StyleFixedAxes": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "horizontal": { "type": "boolean" },
+        "vertical": { "type": "boolean" }
+      },
+      "required": ["horizontal", "vertical"]
+    },
+    "StyleAlignment": {
+      "type": "string",
+      "enum": ["topLeading", "top", "topTrailing", "leading", "center", "trailing", "bottomLeading", "bottom", "bottomTrailing"]
+    },
+    "StyleText": { "type": "string", "enum": ["largeTitle", "title", "title2", "title3", "headline", "subheadline", "body", "callout", "footnote", "caption", "caption2"] },
     "StyleColor": {
       "oneOf": [
         { "$ref": "#/definitions/StyleRole" },
@@ -35,6 +155,15 @@
       "required": ["light", "dark"]
     },
     "HexColor": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$" },
+    "StyleBlur": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "radius": { "$ref": "#/definitions/Dimension" },
+        "opaque": { "type": "boolean" }
+      },
+      "required": ["radius"]
+    },
     "StyleBorder": {
       "type": "object",
       "additionalProperties": false,
