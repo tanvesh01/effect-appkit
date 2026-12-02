@@ -38,42 +38,50 @@ test("workspace projects server commits into both panes and routes search, menu,
   const find = (key: string, value: string) => [...root.tree()].find(n => n.props[key] === value)!
   const control = (name: string) => [...root.tree()].find(n => n.send && [n.descriptor.title, n.descriptor.label].includes(name))!
   const toggles = () => [...root.tree()].filter(n => n.kind.endsWith(".ToggleLabel") && n.descriptor.label === "Reserve a bunk")
-  const settle = () => Bun.sleep(10)
+  // Effect schedules updates asynchronously. Wait for the public result, not a fixed frame time.
+  async function rendered(assertion: () => void) {
+    const deadline = Date.now() + 2500
+    for (;;) {
+      try { assertion(); return } catch (error) { if (Date.now() >= deadline) throw error }
+      await Bun.sleep(5)
+    }
+  }
   try {
     runInNewContext(await built.outputs[0]!.text(), host)
-    await settle(); stream!("line", JSON.stringify(snapshot)); await settle()
+    await rendered(() => expect(stream).toBeDefined()); stream!("line", JSON.stringify(snapshot))
+    await rendered(() => expect(toggles().map(n => n.descriptor.checked)).toEqual([false, false]))
+    toggles()[0]!.send!(true, true)
+    await rendered(() => expect(requests).toEqual(['PUT trip/tasks/hut {"done":true}']))
     expect(toggles().map(n => n.descriptor.checked)).toEqual([false, false])
-    toggles()[0]!.send!(true, true); await settle()
-    expect(requests).toEqual(['PUT trip/tasks/hut {"done":true}'])
-    expect(toggles().map(n => n.descriptor.checked)).toEqual([false, false])
-    commit!("end", JSON.stringify({ ...snapshot, revision: 2, tasks: [{ ...snapshot.tasks[0], done: true }] })); await settle()
-    expect(toggles().map(n => n.descriptor.checked)).toEqual([true, true])
-    control("Task list options").send!("completed", true); await settle(); expect(toggles()).toHaveLength(1)
-    control("Due date filter").send!("Today", true); await settle(); expect(control("Due date filter").descriptor.selection).toBe("Today")
-    find("placeholder", "Search trip notes…").send!("nonexistent"); await settle(); expect(find("value", "No matching tasks")).toBeDefined()
-    control("Clear search").send!(true, true); await settle(); expect(find("placeholder", "Search trip notes…").props.value).toBe("")
-    control("Reader text size").send!("Large", true); await settle(); expect(find("fontSize", "18")).toBeDefined()
-    control("Go to checklist").send!(true, true); await settle(); expect(find("scrollTo", JSON.stringify({ anchor: "checklist", sequence: 1 }))).toBeDefined()
-    control("Document options").send!("copy", true); await settle(); expect(copied).toBe("Rail journal")
-    control("Document details").send!(true, true); await settle(); expect(find("isPresented", "true")).toBeDefined()
-    control("New Task").send!(true, true); await settle(); find("placeholder", "Task title").send!("Catch the train", "submit"); await settle()
-    expect(requests[1]).toContain("POST trip/tasks"); expect(requests[1]).toContain("Catch the train")
-    control("Document options").send!("close", true); await settle(); expect(find("value", "No document selected")).toBeDefined()
+    commit!("end", JSON.stringify({ ...snapshot, revision: 2, tasks: [{ ...snapshot.tasks[0], done: true }] }))
+    await rendered(() => expect(toggles().map(n => n.descriptor.checked)).toEqual([true, true]))
+    control("Task list options").send!("completed", true); await rendered(() => expect(toggles()).toHaveLength(1))
+    control("Due date filter").send!("Today", true); await rendered(() => expect(control("Due date filter").descriptor.selection).toBe("Today"))
+    find("placeholder", "Search trip notes…").send!("nonexistent"); await rendered(() => expect(find("value", "No matching tasks")).toBeDefined())
+    control("Clear search").send!(true, true); await rendered(() => expect(find("placeholder", "Search trip notes…").props.value).toBe(""))
+    control("Reader text size").send!("Large", true); await rendered(() => expect(find("fontSize", "18")).toBeDefined())
+    control("Go to checklist").send!(true, true); await rendered(() => expect(find("scrollTo", JSON.stringify({ anchor: "checklist", sequence: 1 }))).toBeDefined())
+    control("Document options").send!("copy", true); await rendered(() => expect(copied).toBe("Rail journal"))
+    control("Document details").send!(true, true); await rendered(() => expect(find("isPresented", "true")).toBeDefined())
+    control("New Task").send!(true, true); await rendered(() => expect(find("placeholder", "Task title")).toBeDefined())
+    find("placeholder", "Task title").send!("Catch the train", "submit")
+    await rendered(() => expect(requests[1]).toContain("POST trip/tasks")); expect(requests[1]).toContain("Catch the train")
+    control("Document options").send!("close", true); await rendered(() => expect(find("value", "No document selected")).toBeDefined())
     // Hiding the sidebar must not remount the independently edited note shelf.
     const shelf = find("accessibilityLabel", "Quick Note draft")
-    shelf.send!("Train times\nChange in Turin"); await settle()
+    shelf.send!("Train times\nChange in Turin")
     const toolbar = [...root.tree()].find(n => n.kind.endsWith(".Toolbar"))!
-    toolbar.send!("sidebar", true); await settle(); expect(find("placeholder", "Search trip notes…")).toBeUndefined()
-    toolbar.send!("sidebar", true); await settle(); expect(find("accessibilityLabel", "Quick Note draft")).toBe(shelf)
-    find("title", "Add to Inbox").send!(); await settle(); expect(find("value", "Change in Turin")).toBeDefined()
+    toolbar.send!("sidebar", true); await rendered(() => expect(find("placeholder", "Search trip notes…")).toBeUndefined())
+    toolbar.send!("sidebar", true); await rendered(() => expect(find("placeholder", "Search trip notes…")).toBeDefined()); expect(find("accessibilityLabel", "Quick Note draft")).toBe(shelf)
+    find("title", "Add to Inbox").send!(); await rendered(() => expect(find("value", "Change in Turin")).toBeDefined())
     expect(shelf.props.value).toBe("")
-    control("New Task").send!(true, true); await settle(); find("placeholder", "Task title").send!("Buy tickets", "submit"); await settle()
+    control("New Task").send!(true, true); await rendered(() => expect(find("placeholder", "Task title")).toBeDefined()); find("placeholder", "Task title").send!("Buy tickets", "submit")
     const local = () => [...root.tree()].filter(n => n.kind.endsWith(".ToggleLabel") && n.descriptor.label === "Buy tickets")
-    expect(local()).toHaveLength(2); local()[1]!.send!(true, true); await settle()
-    expect(local().map(n => n.descriptor.checked)).toEqual([true]) // The queue still hides completed tasks.
-    control("Task list options").send!("completed", true); await settle()
-    expect(local().map(n => n.descriptor.checked)).toEqual([true, true]); expect(requests).toHaveLength(2)
-    find("title", "Archive").send!(); await settle(); control("Archive").send!(true, true); await settle()
-    expect(control("Train times")).toBeDefined()
+    await rendered(() => expect(local()).toHaveLength(2)); local()[1]!.send!(true, true)
+    await rendered(() => expect(local().map(n => n.descriptor.checked)).toEqual([true])) // The queue still hides completed tasks.
+    control("Task list options").send!("completed", true)
+    await rendered(() => expect(local().map(n => n.descriptor.checked)).toEqual([true, true])); expect(requests).toHaveLength(2)
+    find("title", "Archive").send!(); await rendered(() => expect(control("Archive")).toBeDefined()); control("Archive").send!(true, true)
+    await rendered(() => expect(control("Train times")).toBeDefined())
   } finally { await host.__suUnmount?.() }
 })
