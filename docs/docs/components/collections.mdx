@@ -1,0 +1,20 @@
+---
+title: Scroll views, lists, and tables
+description: Choose a container for a long document, a keyed collection, or selectable records.
+---
+
+| When you need                                       | Use                                                                                                |
+| --------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| A long page with mixed content                      | `h.scroll.children(page)`. Set `axis` to `horizontal` for a horizontal strip.                      |
+| Rows with stable identities and native list styling | `h.list`. Key each row by its record ID, not its index.                                            |
+| Controls grouped under headings                     | `h.form` with `h.section` children. Individual controls send events; the form has no submit event. |
+| Aligned cells containing views                      | `h.grid` with `h.gridRow` children.                                                                |
+| Selectable rows with named text columns             | `h.table` with `columns`, `rows`, and a model-owned `selection`.                                   |
+
+```ts
+h.list.children(
+  model.stops.map((stop) => h.label.key(stop.id).prop("value", stop.title)),
+);
+```
+
+Lists do not report row selection. Use a button inside a row for an action. For a table, handle `select` by storing the proposed row ID, or `null` to clear it. Sorting sends a request: your model must reorder the rows. Dynamic columns require macOS 14.4 or iOS 17.4. Compact iPhone layouts show the first column.

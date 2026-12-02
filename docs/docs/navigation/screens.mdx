@@ -1,0 +1,20 @@
+---
+title: Stacks and tabs
+description: Navigate through a model-owned path or switch between persistent pages.
+---
+
+Use `h.navigationStack` when Back should return to the previous screen. Supply the root first, then one child per route in `path` order:
+
+```ts
+h.navigationStack
+  .prop("path", model.path)
+  .on("back", (path) => Message.Back({ path }))
+  .children(
+    Home(h, { key: "home" }),
+    ...model.path.map((id) => h.label.key(id).prop("value", id)),
+  );
+```
+
+Push a screen by extending the path. On native Back, store the proposed path rather than popping it again. Keep keys stable so the remaining screens keep their models.
+
+Use `h.tabView` for peer screens. Supply one page per tab in tab order, even when hidden. Handle `select` by updating `selection` to the proposed ID. See the [tab example](../guides/swiftui-controls.mdx#select-a-native-tab-from-the-model).

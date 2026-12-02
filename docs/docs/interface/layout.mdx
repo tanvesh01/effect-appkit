@@ -1,0 +1,24 @@
+---
+title: Layout, styles, and safe areas
+description: Arrange children with stacks and reserve space for a persistent control.
+---
+
+Use `h.stack` for a column, `h.row` for a row, and `h.zStack` for overlapping views. Pass a `style` object for spacing, alignment, and padding. SwiftUI measures the children; you do not need to supply screen coordinates.
+
+```ts
+h.row
+  .prop("style", { spacing: 8, padding: 12 })
+  .children(
+    h.label.prop("value", "Next stop"),
+    h.spacer,
+    h.label.prop("value", model.destination),
+  );
+```
+
+To keep a control below a scrolling page without covering the last row, import `SafeAreaInset` from `effect-swiftui/insets`. Give it the page first and the inset content second:
+
+```ts
+SafeAreaInset({ edge: "bottom", spacing: 0 }).children(page, tabBar);
+```
+
+The [iPhone checklist](../notebook/iphone.mdx) uses this arrangement. For shared styles, use [`defineStyles`](../guides/swiftui-controls.mdx#style-built-ins-from-typescript).

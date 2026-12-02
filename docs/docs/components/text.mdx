@@ -1,0 +1,48 @@
+---
+title: Text and images
+description: Display a title, an SF Symbol, or an image from the app bundle.
+---
+
+Use `h.symbolLabel` to pair an SF Symbol with text. Return this expression from your component’s `view`. The `style` prop gives the label its padding, rounded background, and light and dark colors.
+
+```ts
+h.symbolLabel
+  .prop("title", "Up to date")
+  .prop("systemImage", "checkmark.circle.fill")
+  .prop("style", {
+    textStyle: "headline",
+    padding: 12,
+    cornerRadius: 12,
+    foreground: { light: "#195542", dark: "#B7F2D6" },
+    fill: { light: "#E0F4EB", dark: "#193B31" },
+  });
+```
+
+<Tabs sync ariaLabel="Symbol label by platform">
+  <Tab title="iOS">
+    <Frame caption="iOS · Light appearance">
+      <img
+        width="200"
+        src="/images/symbol-label-ios.webp"
+        alt="Up to date beside a checkmark in a rounded rectangle on iOS"
+      />
+    </Frame>
+  </Tab>
+  <Tab title="macOS">
+    <Frame caption="macOS · Dark appearance">
+      <img
+        width="200"
+        src="/images/symbol-label-macos.webp"
+        alt="Up to date beside a checkmark in a rounded rectangle on macOS"
+      />
+    </Frame>
+  </Tab>
+</Tabs>
+
+## Choose a text or image control
+
+Use `h.label` for text. Its `value` is a literal string, not Markdown or a localization key. Use `h.symbolLabel` when a system icon and title belong together.
+
+For an icon alone, use `h.symbolImage.prop("systemName", "map")`. For an image you ship, use `h.assetImage.prop("name", "Cover")` and include `Cover` in the app’s asset catalog. The name identifies a bundle resource, not a URL.
+
+Set `.prop("lineLimit", 1)` on a label to keep a title on one line. See the [control reference](../guides/swiftui-controls.mdx) for truncation, alignment, font weight, and symbol rendering.

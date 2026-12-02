@@ -22,11 +22,14 @@
         "tab": "Effect SwiftUI",
         "icon": "book-open",
         "groups": [
-          { "group": "Getting started", "icon": "sparkles", "pages": ["index", "docs/quickstart", "docs/distribute"] },
+          { "group": "Getting started", "icon": "sparkles", "pages": ["index", "docs/quickstart"] },
+          { "group": "Components", "icon": "blocks", "pages": ["docs/components/text", "docs/components/input", "docs/components/collections", "docs/guides/swiftui-controls"] },
+          { "group": "User interface", "icon": "layers", "pages": ["docs/interface/layout", "docs/interface/keyboard"] },
+          { "group": "Navigation", "icon": "map", "pages": ["docs/navigation/screens", "docs/navigation/presentations"] },
+          { "group": "App development", "icon": "wrench", "pages": ["docs/development/networking", "docs/guides/swiftui-devtools", "docs/distribute"] },
           { "group": "Examples", "icon": "app-window", "pages": [
             { "group": "Travel Notebook", "icon": "map", "pages": ["docs/notebook/mac", "docs/notebook/iphone", "docs/notebook/widget"] }
-          ] },
-          { "group": "Renderer", "icon": "layers", "pages": ["docs/guides/swiftui-controls", "docs/guides/swiftui-devtools"] }
+          ] }
         ]
       }
     ]

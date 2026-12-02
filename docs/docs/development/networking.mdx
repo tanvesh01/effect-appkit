@@ -1,0 +1,17 @@
+---
+title: Networking
+description: Request data from a host-selected service and subscribe to a stream of updates.
+---
+
+The JavaScriptCore surface does not supply browser `fetch`. Configure `EffectHTTPTransport(baseURL:)` on the Swift host and pass it to `EffectSwiftUISurface`. TypeScript then uses paths relative to that service:
+
+```ts
+import { surfaceHTTP } from "effect-swiftui/http";
+
+const loadTrip = surfaceHTTP.request("GET", "trip");
+const updates = surfaceHTTP.lines("trip/stream");
+```
+
+`request` returns an Effect containing the response text. Decode it before updating the model. `lines` returns an Effect stream of strings; consume it in a subscription if the connection should live with the component. The transport supports GET, POST, and PUT, not arbitrary origins, headers, or redirects.
+
+The [Travel Notebook app](../notebook/mac.mdx) uses the stream for committed task revisions. Its [widget](../notebook/widget.mdx) reads the last saved snapshot without a network connection.
