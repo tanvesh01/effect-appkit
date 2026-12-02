@@ -36,7 +36,6 @@ enum NodePropControls {
     static let message: Set<String> = ["alert", "confirmationDialog"]
     static let title: Set<String> = ["alert", "confirmationDialog"]
     static let disabled: Set<String> = ["button", "checkbox", "slider", "stepper", "textEditor", "stack", "row", "zStack", "scroll", "list", "form", "groupBox", "untitledGroupBox", "disclosureGroup"]
-    static let role: Set<String> = ["button"]
     static let symbolRenderingMode: Set<String> = ["symbolImage"]
 }
 
@@ -56,10 +55,6 @@ enum SubmitLabelNodeValue: String, CaseIterable {
     case `continue`, `done`, `go`, `join`, `next`, `return`, `route`, `search`, `send`
 }
 
-enum RoleNodeValue: String, CaseIterable {
-    case `cancel`, `destructive`
-}
-
 enum SymbolRenderingModeNodeValue: String, CaseIterable {
     case `monochrome`, `hierarchical`, `multicolor`
 }
@@ -73,5 +68,5 @@ enum TextLabelControls {
 }
 
 enum NativeContainers {
-    static let kinds: Set<String> = ["root", "stack", "row", "grid", "gridRow", "zStack", "sheet", "popover", "alert", "confirmationDialog", "navigationStack", "tabView", "scroll", "list", "form", "groupBox", "untitledGroupBox", "disclosureGroup", "section", "sectionWithFooter"]
+    static let kinds: Set<String> = ["root", "stack", "row", "grid", "gridRow", "zStack", "sheet", "popover", "alert", "confirmationDialog", "navigationStack", "tabView", "scroll", "list", "form", "groupBox", "untitledGroupBox", "disclosureGroup", "section", "sectionWithFooter", "button"]
 }

@@ -43,3 +43,28 @@ The default queue favors cached declarations available on both macOS 14 and iOS 
 For each implementation batch, select a family and a specific declaration. Resolve overloads against Apple's declaration before designing the Effect API. Keep related event handling and native state in the same batch. Update evidence only for the paths the change implements. Keep compiled code, native behavior tested on-device, and deferred platform support distinct in review.
 
 **Gauge marked-value labels are intentionally not exposed.** In both the [current-value overload](https://developer.apple.com/documentation/swiftui/gauge/init(value:in:label:currentvaluelabel:markedvaluelabels:)) and the [endpoint overload](https://developer.apple.com/documentation/swiftui/gauge/init(value:in:label:currentvaluelabel:minimumvaluelabel:maximumvaluelabel:markedvaluelabels:)), Apple says of `markedValueLabels`: “The method ignores this parameter.” The documented `GaugeStyleConfiguration` has no property for reading these labels. Both paths have `notExposed` evidence: they remain in the inventory and the queue, are not bound, and are not implementation work. This decision is based on the documented API, not a runtime observation.
+
+## Button inventory
+
+For the six stock button control families, `node scripts/button-controls.mjs --refresh` reads the pinned SDK symbol inventories from `dist/swiftui-catalog/` and updates `schema/button-controls.json`. The TypeScript builder, wire validation and visual history consume that file. `bun run generate:style` regenerates native decoding, role mapping, and SwiftUI modifier application offline; `bun run generate:reference` updates the public prop table. Review availability on SDK upgrades: platform membership alone does not identify the minimum OS or a safe fallback.
+
+This generates the named constant values, not overloads that take arguments (such as `roundedRectangle(radius:)`), localized resources, App Intents, arbitrary Swift style bodies or inherited View modifiers. A child label and an Effect `press` message use the renderer’s composition and event support instead.
+
+`button` answers two separate questions: which SwiftUI declarations are in the supplied inventory, and which Apple **pages** have a renderer source/test citation? It does not infer one from the other.
+
+```sh
+d=dist/swiftui-catalog
+button() { node scripts/swiftui-catalog.mjs button "$d/apple.json" "$d/coverage.json" "$d/coverage_overlays.json" schema/swiftui-evidence.json "$d/working-pages" "$@"; }
+button --expect research/button-inventory-pin.json > "$d/button-inventory.json"
+jq '.counts' "$d/button-inventory.json"
+jq '.groups.button.pages[] | {path, docc, pathEvidence}' "$d/button-inventory.json"
+jq '.groups.inheritedView.pages[] | select(.uncertain != []) | {path, uncertain}' "$d/button-inventory.json"
+```
+
+The [offline pin](button-inventory-pin.json) records the 2026-12-02 input and DocC cache hashes, counts and digest of the entire scoped inventory. The large inputs are not in Git. For a new inventory, refresh the inputs as above and use an existing or empty DocC directory; omit `--expect` for that first run. Missing pages remain uncertain. Review the differences before saving a new pin with `jq '{schema,counts,provenance,inventorySha256}' "$d/button-inventory.json" > research/button-inventory-pin.json`. A newly downloaded Apple index or cache need not reproduce the dated pin. `bun test Tests/swiftui-catalog.test.ts` uses local fixtures and needs neither downloads nor Xcode.
+
+The pin contains **17 Button pages identifying 37 distinct SDK declarations**, including the Button type itself. Two other Button SDK entries (`Body`, `body`) have no matching navigation page. The 5 role pages, 64 style/configuration pages, and 21 control-option pages (ControlSize, ButtonBorderShape, ButtonSizing, ButtonRepeatBehavior) have no confirmed DocC identities in this cache. That is a documentation gap, not a statement that the APIs are unavailable. The style scope uses SwiftUI type names ending in `ButtonStyle` (except `MenuButtonStyle` families) and the two style configuration types. Menu styles, toggle styles, third-party conformers and other modules are not a claim about Button.
+
+`inheritedView` keeps **all 1,032 indexed View member pages**, not just the methods already bound or known to apply to Button. These include non-modifiers, overloaded methods, constrained extensions and APIs for other platforms. Of these pages, 869 have at least one unresolved identity question. `sdkWithoutCandidatePage` also retains SwiftUI SDK members absent from name matches in the scoped index. Counts of distinct identified declarations, uncertain pages and cited pages are different measures and must not be added or reported as a completion percentage.
+
+`pathEvidence` is copied verbatim from the evidence ledger. Read its binding and test scope: a View citation may describe another node kind; a citation on a group page proves nothing about individual overloads. SDK platform lists, resolved identities, and tests cited but not run are not runtime availability checks. For example, the glass prop has wire evidence and a native fallback; it does not imply native glass on macOS 14 or iOS 17. Unassessed means there is no ledger entry, not that the binding is absent.

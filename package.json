@@ -16,7 +16,7 @@
     "./scripts/bundle-hot.ts": "./scripts/bundle-hot.ts"
   },
   "bin": { "effect-swiftui-bundle-hot": "./scripts/bundle-hot.ts" },
-  "files": ["src/swiftui.ts", "src/http.ts", "src/window.ts", "src/drawing.ts", "src/insets.ts", "src/runtime.js", "src/style.ts", "src/style-wire.ts", "src/chrome-wire.ts", "schema/style.schema.json", "src/devtools.ts", "src/native-inspection.ts", "scripts/bundle-hot.ts", "scripts/hot-runtime.ts"],
+  "files": ["src/swiftui.ts", "src/http.ts", "src/window.ts", "src/drawing.ts", "src/insets.ts", "src/runtime.js", "src/style.ts", "src/style-wire.ts", "src/chrome-wire.ts", "schema/style.schema.json", "schema/button-controls.json", "src/devtools.ts", "src/native-inspection.ts", "scripts/bundle-hot.ts", "scripts/hot-runtime.ts"],
   "scripts": {
     "check": "tsc --noEmit",
     "catalog:refresh": "sh scripts/refresh-swiftui-catalog.sh",

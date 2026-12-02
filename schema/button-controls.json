@@ -1,0 +1,55 @@
+{
+  "buttonStyle": {
+    "button": {
+      "accessoryBar": "macos",
+      "accessoryBarAction": "macos",
+      "automatic": "ios+macos",
+      "bordered": "ios+macos",
+      "borderedProminent": "ios+macos",
+      "borderless": "ios+macos",
+      "glass": "ios+macos",
+      "glassProminent": "ios+macos",
+      "link": "macos",
+      "plain": "ios+macos"
+    }
+  },
+  "controlSize": {
+    "button": {
+      "extraLarge": "ios+macos",
+      "large": "ios+macos",
+      "mini": "ios+macos",
+      "regular": "ios+macos",
+      "small": "ios+macos"
+    }
+  },
+  "buttonBorderShape": {
+    "button": {
+      "automatic": "ios+macos",
+      "capsule": "ios+macos",
+      "circle": "ios+macos",
+      "roundedRectangle": "ios+macos"
+    }
+  },
+  "buttonRepeatBehavior": {
+    "button": {
+      "automatic": "ios+macos",
+      "disabled": "ios+macos",
+      "enabled": "ios+macos"
+    }
+  },
+  "buttonSizing": {
+    "button": {
+      "automatic": "ios+macos",
+      "fitted": "ios+macos",
+      "flexible": "ios+macos"
+    }
+  },
+  "role": {
+    "button": {
+      "cancel": "ios+macos",
+      "close": "ios+macos",
+      "confirm": "ios+macos",
+      "destructive": "ios+macos"
+    }
+  }
+}

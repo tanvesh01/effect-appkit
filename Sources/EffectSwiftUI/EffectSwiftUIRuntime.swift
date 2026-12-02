@@ -98,13 +98,14 @@ final class NativeNode: NSObject, EffectSwiftUINodeExport {
     fileprivate(set) var resizing: ImageResizing?
     fileprivate(set) var controlLabel = ""
     fileprivate(set) var fieldAccessibilityLabel = ""
+    fileprivate(set) var buttonControls = ButtonControls()
     fileprivate(set) var textFieldStyle: TextFieldStyleNodeValue?
     fileprivate(set) var submitLabel: SubmitLabelNodeValue = .return
     fileprivate(set) var accessibilityIdentifier = ""
     fileprivate(set) var hintText = ""
     fileprivate(set) var shortcut: KeyboardShortcut?
     // button: nil is Apple's documented "no assigned role", as Button(action:label:) has.
-    fileprivate(set) var buttonRole: ButtonRole?
+    var buttonRole: ButtonRole? { buttonControls.role }
     fileprivate(set) var wantsFocus = false
     fileprivate(set) var focusRevision: UInt = 0
     fileprivate(set) var followBottom = false
@@ -529,19 +530,12 @@ final class EffectSwiftUIRuntime {
             if focused { pendingFocus = node }
             else if pendingFocus === node { pendingFocus = nil }
             node.focusRevision &+= 1
-        case (_, "role") where NodePropControls.role.contains(node.kind):
-            // The schema's x-node-props lists the kinds and wire values; this switch maps each value to SwiftUI.
-            // close and confirm need macOS 26 / iOS 26, after the package targets.
-            let role: ButtonRole?
-            switch RoleNodeValue(rawValue: value) {
-            case nil where value.isEmpty: role = nil
-            case .cancel: role = .cancel
-            case .destructive: role = .destructive
-            case nil:
-                let names = RoleNodeValue.allCases.map(\.rawValue)
-                return bridgeError("Expected an empty \(node.kind) role, \(names.dropLast().joined(separator: ", ")) or \(names.last!)")
+        case ("button", _) where ButtonControls.Key(rawValue: key) != nil:
+            var controls = node.buttonControls
+            guard let prop = ButtonControls.Key(rawValue: key), controls.set(prop, wire: value) else {
+                return bridgeError("Invalid or unavailable button \(key): \(value)")
             }
-            if node.buttonRole != role { node.buttonRole = role }
+            if controls != node.buttonControls { node.buttonControls = controls }
         case ("button", "keyboardShortcut"), ("checkbox", "keyboardShortcut"):
             do { node.shortcut = try Self.shortcut(value) }
             catch { bridgeError(error.localizedDescription) }
@@ -811,7 +805,7 @@ final class EffectSwiftUIRuntime {
             switch kind {
             case _ where SingleLineFields.kinds.contains(kind) || NativeContainers.kinds.contains(kind):
                 node = NativeNode(kind, text: value)
-            case "spacer", "divider", "textEditor", "button", "checkbox", "slider", "stepper", "label", "progress", "gauge", "labeledContent", "symbolLabel", "symbolImage", "text",
+            case "spacer", "divider", "textEditor", "checkbox", "slider", "stepper", "label", "progress", "gauge", "labeledContent", "symbolLabel", "symbolImage", "text",
                  "assetImage", "rectangle", "roundedRectangle", "capsule", "circle", "ellipse", "table":
                 node = NativeNode(kind, text: value)
             case _ where kind.hasPrefix("custom:"):

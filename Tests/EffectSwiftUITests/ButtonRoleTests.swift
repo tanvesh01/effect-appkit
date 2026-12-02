@@ -7,9 +7,57 @@ import XCTest
 
 @MainActor
 final class ButtonRoleTests: XCTestCase {
-    func testBridgeAcceptsOnlyCancelDestructiveAndClearOnButtons() throws {
-        // close and confirm are macOS 26 / iOS 26 roles, after the package targets.
-        for (kind, value) in [("button", "close"), ("button", "confirm"), ("button", "Cancel"), ("button", "none"),
+    func testControlSizeReachesTheButtonAndClearsToInheritedSize() throws {
+        struct SizeLabel: View {
+            @Environment(\.controlSize) var size
+            var body: some View { Color.black.frame(width: size == .large ? 41 : 13, height: 1) }
+        }
+        struct ProbeStyle: ButtonStyle {
+            func makeBody(configuration: Configuration) -> some View { SizeLabel() }
+        }
+        let runtime = try EffectSwiftUIRuntime(script: """
+            const b = __suCreate('button', 'Create'); __suInsert(__suRoot, b, null);
+            __suSet(b, 'controlSize', 'large'); __suListen(b, () => __suSet(b, 'controlSize', ''));
+            """)
+        defer { runtime.close() }
+        let button = try XCTUnwrap(runtime.root.children.first)
+        func width() throws -> Int {
+            try XCTUnwrap(ImageRenderer(content: NodeView(node: button).buttonStyle(ProbeStyle()).controlSize(.small)).cgImage).width
+        }
+        XCTAssertEqual(try width(), 41)
+        button.press()
+        XCTAssertEqual(try width(), 13)
+    }
+
+    func testNativeLabelUsesChildrenThenRestoresTheTitle() throws {
+        struct LabelOnly: PrimitiveButtonStyle {
+            func makeBody(configuration: Configuration) -> some View { configuration.label }
+        }
+        let runtime = try EffectSwiftUIRuntime(script: """
+            const button = __suCreate('button', 'Fallback'), icon = __suCreate('circle', ''), text = __suCreate('text', 'Pin');
+            __suSet(icon, 'style', '{"width":12,"height":12}'); __suInsert(__suRoot, button, null);
+            const steps = [() => { __suInsert(button, icon, null); __suInsert(button, text, null); },
+                           () => { __suRemove(icon); __suRemove(text); }];
+            __suListen(button, () => steps.shift()());
+            """)
+        defer { runtime.close() }
+        let button = try XCTUnwrap(runtime.root.children.first)
+        func pixels(_ view: some View) throws -> Data {
+            let sample = view.buttonStyle(LabelOnly()).frame(width: 160, height: 48).background(.white)
+            return try XCTUnwrap(ImageRenderer(content: sample).cgImage?.dataProvider?.data) as Data
+        }
+        let title = try pixels(Button(action: {}) { Text(verbatim: "Fallback") })
+        let composite = try pixels(Button(action: {}) { HStack { Circle().frame(width: 12, height: 12); Text(verbatim: "Pin") } })
+        XCTAssertNotEqual(title, composite)
+        XCTAssertEqual(try pixels(NodeView(node: button)), title)
+        button.press()
+        XCTAssertEqual(try pixels(NodeView(node: button)), composite)
+        button.press()
+        XCTAssertEqual(try pixels(NodeView(node: button)), title)
+    }
+
+    func testBridgeAcceptsAvailableRolesAndClearOnlyOnButtons() throws {
+        for (kind, value) in [("button", "Cancel"), ("button", "none"),
                               ("checkbox", "cancel"), ("label", "destructive"), ("symbolLabel", "cancel")] {
             XCTAssertThrowsError(try EffectSwiftUIRuntime(script: "__suSet(__suCreate('\(kind)', ''), 'role', '\(value)');"),
                                  "\(kind) role \(value)")
@@ -20,6 +68,18 @@ final class ButtonRoleTests: XCTestCase {
             """)
         defer { runtime.close() }
         XCTAssertNil(try XCTUnwrap(runtime.root.children.first).buttonRole)
+        for value in ["close", "confirm"] {
+            let script = "const b = __suCreate('button', ''); __suSet(b, 'role', '\(value)'); __suInsert(__suRoot, b, null);"
+            #if compiler(>=6.2)
+            if #available(macOS 26, iOS 26, *) {
+                let current = try EffectSwiftUIRuntime(script: script)
+                defer { current.close() }
+                XCTAssertEqual(current.root.children.first?.buttonRole, value == "close" ? .close : .confirm)
+                continue
+            }
+            #endif
+            XCTAssertThrowsError(try EffectSwiftUIRuntime(script: script))
+        }
     }
 
     #if os(macOS)

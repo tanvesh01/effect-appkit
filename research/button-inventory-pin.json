@@ -1,0 +1,66 @@
+{
+  "schema": "effect-swiftui/button-inventory@1",
+  "counts": {
+    "button": {
+      "pages": 17,
+      "resolvedDeclarations": 37,
+      "uncertainPages": 0,
+      "citedPages": 2,
+      "sdkWithoutCandidatePage": 2
+    },
+    "role": {
+      "pages": 5,
+      "resolvedDeclarations": 0,
+      "uncertainPages": 5,
+      "citedPages": 2,
+      "sdkWithoutCandidatePage": 1
+    },
+    "styles": {
+      "pages": 64,
+      "resolvedDeclarations": 0,
+      "uncertainPages": 64,
+      "citedPages": 2,
+      "sdkWithoutCandidatePage": 14
+    },
+    "controlOptions": {
+      "pages": 21,
+      "resolvedDeclarations": 0,
+      "uncertainPages": 21,
+      "citedPages": 0,
+      "sdkWithoutCandidatePage": 18
+    },
+    "inheritedView": {
+      "pages": 1032,
+      "resolvedDeclarations": 440,
+      "uncertainPages": 869,
+      "citedPages": 40,
+      "sdkWithoutCandidatePage": 0
+    }
+  },
+  "provenance": {
+    "tool": {
+      "path": "scripts/swiftui-catalog.mjs",
+      "sha256": "49f336c50dd5b504e540eec6da14f7652855c7b607f51fdad3ae4b2e6eb0c779"
+    },
+    "inputs": {
+      "apple": {
+        "sha256": "2a9a74492056b0823780b5784c5922067decb6905422da0dc9332c60d546a6b6"
+      },
+      "coverage": {
+        "sha256": "57386d0313972a9924c154aa039347907f7113790eb7ffbe7f67a0fa0c756df2"
+      },
+      "overlays": {
+        "sha256": "7c022ab04436f8b24d003a2f0ab5e1f6261dc5561b740c62b842058d78efc03b"
+      },
+      "evidence": {
+        "sha256": "725330d65614d4a83b6bd00c6526ca5a80f5306e5b075cb010529bd91134dd40"
+      }
+    },
+    "docc": {
+      "pagesRead": 2120,
+      "pagesMissing": 6473,
+      "sha256": "8ee4b05da8d5e34ea2e2c9f340d5adc48d57e6db2c8ef68aa02d03dec1d0bdb2"
+    }
+  },
+  "inventorySha256": "b475bd0e1d23f65a7f92526353937b060d068615edfeaf8e5d9d214f226243fe"
+}

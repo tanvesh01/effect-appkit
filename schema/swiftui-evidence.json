@@ -1,9 +1,9 @@
 {
   "/documentation/swiftui/button": {
     "status": "partial",
-    "binding": "h.button takes a string title and emits press with no payload; it does not expose roles or arbitrary label views.",
+    "binding": "h.button renders its Effect children as the label, falling back to its text title when empty, and emits press with no payload. Roles come from the button-controls SDK snapshot; close and confirm require version 26. An omitted role leaves the button unassigned.",
     "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
-    "test": "Tests/windows.swift"
+    "test": "Tests/EffectSwiftUITests/ButtonRoleTests.swift"
   },
   "/documentation/swiftui/capsule/init(style:)": {
     "status": "partial",
@@ -295,7 +295,7 @@
   },
   "/documentation/swiftui/button/init(role:action:label:)": {
     "status": "partial",
-    "binding": "h.button takes a text title, a press event and a cancel or destructive role. Undefined removes the role. No custom label view.",
+    "binding": "The renderer uses Button(role:action:label:) with the node's press action. Effect children form an HStack label; without children it uses the title. Undefined removes the role; newer roles require version 26.",
     "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
     "test": "Tests/EffectSwiftUITests/ButtonRoleTests.swift"
   },
@@ -309,6 +309,30 @@
     "status": "partial",
     "binding": "h.button accepts the destructive role. No general ButtonRole value is exported to other controls.",
     "source": "Sources/EffectSwiftUI/EffectSwiftUIRuntime.swift",
+    "test": "Tests/EffectSwiftUITests/ButtonRoleTests.swift"
+  },
+  "/documentation/swiftui/primitivebuttonstyle/glass": {
+    "status": "partial",
+    "binding": "The h.button buttonStyle prop accepts glass. The renderer selects .glass with compiler 6.2 or later on macOS/iOS 26 or later; otherwise it selects .bordered. The test checks the wire value, not the native glass appearance.",
+    "source": "Sources/EffectSwiftUI/ButtonControls.swift",
+    "test": "Tests/compatibility/button-role.test.ts"
+  },
+  "/documentation/swiftui/primitivebuttonstyle/glassprominent": {
+    "status": "partial",
+    "binding": "The h.button buttonStyle prop accepts glassProminent. The renderer selects .glassProminent with compiler 6.2 or later on macOS/iOS 26 or later; otherwise it selects .borderedProminent. The test checks the wire value, not the native glass appearance.",
+    "source": "Sources/EffectSwiftUI/ButtonControls.swift",
+    "test": "Tests/compatibility/button-role.test.ts"
+  },
+  "/documentation/swiftui/view/buttonstyle(_:)": {
+    "status": "partial",
+    "binding": "The h.button buttonStyle prop selects built-in styles, including glass and glassProminent with bordered fallbacks. The prop does not accept a user-defined Swift ButtonStyle. This is an overload-group citation, not evidence for every overload.",
+    "source": "Sources/EffectSwiftUI/ButtonControls.swift",
+    "test": "Tests/compatibility/button-role.test.ts"
+  },
+  "/documentation/swiftui/view/controlsize(_:)": {
+    "status": "partial",
+    "binding": "h.button accepts one stock ControlSize. Clearing it restores the inherited size. This does not expose range-valued control sizes.",
+    "source": "Sources/EffectSwiftUI/ButtonControls.swift",
     "test": "Tests/EffectSwiftUITests/ButtonRoleTests.swift"
   },
   "/documentation/swiftui/shape/fill(_:style:)": {

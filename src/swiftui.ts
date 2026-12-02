@@ -13,6 +13,7 @@ import { color as isStyleColor, cornerSize, encodeResizable, encodeStyle, shapeS
 import type { StyleAlignment, StyleColor } from "./style-wire.js"
 import type { ChromeItem, ChromeMenu, ChromePicker, ChromeToolbar } from "./chrome-wire.js"
 import schema from "../schema/style.schema.json" with { type: "json" }
+import buttonControls from "../schema/button-controls.json" with { type: "json" }
 
 export { defineStyles, type ImageResizable } from "./style.js"
 export type { StyleColor, StyleWire } from "./style-wire.js"
@@ -94,7 +95,7 @@ type ButtonProps = FocusProps & HintProps & { title: string; keyboardShortcut: K
 // this host's check and Swift's NodePropControls all derive from that list. SwiftUI owns what the prop does.
 // View.disabled(_:). SwiftUI combines it with every ancestor, so `false` cannot re-enable inside a disabled
 // container or host; undefined is false.
-type NodeProps = typeof schema["x-node-props"]
+type NodeProps = typeof schema["x-node-props"] & typeof buttonControls
 export type TableColumn<Key extends string = string> = { readonly id: Key; readonly title: string }
 export type TableRow<Key extends string = string> = { readonly id: string; readonly cells: Readonly<Record<Key, string>> }
 export type TableSort<Key extends string = string> = { readonly column: Key; readonly ascending: boolean }
@@ -115,15 +116,14 @@ type BuiltInProps<Kind extends string, Axis extends StyleAlignment = never> = St
   { [P in keyof NodeProps as Kind extends keyof NodeProps[P] ? P : never]:
     (P extends keyof NodeValues ? NodeValues[P] : keyof NodeProps[P][Kind & keyof NodeProps[P]]) | undefined }
 // Enumerated node props: each eligible kind maps to its { value: true } set; undefined clears to the empty wire.
-const nodeProps: Record<string, Record<string, unknown>> = schema["x-node-props"]
+const nodeProps: Record<string, Record<string, unknown>> = { ...schema["x-node-props"], ...buttonControls }
 function enumValues(kind: string, key: string): object | undefined {
   if (!Object.hasOwn(nodeProps, key) || !Object.hasOwn(nodeProps[key]!, kind)) return undefined
   const values = nodeProps[key]![kind]
   return typeof values === "object" && values !== null ? values : undefined
 }
 /**
- * Button(role:action:label:) with ButtonRole.cancel or .destructive (macOS 12, iOS 15). Undefined passes a nil role,
- * which Apple documents as no assigned role. close and confirm need macOS 26 / iOS 26, after the package targets.
+ * Button(role:action:label:). Undefined passes a nil role. close and confirm require macOS 26 / iOS 26.
  */
 export type ButtonRole = keyof NodeProps["role"]["button"]
 /** SwiftUI submitLabel(_:). Clearing selects the stock Return label; the submit event is independent. */
@@ -241,7 +241,8 @@ type Tags<Msg> = {
   /** A list or form section with a persistent Text footer. Use section for no footer; an empty string is a present footer. */
   readonly sectionWithFooter: FootedSectionBuilder<Msg>
   readonly textEditor: Control<Msg, FocusProps & BuiltInProps<"textEditor"> & { value: string }, { change: string; submit: string }>
-  readonly button: Control<Msg, ButtonProps & BuiltInProps<"button">, { press: undefined }>
+  /** Children form the label; title is the fallback and the title of a native dialog action. */
+  readonly button: Layout<Msg, ButtonProps & BuiltInProps<"button">, { press: undefined; accessibilityAction: string }>
   readonly checkbox: Control<Msg, ButtonProps & BuiltInProps<"checkbox"> & { checked: boolean }, { change: boolean }>
   readonly stepper: Control<Msg, StepperProps, { change: number }>
   readonly slider: Control<Msg, FocusProps & HintProps & BuiltInProps<"slider"> & { value: number }, { change: number }>
@@ -285,7 +286,6 @@ export const vocabulary: View.Vocabulary<Elements> = {
     table: new View.ElementBuilder("table"),
     ...Object.fromEntries(Object.keys(fields.kinds).map(kind => [kind, new View.ElementBuilder(kind)])),
     textEditor: new View.ElementBuilder("textEditor"),
-    button: new View.ElementBuilder("button"),
     checkbox: new View.ElementBuilder("checkbox"),
     slider: new View.ElementBuilder("slider"),
     stepper: new View.ElementBuilder("stepper"),

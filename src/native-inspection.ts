@@ -3,6 +3,7 @@ import type * as Effect from "effect/Effect"
 import type { Bridge, NativeNode } from "./swiftui.js"
 import { encodeResizable, encodeStyle } from "./style.js"
 import schema from "../schema/style.schema.json" with { type: "json" }
+import buttonControls from "../schema/button-controls.json" with { type: "json" }
 
 export type Outcome = { _tag: "Updated" | "Failed"; seq: number } | { _tag: "Ignored"; reason: string } | { _tag: "Unknown" }
 
@@ -44,7 +45,7 @@ type Display = { style?: string; disabled?: true; labelsHidden?: true; modifiers
   | { kind: "sectionWithFooter"; value: string; footer: string; children: Display[] }
   | { kind: "label"; value: string; lineLimit?: number | null }
   | { kind: "text" | "slider"; value: string }
-  | { kind: "button"; value: string; role: string }
+  | { kind: "button"; value: string; children: Display[] }
   | { kind: "checkbox"; value: string; checked: boolean }
   // value is the title. range is the bridge wire: "" for the default, otherwise its JSON. step defaults to 1.
   | { kind: "stepper"; value: string; stepValue: number; range: string; step: number }
@@ -173,7 +174,16 @@ export function visualHistory(bridge: Bridge & InspectionBridge) {
           units += display.footer.length
           break
         }
-        case "button": display = { kind, value: String(props?.title ?? ""), role: typeof props?.role === "string" ? props.role : "" }; break
+        case "button": {
+          const children: Display[] = []
+          for (const kid of rec.kids ?? []) displays(kid, children)
+          display = { kind, value: String(props?.title ?? ""), children }
+          for (const key of Object.keys(buttonControls)) {
+            const wire = props?.[key]
+            if (typeof wire === "string") (display.modifiers ??= {})[key] = wire
+          }
+          break
+        }
         case "checkbox": display = { kind, value: String(props?.title ?? ""), checked: props?.checked === true }; break
         case "slider": display = { kind, value: String(props?.value ?? 0) }; break
         case "stepper": display = { kind, value: String(props?.title ?? ""), stepValue: typeof props?.value === "number" ? props.value : 0,
@@ -264,7 +274,6 @@ export function visualHistory(bridge: Bridge & InspectionBridge) {
       bridge.__suSet(node, "step", String(item.step))
       bridge.__suSet(node, "value", String(item.stepValue))
     }
-    if (item.kind === "button" && item.role !== "") bridge.__suSet(node, "role", item.role)
     if (item.kind === "gauge") {
       if (item.bounds !== "") bridge.__suSet(node, "bounds", item.bounds)
       if (item.currentValueLabel !== "") bridge.__suSet(node, "currentValueLabel", item.currentValueLabel)

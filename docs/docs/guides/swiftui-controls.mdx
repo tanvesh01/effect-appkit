@@ -27,7 +27,7 @@ See the [generated binding reference](../components/bindings.mdx) for each build
 | `h.symbolImage` | `systemName`; optional `variableValue` (0–1) for symbols that support it; optional `accessibilityLabel` overrides the system label | No event |
 | `h.assetImage` | `name` identifies an image resource in the app’s main bundle. SwiftUI uses the same name as its accessibility localization key. | No event |
 | `h.rectangle`, `h.roundedRectangle`, `h.capsule`, `h.circle`, `h.ellipse` | Optional `fill` and `stroke` paint the shape. Rounded rectangles take `cornerRadius` in points. Rounded rectangles and capsules accept `cornerStyle`: `circular` or `continuous`. Omit it for SwiftUI's default. | No event |
-| `h.button` | `title`; optional `role` (`"cancel"` or `"destructive"`), focus and keyboard shortcut | `press` |
+| `h.button` | `title` or a child label; optional native style, size, shape, role, repeat behavior, focus and keyboard shortcut. See [Size and style a button](#size-and-style-a-button). | `press` |
 | `h.checkbox` | `title` and `checked`; optional focus and keyboard shortcut | `change` with a boolean |
 | `h.slider` | Numeric `value`; optional `accessibilityLabel` and focus | `change` with a number |
 | `h.stepper` | Verbatim `title`, safe-integer `value`, optional inclusive `range: { lower, upper }`, and positive integer `step` (default 1). Without bounds the range spans all JavaScript safe integers. | `change` with the proposed integer; render the accepted model value |
@@ -143,6 +143,20 @@ Use `h.scroll.prop("followBottom", true).children(...)` for a growing list. Appe
 Use `h.scroll.prop("axis", "horizontal").children(...)` for a single row. It scrolls horizontally and ignores `followBottom`. Clearing `axis` restores the vertical stack.
 
 By default, a `zStack` respects the host's safe area. Set `ignoresSafeArea` to `"top"`, `"bottom"`, `"leading"`, `"trailing"`, `"horizontal"`, `"vertical"`, or `"all"` to extend through those container edges. Keyboard avoidance remains enabled. For an edge-to-edge background, apply the prop to the background stack, not the controls above it.
+
+## Size and style a button
+
+```ts
+h.button
+  .prop("buttonStyle", "glassProminent")
+  .prop("controlSize", "large")
+  .on("press", Message.Create())
+  .children(h.symbolLabel.prop("systemImage", "plus").prop("title", "Create"))
+```
+
+`controlSize` changes the native control size, not its outer frame. `buttonBorderShape` selects a stock outline, `buttonSizing` controls how the button uses available width, and `buttonRepeatBehavior` controls what happens when someone holds the button. Clear a property with `undefined` to restore the inherited setting. Supply a `title` for alert and confirmation-dialog actions, where the system controls the label.
+
+`buttonSizing` and the `close` and `confirm` roles require the version 26 SDK and OS. `glass` and `glassProminent` use bordered and bordered prominent styles respectively on earlier systems. `link`, `accessoryBar`, and `accessoryBarAction` are macOS-only. Apart from the documented glass fallbacks, an unavailable option reports a bridge error.
 
 ## Navigate with a model path
 
