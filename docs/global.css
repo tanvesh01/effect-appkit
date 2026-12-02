@@ -1,0 +1,11 @@
+@font-face {
+  font-family: "Paper Mono";
+  src: url("/fonts/paper-mono.woff2") format("woff2");
+  font-weight: 100 800;
+  font-display: swap;
+}
+
+:root {
+  --font-mono: "Paper Mono", ui-monospace, monospace;
+  --font-code: var(--font-mono);
+}

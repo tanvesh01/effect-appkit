@@ -1,0 +1,23 @@
+---
+title: Buttons and text input
+description: Send actions from a button and keep a native text field in sync with the model.
+---
+
+A button sends an action. A text field proposes a value. Store the accepted value in your Effect model and render it back to the field.
+
+```ts
+h.row.children(
+  h.textField
+    .prop("placeholder", "Trip name")
+    .prop("value", model.title)
+    .on("change", (title) => Message.Edited({ title })),
+  h.button
+    .prop("title", "Save")
+    .prop("disabled", model.title.trim() === "")
+    .on("press", Message.Save()),
+);
+```
+
+Handle `Edited` by updating `title`. To reject an edit, keep the old value. Use `h.textEditor` for multiline text or `h.secureField` for masked input. Masking does not redact the string from your model or DevTools.
+
+Use `h.checkbox` for a boolean choice, `h.slider` for a numeric value, or `h.stepper` for integer steps. Each sends `change`; the model decides what to commit. See [focus and shortcuts](../interface/keyboard.mdx) for keyboard input.

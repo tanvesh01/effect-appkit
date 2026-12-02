@@ -1,0 +1,18 @@
+---
+title: Sheets, popovers, and alerts
+description: Present an editor or ask for a decision without adding a route.
+---
+
+Use a sheet for an editor with its own content. Keep the declaration mounted and change `isPresented` to open or close it. Let native dismissal update the same model flag:
+
+```ts
+h.zStack.children(
+  h.button.prop("title", "Edit").on("press", Message.Open()),
+  h.sheet
+    .prop("isPresented", model.editing)
+    .on("dismissed", Message.Close())
+    .children(editor),
+);
+```
+
+Use `h.popover` for content attached to an anchor. Supply the anchor as its first child. For a decision, use `h.alert` or `h.confirmationDialog` with button actions after the anchor. Put the operation in the chosen button’s `press` handler: a user can dismiss a presentation without choosing an action.

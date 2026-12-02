@@ -1,0 +1,17 @@
+---
+title: Keyboard focus and submission
+description: Request focus, handle Return, and attach a keyboard shortcut.
+---
+
+Set `focused` to request or release focus. This is a model request, not a notification that the user selected a field. Use `change` for typing and `submit` for Return:
+
+```ts
+h.textField
+  .prop("placeholder", "Find a stop")
+  .prop("value", model.query)
+  .prop("submitLabel", "search")
+  .on("change", (query) => Message.Edited({ query }))
+  .on("submit", (query) => Message.Searched({ query }));
+```
+
+`submitLabel` changes the return-key label, not the event. For a button or checkbox, set `keyboardShortcut` to invoke the control’s existing action. The [counter quickstart](../quickstart.mdx) shows the app setup; `src/counter.ts` includes the shortcut declaration.
