@@ -17,10 +17,11 @@ jobs:
         with:
           bun-version: 1.3.14
       - run: bun install --frozen-lockfile --ignore-scripts
-      - name: Check generated style models
+      - name: Check generated wire models
         run: |
           bun run generate:style
-          set -- src/style-wire.ts Sources/EffectSwiftUI/StyleWire.swift
+          bun run generate:chrome
+          set -- src/style-wire.ts Sources/EffectSwiftUI/StyleWire.swift Sources/EffectSwiftUI/StyleBounds.swift Sources/EffectSwiftUI/StyleControls.swift Sources/EffectSwiftUI/LabelModifiers.swift src/chrome-wire.ts Sources/EffectSwiftUI/ChromeWire.swift
           git ls-files --error-unmatch -- "$@" >/dev/null
           git diff --exit-code HEAD -- "$@"
       - run: bun run test

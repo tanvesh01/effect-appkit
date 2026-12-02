@@ -1,0 +1,618 @@
+{
+  "source": "Apple DocC JSON from https://developer.apple.com/tutorials/data<path>.json, fetched 2026-12-02 and trimmed to the fields the resolver reads",
+  "pages": {
+    "/documentation/swiftui/view/accessibilityhint(_:)": {
+      "identifier": {
+        "interfaceLanguage": "swift",
+        "url": "doc://com.apple.SwiftUI/documentation/SwiftUI/View/accessibilityHint(_:)"
+      },
+      "metadata": {
+        "externalID": "s:7SwiftUI4ViewPAAE17accessibilityHintyAA15ModifiedContentVyxAA31AccessibilityAttachmentModifierVG10Foundation23LocalizedStringResourceVF::OverloadGroup",
+        "title": "accessibilityHint(_:)",
+        "symbolKind": "method",
+        "platforms": [
+          {
+            "introducedAt": "16.0",
+            "name": "iOS"
+          },
+          {
+            "introducedAt": "16.0",
+            "name": "iPadOS"
+          },
+          {
+            "introducedAt": "16.0",
+            "name": "Mac Catalyst"
+          },
+          {
+            "introducedAt": "13.0",
+            "name": "macOS"
+          },
+          {
+            "introducedAt": "16.0",
+            "name": "tvOS"
+          },
+          {
+            "introducedAt": "1.0",
+            "name": "visionOS"
+          },
+          {
+            "introducedAt": "9.0",
+            "name": "watchOS"
+          }
+        ]
+      },
+      "variants": [
+        {
+          "paths": [
+            "/documentation/swiftui/view/accessibilityhint(_:)"
+          ],
+          "traits": [
+            {
+              "interfaceLanguage": "swift"
+            }
+          ]
+        }
+      ],
+      "primaryContentSections": [
+        {
+          "kind": "declarations",
+          "declarations": [
+            {
+              "languages": [
+                "swift"
+              ],
+              "otherDeclarations": {
+                "declarations": [
+                  {
+                    "identifier": "doc://com.apple.SwiftUI/documentation/SwiftUI/View/accessibilityHint(_:)-3rdgs"
+                  },
+                  {
+                    "identifier": "doc://com.apple.SwiftUI/documentation/SwiftUI/View/accessibilityHint(_:)-3i2vu"
+                  },
+                  {
+                    "identifier": "doc://com.apple.SwiftUI/documentation/SwiftUI/View/accessibilityHint(_:)-6gek2"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "/documentation/swiftui/view/accessibilityhint(_:)-3rdgs": {
+      "identifier": {
+        "interfaceLanguage": "swift",
+        "url": "doc://com.apple.SwiftUI/documentation/SwiftUI/View/accessibilityHint(_:)-3rdgs"
+      },
+      "metadata": {
+        "externalID": "s:7SwiftUI4ViewPAAE17accessibilityHintyAA15ModifiedContentVyxAA31AccessibilityAttachmentModifierVGAA4TextVF",
+        "title": "accessibilityHint(_:)",
+        "symbolKind": "method",
+        "platforms": [
+          {
+            "introducedAt": "14.0",
+            "name": "iOS"
+          },
+          {
+            "introducedAt": "14.0",
+            "name": "iPadOS"
+          },
+          {
+            "introducedAt": "14.0",
+            "name": "Mac Catalyst"
+          },
+          {
+            "introducedAt": "11.0",
+            "name": "macOS"
+          },
+          {
+            "introducedAt": "14.0",
+            "name": "tvOS"
+          },
+          {
+            "introducedAt": "1.0",
+            "name": "visionOS"
+          },
+          {
+            "introducedAt": "7.0",
+            "name": "watchOS"
+          }
+        ]
+      },
+      "variants": [
+        {
+          "paths": [
+            "/documentation/swiftui/view/accessibilityhint(_:)-3rdgs"
+          ],
+          "traits": [
+            {
+              "interfaceLanguage": "swift"
+            }
+          ]
+        }
+      ],
+      "primaryContentSections": [
+        {
+          "kind": "declarations",
+          "declarations": [
+            {
+              "languages": [
+                "swift"
+              ],
+              "otherDeclarations": {
+                "declarations": [
+                  {
+                    "identifier": "doc://com.apple.SwiftUI/documentation/SwiftUI/View/accessibilityHint(_:)-8g0jv"
+                  },
+                  {
+                    "identifier": "doc://com.apple.SwiftUI/documentation/SwiftUI/View/accessibilityHint(_:)-3i2vu"
+                  },
+                  {
+                    "identifier": "doc://com.apple.SwiftUI/documentation/SwiftUI/View/accessibilityHint(_:)-6gek2"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "/documentation/swiftui/view/accessibilityhint(_:)-3i2vu": {
+      "identifier": {
+        "interfaceLanguage": "swift",
+        "url": "doc://com.apple.SwiftUI/documentation/SwiftUI/View/accessibilityHint(_:)-3i2vu"
+      },
+      "metadata": {
+        "externalID": "s:7SwiftUI4ViewPAAE17accessibilityHintyAA15ModifiedContentVyxAA31AccessibilityAttachmentModifierVGAA18LocalizedStringKeyVF",
+        "title": "accessibilityHint(_:)",
+        "symbolKind": "method",
+        "platforms": [
+          {
+            "introducedAt": "14.0",
+            "name": "iOS"
+          },
+          {
+            "introducedAt": "14.0",
+            "name": "iPadOS"
+          },
+          {
+            "introducedAt": "14.0",
+            "name": "Mac Catalyst"
+          },
+          {
+            "introducedAt": "11.0",
+            "name": "macOS"
+          },
+          {
+            "introducedAt": "14.0",
+            "name": "tvOS"
+          },
+          {
+            "introducedAt": "1.0",
+            "name": "visionOS"
+          },
+          {
+            "introducedAt": "7.0",
+            "name": "watchOS"
+          }
+        ]
+      },
+      "variants": [
+        {
+          "paths": [
+            "/documentation/swiftui/view/accessibilityhint(_:)-3i2vu"
+          ],
+          "traits": [
+            {
+              "interfaceLanguage": "swift"
+            }
+          ]
+        }
+      ],
+      "primaryContentSections": [
+        {
+          "kind": "declarations",
+          "declarations": [
+            {
+              "languages": [
+                "swift"
+              ],
+              "otherDeclarations": {
+                "declarations": [
+                  {
+                    "identifier": "doc://com.apple.SwiftUI/documentation/SwiftUI/View/accessibilityHint(_:)-8g0jv"
+                  },
+                  {
+                    "identifier": "doc://com.apple.SwiftUI/documentation/SwiftUI/View/accessibilityHint(_:)-3rdgs"
+                  },
+                  {
+                    "identifier": "doc://com.apple.SwiftUI/documentation/SwiftUI/View/accessibilityHint(_:)-6gek2"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "/documentation/swiftui/view/accessibilityhint(_:)-6gek2": {
+      "identifier": {
+        "interfaceLanguage": "swift",
+        "url": "doc://com.apple.SwiftUI/documentation/SwiftUI/View/accessibilityHint(_:)-6gek2"
+      },
+      "metadata": {
+        "externalID": "s:7SwiftUI4ViewPAAE17accessibilityHintyAA15ModifiedContentVyxAA31AccessibilityAttachmentModifierVGqd__SyRd__lF",
+        "title": "accessibilityHint(_:)",
+        "symbolKind": "method",
+        "platforms": [
+          {
+            "introducedAt": "14.0",
+            "name": "iOS"
+          },
+          {
+            "introducedAt": "14.0",
+            "name": "iPadOS"
+          },
+          {
+            "introducedAt": "14.0",
+            "name": "Mac Catalyst"
+          },
+          {
+            "introducedAt": "11.0",
+            "name": "macOS"
+          },
+          {
+            "introducedAt": "14.0",
+            "name": "tvOS"
+          },
+          {
+            "introducedAt": "1.0",
+            "name": "visionOS"
+          },
+          {
+            "introducedAt": "7.0",
+            "name": "watchOS"
+          }
+        ]
+      },
+      "variants": [
+        {
+          "paths": [
+            "/documentation/swiftui/view/accessibilityhint(_:)-6gek2"
+          ],
+          "traits": [
+            {
+              "interfaceLanguage": "swift"
+            }
+          ]
+        }
+      ],
+      "primaryContentSections": [
+        {
+          "kind": "declarations",
+          "declarations": [
+            {
+              "languages": [
+                "swift"
+              ],
+              "otherDeclarations": {
+                "declarations": [
+                  {
+                    "identifier": "doc://com.apple.SwiftUI/documentation/SwiftUI/View/accessibilityHint(_:)-8g0jv"
+                  },
+                  {
+                    "identifier": "doc://com.apple.SwiftUI/documentation/SwiftUI/View/accessibilityHint(_:)-3rdgs"
+                  },
+                  {
+                    "identifier": "doc://com.apple.SwiftUI/documentation/SwiftUI/View/accessibilityHint(_:)-3i2vu"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "/documentation/swiftui/view/frame(width:height:alignment:)": {
+      "identifier": {
+        "interfaceLanguage": "swift",
+        "url": "doc://com.apple.SwiftUI/documentation/SwiftUI/View/frame(width:height:alignment:)"
+      },
+      "metadata": {
+        "externalID": "s:7SwiftUI4ViewPAAE5frame5width6height9alignmentQr14CoreFoundation7CGFloatVSg_AkA9AlignmentVtF",
+        "title": "frame(width:height:alignment:)",
+        "symbolKind": "method",
+        "platforms": [
+          {
+            "introducedAt": "13.0",
+            "name": "iOS"
+          },
+          {
+            "introducedAt": "13.0",
+            "name": "iPadOS"
+          },
+          {
+            "introducedAt": "13.0",
+            "name": "Mac Catalyst"
+          },
+          {
+            "introducedAt": "10.15",
+            "name": "macOS"
+          },
+          {
+            "introducedAt": "13.0",
+            "name": "tvOS"
+          },
+          {
+            "introducedAt": "1.0",
+            "name": "visionOS"
+          },
+          {
+            "introducedAt": "6.0",
+            "name": "watchOS"
+          }
+        ]
+      },
+      "variants": [
+        {
+          "paths": [
+            "/documentation/swiftui/view/frame(width:height:alignment:)"
+          ],
+          "traits": [
+            {
+              "interfaceLanguage": "swift"
+            }
+          ]
+        }
+      ],
+      "primaryContentSections": [
+        {
+          "kind": "declarations",
+          "declarations": [
+            {
+              "languages": [
+                "swift"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "/documentation/swiftui/text/init(_:)": {
+      "identifier": {
+        "interfaceLanguage": "swift",
+        "url": "doc://com.apple.SwiftUI/documentation/SwiftUI/Text/init(_:)"
+      },
+      "metadata": {
+        "externalID": "s:7SwiftUI4TextVyAC10Foundation16AttributedStringVcfc::OverloadGroup",
+        "title": "init(_:)",
+        "symbolKind": "init",
+        "platforms": [
+          {
+            "introducedAt": "15.0",
+            "name": "iOS"
+          },
+          {
+            "introducedAt": "15.0",
+            "name": "iPadOS"
+          },
+          {
+            "introducedAt": "15.0",
+            "name": "Mac Catalyst"
+          },
+          {
+            "introducedAt": "12.0",
+            "name": "macOS"
+          },
+          {
+            "introducedAt": "15.0",
+            "name": "tvOS"
+          },
+          {
+            "introducedAt": "1.0",
+            "name": "visionOS"
+          },
+          {
+            "introducedAt": "8.0",
+            "name": "watchOS"
+          }
+        ]
+      },
+      "variants": [
+        {
+          "paths": [
+            "/documentation/swiftui/text/init(_:)"
+          ],
+          "traits": [
+            {
+              "interfaceLanguage": "swift"
+            }
+          ]
+        }
+      ],
+      "variantOverrides": [
+        {
+          "traits": [
+            {
+              "interfaceLanguage": "occ"
+            }
+          ],
+          "patch": [
+            {
+              "op": "replace",
+              "path": "/references/doc:~1~1com.apple.documentation~1documentation~1Foundation~1InlinePresentationIntent/title",
+              "value": "NSInlinePresentationIntent"
+            }
+          ]
+        }
+      ],
+      "primaryContentSections": [
+        {
+          "kind": "declarations",
+          "declarations": [
+            {
+              "languages": [
+                "swift"
+              ],
+              "otherDeclarations": {
+                "declarations": [
+                  {
+                    "identifier": "doc://com.apple.SwiftUI/documentation/SwiftUI/Text/init(_:)-4k7ab"
+                  },
+                  {
+                    "identifier": "doc://com.apple.SwiftUI/documentation/SwiftUI/Text/init(_:)-60ax7"
+                  },
+                  {
+                    "identifier": "doc://com.apple.SwiftUI/documentation/SwiftUI/Text/init(_:)-56n81"
+                  },
+                  {
+                    "identifier": "doc://com.apple.SwiftUI/documentation/SwiftUI/Text/init(_:)-1s6o1"
+                  },
+                  {
+                    "identifier": "doc://com.apple.SwiftUI/documentation/SwiftUI/Text/init(_:)-9d1g4"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "/documentation/swiftui/binding/subscript(_:)": {
+      "identifier": {
+        "interfaceLanguage": "swift",
+        "url": "doc://com.apple.SwiftUI/documentation/SwiftUI/Binding/subscript(_:)"
+      },
+      "metadata": {
+        "externalID": "s:7SwiftUI7BindingV012_RealityKit_aB00D10Foundation6EntityC10ObservableV10ComponentsVRszlEyACyqd__SgGqd__mcAE9ComponentRd__luip::OverloadGroup",
+        "title": "subscript(_:)",
+        "symbolKind": "subscript",
+        "platforms": [
+          {
+            "introducedAt": "26.0",
+            "name": "iOS"
+          },
+          {
+            "introducedAt": "26.0",
+            "name": "iPadOS"
+          },
+          {
+            "introducedAt": "26.0",
+            "name": "Mac Catalyst"
+          },
+          {
+            "introducedAt": "26.0",
+            "name": "macOS"
+          },
+          {
+            "introducedAt": "26.0",
+            "name": "tvOS"
+          },
+          {
+            "introducedAt": "26.0",
+            "name": "visionOS"
+          }
+        ]
+      },
+      "variants": [
+        {
+          "paths": [
+            "/documentation/swiftui/binding/subscript(_:)"
+          ],
+          "traits": [
+            {
+              "interfaceLanguage": "swift"
+            }
+          ]
+        }
+      ],
+      "primaryContentSections": [
+        {
+          "kind": "declarations",
+          "declarations": [
+            {
+              "languages": [
+                "swift"
+              ],
+              "otherDeclarations": {
+                "declarations": [
+                  {
+                    "identifier": "doc://com.apple.SwiftUI/documentation/SwiftUI/Binding/subscript(_:)-9ctoz"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "/documentation/swiftui/binding/subscript(_:)-9ctoz": {
+      "identifier": {
+        "interfaceLanguage": "swift",
+        "url": "doc://com.apple.SwiftUI/documentation/SwiftUI/Binding/subscript(_:)-9ctoz"
+      },
+      "metadata": {
+        "externalID": "s:7SwiftUI7BindingV012_RealityKit_aB00D10Foundation6EntityC10ObservableV10ComponentsVRszlEyACyqd__SgGqd__mcAE37_ImplicitlyAnimatableBuiltinComponentRd__luip",
+        "title": "subscript(_:)",
+        "symbolKind": "subscript",
+        "platforms": [
+          {
+            "introducedAt": "26.0",
+            "name": "iOS"
+          },
+          {
+            "introducedAt": "26.0",
+            "name": "iPadOS"
+          },
+          {
+            "introducedAt": "26.0",
+            "name": "Mac Catalyst"
+          },
+          {
+            "introducedAt": "26.0",
+            "name": "macOS"
+          },
+          {
+            "introducedAt": "26.0",
+            "name": "tvOS"
+          },
+          {
+            "introducedAt": "26.0",
+            "name": "visionOS"
+          }
+        ]
+      },
+      "variants": [
+        {
+          "paths": [
+            "/documentation/swiftui/binding/subscript(_:)-9ctoz"
+          ],
+          "traits": [
+            {
+              "interfaceLanguage": "swift"
+            }
+          ]
+        }
+      ],
+      "primaryContentSections": [
+        {
+          "kind": "declarations",
+          "declarations": [
+            {
+              "languages": [
+                "swift"
+              ],
+              "otherDeclarations": {
+                "declarations": [
+                  {
+                    "identifier": "doc://com.apple.SwiftUI/documentation/SwiftUI/Binding/subscript(_:)-4vwl6"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

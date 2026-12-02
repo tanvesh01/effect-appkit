@@ -28,4 +28,4 @@ The widget runs in its own process. It does **not** run JavaScriptCore or connec
 
 To see when WidgetKit calls the provider in a Debug build, [inspect the Next Stop widget provider](../guides/swiftui-devtools.mdx#inspect-the-next-stop-widget-provider).
 
-[Widget timeline provider](https://github.com/tanvesh01/effect-swiftui/blob/0.4.0/Apple/Widget/NextStopWidget.swift) · [SwiftUI card and sizing rules](https://github.com/tanvesh01/effect-swiftui/blob/0.4.0/Apple/Shared/TripCard.swift)
+The build compiles [the TypeScript widget layouts](https://github.com/tanvesh01/effect-swiftui/blob/main/examples/travel-notebook/widget.ts) into `NextStopViews.json`. The [timeline provider](https://github.com/tanvesh01/effect-swiftui/blob/main/Apple/Widget/NextStopWidget.swift) binds a saved revision to those layouts. The extension uses a read-only native renderer; it does not start Effect or request network access.

@@ -20,6 +20,9 @@ trap 'exit 1' HUP INT TERM
 
 export NODE_ENV=development
 bundle="$watchdir/$example.js"
+if [ "$example" = workspace ]; then
+    bun -e 'import window from "./examples/travel-notebook/window.ts"; console.log(JSON.stringify(window))' > "$watchdir/$example.window.json"
+fi
 bun scripts/bundle-hot.ts "$entry" "$bundle"
 sh scripts/package-app.sh EffectCounter
 

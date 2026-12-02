@@ -1,8 +1,37 @@
 import JavaScriptCore
 import SwiftUI
+#if os(macOS)
+import AppKit
+#else
+import UIKit
+#endif
 
 // Script may retain node identity, but cannot invoke the model's native methods.
 @objc private protocol EffectSwiftUINodeExport: JSExport {}
+
+enum LabelLineLimit: Equatable {
+    case inherited, maximum(Int?)
+}
+
+struct TabDescriptor: Decodable, Equatable {
+    let id: String
+    let title: String
+}
+
+struct ScrollRequest: Decodable, Equatable {
+    let anchor: String
+    let sequence: Int
+}
+
+struct RelativeFrame: Decodable {
+    enum Axis: String, Decodable { case horizontal, vertical }
+    let axis: Axis
+    let fraction, min, max: CGFloat
+}
+
+private func isPageID(_ id: String) -> Bool {
+    !id.isEmpty && id.utf8.elementsEqual(id.precomposedStringWithCanonicalMapping.utf8)
+}
 
 @MainActor @Observable
 final class NativeNode: NSObject, EffectSwiftUINodeExport {
@@ -18,13 +47,84 @@ final class NativeNode: NSObject, EffectSwiftUINodeExport {
         set { withMutation(keyPath: \.text) { storedText = newValue } }
     }
     fileprivate(set) var checked = false
+    fileprivate(set) var isExpanded = false
+    fileprivate(set) var isPresented = false
+    fileprivate(set) var dialogMessage = ""
+    var isPresentation: Bool { NodePropControls.isPresented.contains(kind) }
+    fileprivate(set) var navigationPath: [String] = []
+    fileprivate(set) var tabs: [TabDescriptor] = []
+    fileprivate(set) var tabSelection = ""
+    fileprivate(set) var tableRows: [DataTableRow] = []
+    fileprivate(set) var tableColumns: [DataTableColumn] = []
+    fileprivate(set) var tableSelection: String?
+    fileprivate(set) var tableSort: DataTableSort?
     fileprivate(set) var value = 0.0
+    // stepper: Stepper(_:value:in:step:) over Int. The default range is the safe-integer range, so every value
+    // reported to JavaScript is exact; the default step is Apple's 1.
+    static let safeIntegers = -9_007_199_254_740_991...9_007_199_254_740_991
+    fileprivate(set) var stepperValue = 0
+    fileprivate(set) var stepperRange = NativeNode.safeIntegers
+    fileprivate(set) var stepperStep = 1
+    // ProgressView: nil is indeterminate. SwiftUI pins a value outside 0...total.
+    fileprivate(set) var progress: Double?
+    fileprivate(set) var total = 1.0
+    // gauge: Gauge(value:in:label:). The default bounds are Apple's 0...1; set bounds always have lower < upper.
+    fileprivate(set) var gaugeValue = 0.0
+    fileprivate(set) var gaugeBounds = 0.0...1.0
+    // gauge: verbatim currentValueLabel and minimumValueLabel/maximumValueLabel text. nil leaves the slot out; ""
+    // is a present, empty label. Apple takes the minimum and maximum together, so they are one optional pair.
+    fileprivate(set) var gaugeCurrentValueLabel: String?
+    fileprivate(set) var gaugeBoundsLabels: GaugeBoundsLabels?
+    // labeledContent: the verbatim value text; the title is `text`.
+    fileprivate(set) var contentValue = ""
+    // SF Symbol name for symbolLabel and symbolImage. SwiftUI draws no glyph for an empty or unknown name.
+    fileprivate(set) var systemImage = ""
+    fileprivate(set) var assetName = ""
+    // symbolImage: nil keeps Image(systemName:); otherwise 0...1 for Image(systemName:variableValue:).
+    fileprivate(set) var variableValue: Double?
+    // Stock shapes: nil fills with the inherited foreground style. Only roundedRectangle writes a radius.
+    fileprivate(set) var shapeFill: Color?
+    // Shape.stroke(_:lineWidth:), centered on the path. nil draws no stroke.
+    fileprivate(set) var shapeStroke: (color: Color, lineWidth: CGFloat)?
+    fileprivate(set) var cornerRadius = 0.0
+    // roundedRectangle: while set, RoundedRectangle(cornerSize:) is drawn and cornerRadius is kept but unused.
+    fileprivate(set) var cornerSize: CGSize?
+    fileprivate(set) var cornerStyle: RoundedCornerStyle?
+    // symbolImage: a schema-listed mode; nil leaves the image unmodified.
+    fileprivate(set) var symbolRenderingMode: SymbolRenderingModeNodeValue?
+    // symbolImage: 2 or 3 foreground styles (primary, secondary, tertiary); empty applies neither overload.
+    fileprivate(set) var foregroundStyles: [Color] = []
+    // Both image kinds: nil leaves the image unmodified.
+    fileprivate(set) var resizing: ImageResizing?
     fileprivate(set) var controlLabel = ""
+    fileprivate(set) var fieldAccessibilityLabel = ""
+    fileprivate(set) var textFieldStyle: TextFieldStyleNodeValue?
+    fileprivate(set) var submitLabel: SubmitLabelNodeValue = .return
     fileprivate(set) var accessibilityIdentifier = ""
+    fileprivate(set) var hintText = ""
     fileprivate(set) var shortcut: KeyboardShortcut?
+    // button: nil is Apple's documented "no assigned role", as Button(action:label:) has.
+    fileprivate(set) var buttonRole: ButtonRole?
     fileprivate(set) var wantsFocus = false
     fileprivate(set) var focusRevision: UInt = 0
     fileprivate(set) var followBottom = false
+    fileprivate(set) var scrollRequest: ScrollRequest?
+    fileprivate(set) var scrollAnchor = ""
+    fileprivate(set) var relativeFrame: RelativeFrame?
+    fileprivate(set) var accessibilityHeading = false
+    fileprivate(set) var textSelectable = false
+    fileprivate(set) var fontSize: CGFloat?
+    fileprivate(set) var scrollAxis = AxisNodeValue.vertical
+    fileprivate(set) var ignoredEdge: IgnoresSafeAreaNodeValue?
+    fileprivate(set) var actionName = ""
+    /// View.disabled(_:). false is SwiftUI's inert value: it never re-enables a disabled ancestor.
+    fileprivate(set) var disabled = false
+    fileprivate(set) var labelsHidden = false
+    fileprivate(set) var lineLimit = LabelLineLimit.inherited
+    fileprivate(set) var labelModifiers = LabelModifiers()
+    // sectionWithFooter: nil until the footer is written; "" is a present, empty footer.
+    fileprivate(set) var footerText: String?
+    var isSection: Bool { kind == "section" || kind == "sectionWithFooter" }
     fileprivate(set) var style: NativeStyle?
     fileprivate(set) var customContent: NativeViewRegistration.ContentBuilder?
 
@@ -36,10 +136,55 @@ final class NativeNode: NSObject, EffectSwiftUINodeExport {
 
     func press() { runtime?.send(self, []) }
 
+    func performAccessibilityAction(_ name: String) {
+        guard !name.isEmpty, name == actionName else { return }
+        runtime?.send(self, [name, "accessibilityAction"])
+    }
+
+    func sheetDismissed() { runtime?.send(self, []) }
+
+    func dismissFromSystem() {
+        guard isPresented else { return }
+        isPresented = false
+        runtime?.send(self, [])
+    }
+
+    // The binding proposes a value. Only the model's isExpanded write changes the drawing.
+    func requestExpansion(_ expanded: Bool) { runtime?.send(self, [expanded]) }
+
+    func requestBack(from displayed: [String], to proposed: [String]) {
+        guard displayed == navigationPath, proposed.count < displayed.count,
+              displayed.starts(with: proposed) else { return }
+        runtime?.send(self, [proposed])
+    }
+
+    func requestTab(from displayed: String, to proposed: String) {
+        guard displayed == tabSelection, proposed != displayed, tabs.contains(where: { $0.id == proposed }) else { return }
+        runtime?.send(self, [proposed])
+    }
+
     func change(checked: Bool) {
         guard let runtime, runtime.acceptsInput else { return }
         self.checked = checked
         runtime.send(self, [checked])
+    }
+
+    func requestTableSelection(_ id: String?) {
+        guard id != tableSelection else { return }
+        // Hiding a selected row through search is not a user deselection.
+        guard let visible = id ?? tableSelection, tableRows.contains(where: { $0.id == visible }) else { return }
+        runtime?.send(self, [id as Any? ?? NSNull()])
+    }
+
+    func requestTableSort(_ sort: DataTableSort) {
+        guard sort != tableSort, tableColumns.contains(where: { $0.id == sort.column }) else { return }
+        runtime?.send(self, [["column": sort.column, "ascending": sort.ascending] as [String: Any], "sort"])
+    }
+
+    func change(stepper value: Int) {
+        guard let runtime, runtime.acceptsInput else { return }
+        stepperValue = value
+        runtime.send(self, [value])
     }
 
     func change(value: Double) {
@@ -72,6 +217,12 @@ final class NativeNode: NSObject, EffectSwiftUINodeExport {
     }
 }
 
+/// Gauge minimumValueLabel and maximumValueLabel text, the bridge's boundsLabels wire.
+struct GaugeBoundsLabels: Decodable, Equatable {
+    let minimum: String
+    let maximum: String
+}
+
 struct ScriptFailure: LocalizedError {
     let message: String
     weak var closingRuntime: EffectSwiftUIRuntime?
@@ -86,6 +237,7 @@ private func bridgeError(_ message: String) {
 @MainActor
 final class EffectSwiftUIRuntime {
     let root = NativeNode("root")
+    private weak var sheet: NativeNode?
     fileprivate weak var pendingFocus: NativeNode?
     private var context: JSContext?
     private var closeSurface: JSValue?
@@ -108,8 +260,9 @@ final class EffectSwiftUIRuntime {
     private var customNodes: Set<NativeNode> = []
     private var nextTimer = 0
     private var timers: [Int: (source: DispatchSourceTimer, callback: JSValue)] = [:]
+    private var http: SurfaceHTTP?
 
-    init(script: String, registrations: [NativeViewRegistration] = []) throws {
+    init(script: String, registrations: [NativeViewRegistration] = [], transport: EffectHTTPTransport? = nil) throws {
         var byName: [String: NativeViewRegistration] = [:]
         for registration in registrations {
             guard !registration.name.isEmpty else { throw ScriptFailure(message: "Empty SwiftUI registration name") }
@@ -117,8 +270,11 @@ final class EffectSwiftUIRuntime {
                 throw ScriptFailure(message: "Duplicate SwiftUI registration: \(registration.name)")
             }
         }
+        // Preserve registrations from existing apps, even if one already uses a stock name.
+        for stock in NativeAppChrome.registrations + NativeDrawing.registrations + NativeInsets.registrations where byName[stock.name] == nil { byName[stock.name] = stock }
         guard let context = JSContext() else { throw ScriptFailure(message: "Cannot create JavaScriptCore context") }
         self.context = context
+        http = transport.map(SurfaceHTTP.init)
         root.runtime = self
         context.exceptionHandler = { [weak self] _, error in
             let message = error?.toString() ?? "Unknown JavaScript exception"
@@ -145,6 +301,8 @@ final class EffectSwiftUIRuntime {
         if let completion { closeCompletions.append(completion) }
         guard closingOwner == nil else { return }
         closingOwner = self
+        http?.close()
+        http = nil
         #if DEBUG
         inspector?.close()
         inspector = nil
@@ -218,8 +376,15 @@ final class EffectSwiftUIRuntime {
         if let registration = parent.registration {
             guard customNodes.contains(parent) else { return bridgeError("Removed custom SwiftUI node: \(registration.name)") }
             guard registration.isContainer else { return rendererError("Custom leaf cannot contain children: \(registration.name)") }
-        } else if parent.kind != "root" && parent.kind != "stack" && parent.kind != "row" && parent.kind != "scroll" {
-            return bridgeError("Only stack, row, scroll and registered containers can have children")
+        } else if !NativeContainers.kinds.contains(parent.kind) {
+            return bridgeError("<\(parent.kind)> cannot contain children")
+        }
+        guard (node.kind == "gridRow") == (parent.kind == "grid") else { return bridgeError("Expected grid > gridRow > cells") }
+        // List and Form supply the platform-specific presentation for sections.
+        guard !node.isSection || parent.kind == "list" || parent.kind == "form" else { return bridgeError("A section must be a direct child of a list or form") }
+        // The footer is part of this element's structure for its lifetime; h.section is the form without one.
+        guard node.kind != "sectionWithFooter" || node.footerText != nil else {
+            return bridgeError("A sectionWithFooter needs its footer before insertion")
         }
         var ancestor: NativeNode? = parent
         while let current = ancestor {
@@ -231,6 +396,11 @@ final class EffectSwiftUIRuntime {
             return bridgeError("Insertion anchor is not a child of this parent")
         }
         if before === node { return }
+        if node.kind == "sheet" {
+            guard parent.kind == "zStack" else { return bridgeError("A sheet must be a direct child of a zStack") }
+            guard sheet == nil || sheet === node else { return rendererError("Only one sheet per surface is supported") }
+            sheet = node
+        }
         node.detach()
         if let before, let index = parent.children.firstIndex(of: before) {
             parent.children.insert(node, at: index)
@@ -247,6 +417,7 @@ final class EffectSwiftUIRuntime {
     }
 
     private func discardListeners(in node: NativeNode) {
+        if sheet === node { sheet = nil }
         if pendingFocus === node { pendingFocus = nil }
         listeners.removeValue(forKey: node)
         for child in node.children { discardListeners(in: child) }
@@ -259,8 +430,9 @@ final class EffectSwiftUIRuntime {
     }
 
     private func set(_ node: NativeNode, key: String, value: String) {
+        guard node.kind != "gridRow" else { return bridgeError("gridRow takes children, not properties") }
         if key == "style" {
-            guard node.registration == nil && node.kind != "root" && node.kind != "text" else {
+            guard node.registration == nil && node.kind != "root" && node.kind != "text" && !node.isPresentation && !node.isSection else {
                 return rendererError("Unsupported style on <\(node.kind)>")
             }
             do { node.style = value.isEmpty ? nil : try NativeStyle.decode(value, for: node.kind) }
@@ -268,6 +440,8 @@ final class EffectSwiftUIRuntime {
             return
         }
         if key == "accessibilityIdentifier" {
+            // On a Section, SwiftUI would pass the identifier to each of its rows.
+            guard !node.isSection && !node.isPresentation else { return bridgeError("Unsupported SwiftUI property: \(key)") }
             if node.accessibilityIdentifier != value { node.accessibilityIdentifier = value }
             return
         }
@@ -289,33 +463,289 @@ final class EffectSwiftUIRuntime {
             return
         }
         switch (node.kind, key) {
-        case ("button", "focused"), ("checkbox", "focused"), ("slider", "focused"), ("textEditor", "focused"):
+        case (_, "relativeFrame") where NodePropControls.relativeFrame.contains(node.kind):
+            if value.isEmpty { node.relativeFrame = nil; return }
+            guard let frame = try? JSONDecoder().decode(RelativeFrame.self, from: Data(value.utf8)),
+                  (0...1).contains(frame.fraction), frame.min >= 0, frame.max >= frame.min else { return bridgeError("Invalid relative frame") }
+            node.relativeFrame = frame
+        case ("scroll", "scrollTo"):
+            if value.isEmpty { node.scrollRequest = nil; return }
+            guard let request = try? JSONDecoder().decode(ScrollRequest.self, from: Data(value.utf8)), isPageID(request.anchor),
+                  NativeNode.safeIntegers.contains(request.sequence) else { return bridgeError("Invalid scroll request") }
+            node.scrollRequest = request
+        case (_, "scrollAnchor") where NodePropControls.scrollAnchor.contains(node.kind): node.scrollAnchor = value
+        case ("label", "accessibilityHeading"):
+            guard let flag = Bool(value) else { return bridgeError("Expected a boolean accessibilityHeading") }; node.accessibilityHeading = flag
+        case ("label", "textSelectable"):
+            guard let flag = Bool(value) else { return bridgeError("Expected a boolean textSelectable") }; node.textSelectable = flag
+        case ("label", "fontSize"):
+            if value.isEmpty { node.fontSize = nil; return }
+            guard let size = Double(value), size.isFinite, size > 0 else { return bridgeError("Invalid font size") }
+            node.fontSize = CGFloat(size)
+        case (_, "rows") where NodePropControls.rows.contains(node.kind):
+            guard let rows = try? JSONDecoder().decode([DataTableRow].self, from: Data(value.utf8)),
+                  rows.allSatisfy({ isPageID($0.id) && $0.cells.keys.allSatisfy(isPageID) }), Set(rows.map(\.id)).count == rows.count else {
+                return bridgeError("Invalid table rows")
+            }
+            node.tableRows = rows
+        case (_, "columns") where NodePropControls.columns.contains(node.kind):
+            guard let columns = try? JSONDecoder().decode([DataTableColumn].self, from: Data(value.utf8)),
+                  columns.allSatisfy({ isPageID($0.id) }), Set(columns.map(\.id)).count == columns.count else {
+                return bridgeError("Invalid table columns")
+            }
+            node.tableColumns = columns
+        case (_, "sort") where NodePropControls.sort.contains(node.kind):
+            if value.isEmpty { node.tableSort = nil; return }
+            guard let sort = try? JSONDecoder().decode(DataTableSort.self, from: Data(value.utf8)), isPageID(sort.column) else {
+                return bridgeError("Invalid table sort")
+            }
+            node.tableSort = sort
+        case (_, "selection") where NodePropControls.selection.contains(node.kind):
+            guard value.isEmpty || isPageID(value) else { return bridgeError("Invalid table selection") }
+            node.tableSelection = value.isEmpty ? nil : value
+        case (_, "message") where NodePropControls.message.contains(node.kind):
+            if node.dialogMessage != value { node.dialogMessage = value }
+        case (_, "title") where NodePropControls.title.contains(node.kind):
+            if node.text != value { node.text = value }
+        case ("navigationStack", "path"):
+            guard let path = try? JSONDecoder().decode([String].self, from: Data(value.utf8)),
+                  path.allSatisfy(isPageID),
+                  Set(path).count == path.count else { return bridgeError("Invalid navigation path") }
+            if node.navigationPath != path { node.navigationPath = path }
+        case ("tabView", "tabs"):
+            guard let tabs = try? JSONDecoder().decode([TabDescriptor].self, from: Data(value.utf8)),
+                  tabs.allSatisfy({ isPageID($0.id) }), Set(tabs.map(\.id)).count == tabs.count else {
+                return bridgeError("Invalid tab descriptors")
+            }
+            if node.tabs != tabs { node.tabs = tabs }
+        case ("tabView", "selection"):
+            guard value.isEmpty || isPageID(value) else { return bridgeError("Invalid tab selection") }
+            if node.tabSelection != value { node.tabSelection = value }
+        case ("button", "focused"), ("checkbox", "focused"), ("slider", "focused"), ("textEditor", "focused"),
+             (_, "focused") where SingleLineFields.kinds.contains(node.kind):
             guard let focused = Bool(value) else { return bridgeError("Expected a boolean focus request") }
             guard !focused || !node.wantsFocus else { return }
             node.wantsFocus = focused
             if focused { pendingFocus = node }
             else if pendingFocus === node { pendingFocus = nil }
             node.focusRevision &+= 1
+        case (_, "role") where NodePropControls.role.contains(node.kind):
+            // The schema's x-node-props lists the kinds and wire values; this switch maps each value to SwiftUI.
+            // close and confirm need macOS 26 / iOS 26, after the package targets.
+            let role: ButtonRole?
+            switch RoleNodeValue(rawValue: value) {
+            case nil where value.isEmpty: role = nil
+            case .cancel: role = .cancel
+            case .destructive: role = .destructive
+            case nil:
+                let names = RoleNodeValue.allCases.map(\.rawValue)
+                return bridgeError("Expected an empty \(node.kind) role, \(names.dropLast().joined(separator: ", ")) or \(names.last!)")
+            }
+            if node.buttonRole != role { node.buttonRole = role }
         case ("button", "keyboardShortcut"), ("checkbox", "keyboardShortcut"):
             do { node.shortcut = try Self.shortcut(value) }
             catch { bridgeError(error.localizedDescription) }
-        case ("button", "title"), ("checkbox", "title"), ("label", "value"), ("text", "value"):
+        case ("button", "title"), ("checkbox", "title"), ("stepper", "title"), ("progress", "title"), ("gauge", "title"), ("labeledContent", "title"), ("symbolLabel", "title"), ("groupBox", "title"), ("disclosureGroup", "title"), ("section", "title"), ("sectionWithFooter", "title"), ("label", "value"), ("text", "value"):
             if node.text != value { node.text = value }
-        case ("textEditor", "value"):
+        case (_, "placeholder") where NodePropControls.placeholder.contains(node.kind):
+            if !node.controlLabel.utf8.elementsEqual(value.utf8) { node.controlLabel = value }
+        case ("textField", "accessibilityLabel"):
+            node.fieldAccessibilityLabel = value
+        case ("textField", "textFieldStyle"):
+            let style = TextFieldStyleNodeValue(rawValue: value)
+            guard value.isEmpty || style != nil else { return bridgeError("Unknown text field style") }
+            node.textFieldStyle = style
+        case (_, "submitLabel") where NodePropControls.submitLabel.contains(node.kind):
+            guard let label = value.isEmpty ? .return : SubmitLabelNodeValue(rawValue: value) else {
+                return bridgeError("Unknown submitLabel: \(value)")
+            }
+            if node.submitLabel != label { node.submitLabel = label }
+        case ("labeledContent", "value") where NodePropControls.value.contains(node.kind):
+            if node.contentValue != value { node.contentValue = value }
+        case ("textEditor", "value"),
+             (_, "value") where NodePropControls.value.contains(node.kind):
             if !node.text.utf8.elementsEqual(value.utf8) { node.text = value }
+        case ("sectionWithFooter", "footer"):
+            if node.footerText != value { node.footerText = value }
+        case (_, "labelsHidden") where NodePropControls.labelsHidden.contains(node.kind):
+            guard let hidden = Bool(value) else { return bridgeError("Expected a boolean labelsHidden state") }
+            if node.labelsHidden != hidden { node.labelsHidden = hidden }
+        case (_, "lineLimit") where NodePropControls.lineLimit.contains(node.kind):
+            let limit: LabelLineLimit
+            if value.isEmpty { limit = .inherited }
+            else if value == "null" { limit = .maximum(nil) }
+            else if let n = Int(value), n > 0, NativeNode.safeIntegers.contains(n) { limit = .maximum(n) }
+            else { return bridgeError("Expected an empty lineLimit, null, or a positive safe integer") }
+            if node.lineLimit != limit { node.lineLimit = limit }
+        case (_, _) where TextLabelControls.kinds.contains(node.kind) && LabelModifiers.Key(rawValue: key) != nil:
+            var modifiers = node.labelModifiers
+            guard let field = LabelModifiers.Key(rawValue: key), modifiers.set(field, wire: value) else {
+                return bridgeError("Invalid label modifier: \(key)")
+            }
+            if modifiers != node.labelModifiers { node.labelModifiers = modifiers }
+        case (_, "disabled") where NodePropControls.disabled.contains(node.kind):
+            guard let disabled = Bool(value) else { return bridgeError("Expected a boolean disabled state") }
+            if node.disabled != disabled { node.disabled = disabled }
         case ("scroll", "followBottom"):
             guard let follow = Bool(value) else { return bridgeError("Expected a boolean followBottom") }
             if node.followBottom != follow { node.followBottom = follow }
+        case (_, "axis") where NodePropControls.axis.contains(node.kind):
+            guard let axis = value.isEmpty ? .vertical : AxisNodeValue(rawValue: value) else { return bridgeError("Unknown scroll axis") }
+            if node.scrollAxis != axis { node.scrollAxis = axis }
+        case (_, "ignoresSafeArea") where NodePropControls.ignoresSafeArea.contains(node.kind):
+            let edge = IgnoresSafeAreaNodeValue(rawValue: value)
+            guard edge != nil || value.isEmpty else { return bridgeError("Unknown safe-area edge") }
+            if node.ignoredEdge != edge { node.ignoredEdge = edge }
         case ("checkbox", "checked"):
             guard let checked = Bool(value) else { return bridgeError("Expected a boolean checkbox state") }
             if node.checked != checked { node.checked = checked }
+        case (_, "isExpanded") where NodePropControls.isExpanded.contains(node.kind):
+            guard let expanded = Bool(value) else { return bridgeError("Expected a boolean expansion state") }
+            if node.isExpanded != expanded { node.isExpanded = expanded }
+        case (_, "isPresented") where NodePropControls.isPresented.contains(node.kind):
+            guard let presented = Bool(value) else { return bridgeError("Expected a boolean presentation state") }
+            if node.isPresented != presented { node.isPresented = presented }
+        case ("stepper", "value"):
+            guard let number = Int(value), NativeNode.safeIntegers.contains(number) else {
+                return bridgeError("Expected a safe integer stepper value")
+            }
+            if node.stepperValue != number { node.stepperValue = number }
+        case ("stepper", "range"):
+            // Empty is the default range. Each prop is checked alone, so range, step and value may arrive in any order.
+            struct Range: Decodable { let lower: Int; let upper: Int }
+            let range: ClosedRange<Int>
+            if value.isEmpty { range = NativeNode.safeIntegers }
+            else {
+                guard let wire = try? JSONDecoder().decode(Range.self, from: Data(value.utf8)), wire.lower <= wire.upper,
+                      NativeNode.safeIntegers.contains(wire.lower), NativeNode.safeIntegers.contains(wire.upper) else {
+                    return bridgeError("Expected an empty stepper range or {lower, upper} safe integers with lower <= upper")
+                }
+                range = wire.lower...wire.upper
+            }
+            if node.stepperRange != range { node.stepperRange = range }
+        case ("stepper", "step"):
+            guard let number = Int(value), number >= 1, NativeNode.safeIntegers.contains(number) else {
+                return bridgeError("Expected a stepper step that is a safe integer of at least 1")
+            }
+            if node.stepperStep != number { node.stepperStep = number }
         case ("slider", "value"):
             guard let number = Double(value), (0.0...1.0).contains(number) else {
                 return bridgeError("Expected a slider value from 0 to 1")
             }
             if node.value != number { node.value = number }
-        case ("slider", "accessibilityLabel"), ("textEditor", "accessibilityLabel"):
+        case ("progress", "value"):
+            // An empty string is the indeterminate form, ProgressView(value: nil, ...).
+            let number = Double(value)
+            guard value.isEmpty || number.map({ $0.isFinite && $0 >= 0 }) == true else {
+                return bridgeError("Expected an empty progress value or a finite number of at least 0")
+            }
+            if node.progress != number { node.progress = number }
+        case ("gauge", "value"):
+            guard let number = Double(value), number.isFinite else { return bridgeError("Expected a finite gauge value") }
+            if node.gaugeValue != number { node.gaugeValue = number }
+        case ("gauge", "bounds"):
+            // Empty is Apple's default 0...1. Checked alone, so value and bounds may arrive in either order.
+            struct Bounds: Decodable { let lower: Double; let upper: Double }
+            let bounds: ClosedRange<Double>
+            if value.isEmpty { bounds = 0...1 }
+            else {
+                guard let wire = try? JSONDecoder().decode(Bounds.self, from: Data(value.utf8)),
+                      wire.lower.isFinite, wire.upper.isFinite, wire.lower < wire.upper else {
+                    return bridgeError("Expected empty gauge bounds or {lower, upper} finite numbers with lower < upper")
+                }
+                bounds = wire.lower...wire.upper
+            }
+            if node.gaugeBounds != bounds { node.gaugeBounds = bounds }
+        case (_, "currentValueLabel") where NodePropControls.currentValueLabel.contains(node.kind):
+            // Empty leaves the slot out; otherwise a JSON string.
+            let label: String?
+            if value.isEmpty { label = nil }
+            else {
+                guard let wire = try? JSONDecoder().decode(String.self, from: Data(value.utf8)) else {
+                    return bridgeError("Expected an empty currentValueLabel or a JSON string")
+                }
+                label = wire
+            }
+            if node.gaugeCurrentValueLabel != label { node.gaugeCurrentValueLabel = label }
+        case (_, "boundsLabels") where NodePropControls.boundsLabels.contains(node.kind):
+            let labels: GaugeBoundsLabels?
+            if value.isEmpty { labels = nil }
+            else {
+                guard let wire = try? JSONDecoder().decode(GaugeBoundsLabels.self, from: Data(value.utf8)) else {
+                    return bridgeError("Expected empty boundsLabels or {minimum, maximum} strings")
+                }
+                labels = wire
+            }
+            if node.gaugeBoundsLabels != labels { node.gaugeBoundsLabels = labels }
+        case ("progress", "total"):
+            guard let number = Double(value), number.isFinite, number > 0 else {
+                return bridgeError("Expected a finite progress total greater than 0")
+            }
+            if node.total != number { node.total = number }
+        case ("symbolLabel", "systemImage"), ("symbolImage", "systemName"):
+            // Any name, as Image(systemName:) takes; the installed OS decides which symbols exist.
+            if node.systemImage != value { node.systemImage = value }
+        case ("assetImage", "name"):
+            if node.assetName != value { node.assetName = value }
+        case ("symbolImage", "variableValue"):
+            let number = Double(value)
+            guard value.isEmpty || number.map({ (0.0...1.0).contains($0) }) == true else {
+                return bridgeError("Expected an empty variable value or a number from 0 to 1")
+            }
+            if node.variableValue != number { node.variableValue = number }
+        case ("rectangle", "fill"), ("roundedRectangle", "fill"), ("capsule", "fill"), ("circle", "fill"), ("ellipse", "fill"):
+            // An empty string is the inherited foreground style. This is the shape's own fill, not style.fill.
+            do { node.shapeFill = value.isEmpty ? nil : try NativeStyle.color(value, at: "fill") }
+            catch { rendererError("Invalid fill on <\(node.kind)>: \(error)") }
+        case ("rectangle", "stroke"), ("roundedRectangle", "stroke"), ("capsule", "stroke"), ("circle", "stroke"), ("ellipse", "stroke"):
+            do { node.shapeStroke = value.isEmpty ? nil : try NativeStyle.stroke(value) }
+            catch { rendererError("Invalid stroke on <\(node.kind)>: \(error)") }
+        case ("roundedRectangle", "cornerStyle"), ("capsule", "cornerStyle"):
+            let style: RoundedCornerStyle?
+            switch value {
+            case "": style = nil
+            case "circular": style = .circular
+            case "continuous": style = .continuous
+            default: return bridgeError("Expected an empty cornerStyle, circular or continuous")
+            }
+            if node.cornerStyle != style { node.cornerStyle = style }
+        case ("roundedRectangle", "cornerSize"):
+            // Independent of cornerRadius, so either write order of the two props is valid.
+            do {
+                let size = value.isEmpty ? nil : try NativeStyle.cornerSize(value)
+                if node.cornerSize != size { node.cornerSize = size }
+            } catch { rendererError("Invalid cornerSize on <\(node.kind)>: \(error)") }
+        case ("roundedRectangle", "cornerRadius"):
+            // The same generated bound as style.cornerRadius.
+            guard let number = Double(value), number.isFinite, StyleBounds.cornerRadius.contains(number) else {
+                return bridgeError("Expected a finite corner radius in \(StyleBounds.cornerRadius)")
+            }
+            if node.cornerRadius != number { node.cornerRadius = number }
+        case ("symbolImage", "foregroundStyles"):
+            do {
+                let styles = value.isEmpty ? [] : try NativeStyle.colors(value, at: "foregroundStyles")
+                if node.foregroundStyles != styles { node.foregroundStyles = styles }
+            } catch { rendererError("Invalid foregroundStyles on <\(node.kind)>: \(error)") }
+        case (_, "symbolRenderingMode") where NodePropControls.symbolRenderingMode.contains(node.kind):
+            // The schema's x-node-props lists the kinds and modes; the surface maps each mode to SwiftUI.
+            let mode = SymbolRenderingModeNodeValue(rawValue: value)
+            guard mode != nil || value.isEmpty else {
+                let names = SymbolRenderingModeNodeValue.allCases.map(\.rawValue)
+                return bridgeError("Expected an empty symbol rendering mode, \(names.dropLast().joined(separator: ", ")) or \(names.last!)")
+            }
+            if node.symbolRenderingMode != mode { node.symbolRenderingMode = mode }
+        case ("symbolImage", "resizable"), ("assetImage", "resizable"):
+            do {
+                let resizing = value.isEmpty ? nil : try NativeStyle.resizing(value)
+                if node.resizing != resizing { node.resizing = resizing }
+            } catch { rendererError("Invalid resizable on <\(node.kind)>: \(error)") }
+        case (_, "accessibilityAction") where NodePropControls.accessibilityAction.contains(node.kind):
+            if node.actionName != value { node.actionName = value }
+        case (_, "accessibilityLabel") where NodePropControls.accessibilityLabel.contains(node.kind):
             if node.controlLabel != value { node.controlLabel = value }
+        case ("button", "accessibilityHint"), ("checkbox", "accessibilityHint"), ("slider", "accessibilityHint"), ("stepper", "accessibilityHint"), ("label", "accessibilityHint"),
+             ("progress", "accessibilityHint"), ("gauge", "accessibilityHint"), ("symbolLabel", "accessibilityHint"), ("symbolImage", "accessibilityHint"):
+            if node.hintText != value { node.hintText = value }
         default: bridgeError("Unsupported SwiftUI property: \(key)")
         }
     }
@@ -353,6 +783,7 @@ final class EffectSwiftUIRuntime {
 
     private func installBridge(in context: JSContext, registrations: [String: NativeViewRegistration]) {
         func bind(_ key: String, _ value: Any) { context.setObject(value, forKeyedSubscript: key as NSString) }
+        http?.install(bind)
         #if DEBUG
         if let devTools {
             devTools.install(bind)
@@ -364,11 +795,24 @@ final class EffectSwiftUIRuntime {
         }
         #endif
         bind("__suRoot", root)
+        bind("__suCopyText", { [weak self] (text: String) -> Bool in
+            guard self?.acceptsInput == true else { return false }
+            #if os(macOS)
+            NSPasteboard.general.clearContents()
+            return NSPasteboard.general.setString(text, forType: .string)
+            #else
+            UIPasteboard.general.string = text
+            return true
+            #endif
+        } as @convention(block) (String) -> Bool)
         bind("__suCreate", { [weak self] (kind: String, value: String) -> NSObject? in
             guard let self else { return nil }
             let node: NativeNode
             switch kind {
-            case "root", "stack", "row", "scroll", "textEditor", "button", "checkbox", "slider", "label", "text":
+            case _ where SingleLineFields.kinds.contains(kind) || NativeContainers.kinds.contains(kind):
+                node = NativeNode(kind, text: value)
+            case "spacer", "divider", "textEditor", "button", "checkbox", "slider", "stepper", "label", "progress", "gauge", "labeledContent", "symbolLabel", "symbolImage", "text",
+                 "assetImage", "rectangle", "roundedRectangle", "capsule", "circle", "ellipse", "table":
                 node = NativeNode(kind, text: value)
             case _ where kind.hasPrefix("custom:"):
                 guard let registration = registrations[String(kind.dropFirst("custom:".count))] else {
@@ -391,7 +835,8 @@ final class EffectSwiftUIRuntime {
         } as @convention(block) (NativeNode, String, String) -> Void)
         bind("__suListen", { [weak self] (node: NativeNode, callback: JSValue) in
             guard let self else { return }
-            guard node.registration != nil || ["button", "checkbox", "slider", "textEditor"].contains(node.kind) else {
+            guard node.registration != nil || SingleLineFields.kinds.contains(node.kind) || node.isPresentation ||
+                  ["button", "checkbox", "disclosureGroup", "navigationStack", "tabView", "table", "slider", "stepper", "textEditor"].contains(node.kind) else {
                 return bridgeError("Unsupported events on \(node.kind)")
             }
             if callback.isNull || callback.isUndefined { self.listeners.removeValue(forKey: node) }

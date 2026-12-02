@@ -2,11 +2,13 @@ import SwiftUI
 
 struct VerticalScroll<Content: View>: View {
     private let followBottom: Bool
+    private let request: ScrollRequest?
     private let content: Content
     @Namespace private var viewport
 
-    init(followBottom: Bool, @ViewBuilder content: () -> Content) {
+    init(followBottom: Bool, request: ScrollRequest? = nil, @ViewBuilder content: () -> Content) {
         self.followBottom = followBottom
+        self.request = request
         self.content = content()
     }
 
@@ -33,6 +35,7 @@ struct VerticalScroll<Content: View>: View {
                         }
                 }
                 .coordinateSpace(name: viewport)
+                .onChange(of: request) { if let request { proxy.scrollTo(request.anchor, anchor: .top) } }
             }
         }
     }

@@ -13,11 +13,9 @@ After the [counter](../quickstart.mdx), use [`examples/travel-notebook/workspace
 
 ## Start the notebook
 
-On a Mac with Bun and Xcode, run the notebook from the 0.4.0 checkout:
+On a Mac with Bun and Xcode, run the notebook from this checkout:
 
 ```sh
-git clone --branch 0.4.0 --depth 1 https://github.com/tanvesh01/effect-swiftui.git
-cd effect-swiftui
 bun install --frozen-lockfile --ignore-scripts
 bun run demo:watch workspace
 ```
@@ -59,7 +57,7 @@ h.textEditor
 
 `Edited` stores the new string. `Submitted` sends the completed draft to the notebook and clears the editor. Swift handles the native selection and input method. The notebook maps its Inbox documents to keyed buttons and passes them to `h.scroll.prop("followBottom", true).children(rows)`: the scroll container takes **Effect nodes**, not an array of titles for Swift to render.
 
-TypeScript lays out the article, sidebar rows, task groups, due badges and both note panels. `NotebookSearch` is a native leaf for the Mac search field. `NotebookTaskRow` is a native container: it keeps the synchronized checkbox, animation and accessibility behavior, and displays a styled due label supplied by TypeScript. `NotebookWindow` still owns the toolbar and window layout. See the [registration guide](../guides/swiftui-controls.mdx).
+The workspace declares its controls, panes and toolbar in Effect TypeScript. The Mac and iPhone screens share the task row and progress dial in `examples/pocket/marks.ts`. The Apple host reads window settings from `examples/travel-notebook/window.ts`. It grants the trusted bundle access to the trip server, not general network access. Neither screen supplies app-specific view registrations.
 
 ## Sync the checklist and install the widget
 

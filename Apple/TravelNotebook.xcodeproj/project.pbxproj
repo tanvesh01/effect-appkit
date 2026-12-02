@@ -10,16 +10,13 @@
 		3AE227E3E76B0B26CB165C36 /* TripStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C484ED6981AFAE1053043354 /* TripStore.swift */; };
 		3D5681281EF5FDA652097969 /* TravelNotebookApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E1EEB997DB5315EAD6366A9 /* TravelNotebookApp.swift */; };
 		55F7E326EAFF7F7E7200FB6E /* NextStop.appex in Embed Widget */ = {isa = PBXBuildFile; fileRef = AEDDF806BE5A0E818FFE2CA7 /* NextStop.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
-		74D194285FBA5E4EC0E20BBE /* TripCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE222AAABAF0FAC89E8B9065 /* TripCard.swift */; };
+		74D194285FBA5E4EC0E20BBE /* TripWidgetViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE222AAABAF0FAC89E8B9065 /* TripWidgetViews.swift */; };
 		926465B0B5F7736553A120B0 /* TripStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C484ED6981AFAE1053043354 /* TripStore.swift */; };
 		95B14D3F5FDC1E826CF966DF /* NextStopWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21322D1C8EF9323C90251E2C /* NextStopWidget.swift */; };
 		A90DC5BC66FDF7AFA323694B /* EffectSwiftUI in Frameworks */ = {isa = PBXBuildFile; productRef = E789083B44574EFDDF59264A /* EffectSwiftUI */; };
-		182FE354FC36436F86F6268C /* NotebookUI in Frameworks */ = {isa = PBXBuildFile; productRef = 82C73C88518E4F48A17ED1BB /* NotebookUI */; };
-		D07A27077CC64DC386295D53 /* NotebookUI in Frameworks */ = {isa = PBXBuildFile; productRef = EFB18D4069934DF8BD4F5F7E /* NotebookUI */; };
+		D07A27077CC64DC386295D53 /* EffectSnapshotUI in Frameworks */ = {isa = PBXBuildFile; productRef = EFB18D4069934DF8BD4F5F7E /* EffectSnapshotUI */; };
 		FF0E5D86F8224E49997483D6 /* NotebookSync in Frameworks */ = {isa = PBXBuildFile; productRef = 973A43385ADF4BB3A79A850E /* NotebookSync */; };
 		E77EA6EFA5854E52A911C8EA /* NotebookSync in Frameworks */ = {isa = PBXBuildFile; productRef = F9A5B267DB82414D854831BF /* NotebookSync */; };
-		718925A732A34783AA77B781 /* TravelNotebookExample in Frameworks */ = {isa = PBXBuildFile; platformFilter = macos; productRef = 19F5958BF7684F7AAAE30454 /* TravelNotebookExample */; };
-		D2CD08E1CD72900501D3B7CE /* TripCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE222AAABAF0FAC89E8B9065 /* TripCard.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -56,7 +53,7 @@
 		C484ED6981AFAE1053043354 /* TripStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TripStore.swift; sourceTree = "<group>"; };
 		C716D8C01FBAF3FCA02BB860 /* Trip.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = Trip.entitlements; sourceTree = "<group>"; };
 		E6F6BA89B9A3733FD33F399D /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
-		EE222AAABAF0FAC89E8B9065 /* TripCard.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TripCard.swift; sourceTree = "<group>"; };
+		EE222AAABAF0FAC89E8B9065 /* TripWidgetViews.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TripWidgetViews.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -64,7 +61,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				D07A27077CC64DC386295D53 /* NotebookUI in Frameworks */,
+				D07A27077CC64DC386295D53 /* EffectSnapshotUI in Frameworks */,
 				E77EA6EFA5854E52A911C8EA /* NotebookSync in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -74,9 +71,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				A90DC5BC66FDF7AFA323694B /* EffectSwiftUI in Frameworks */,
-				182FE354FC36436F86F6268C /* NotebookUI in Frameworks */,
 				FF0E5D86F8224E49997483D6 /* NotebookSync in Frameworks */,
-				718925A732A34783AA77B781 /* TravelNotebookExample in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -106,7 +101,7 @@
 			isa = PBXGroup;
 			children = (
 				C484ED6981AFAE1053043354 /* TripStore.swift */,
-				EE222AAABAF0FAC89E8B9065 /* TripCard.swift */,
+				EE222AAABAF0FAC89E8B9065 /* TripWidgetViews.swift */,
 			);
 			name = Shared;
 			path = Shared;
@@ -143,6 +138,7 @@
 				067BACD7C8B934C204100A92 /* Sources */,
 				AED194B92B3F47C487F18418 /* Frameworks */,
 				41D6D8EA01C853C46E39954A /* Resources */,
+				6E54D9FAE92BB35122857001 /* Bundle widget views */,
 			);
 			buildRules = (
 			);
@@ -150,7 +146,7 @@
 			);
 			name = NextStop;
 			packageProductDependencies = (
-				EFB18D4069934DF8BD4F5F7E /* NotebookUI */,
+				EFB18D4069934DF8BD4F5F7E /* EffectSnapshotUI */,
 				F9A5B267DB82414D854831BF /* NotebookSync */,
 			);
 			productName = NextStop;
@@ -175,9 +171,7 @@
 			name = TravelNotebook;
 			packageProductDependencies = (
 				E789083B44574EFDDF59264A /* EffectSwiftUI */,
-				82C73C88518E4F48A17ED1BB /* NotebookUI */,
 				973A43385ADF4BB3A79A850E /* NotebookSync */,
-				19F5958BF7684F7AAAE30454 /* TravelNotebookExample */,
 			);
 			productName = TravelNotebook;
 			productReference = 9D683282FA8EAD59357B5FD9 /* TravelNotebook.app */;
@@ -234,6 +228,19 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
+		6E54D9FAE92BB35122857001 /* Bundle widget views */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			alwaysOutOfDate = 1;
+			files = ();
+			name = "Bundle widget views";
+			inputPaths = ("$(SRCROOT)/../examples/travel-notebook/widget.ts", "$(SRCROOT)/../examples/pocket/mark-geometry.ts");
+			outputPaths = ("$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/NextStopViews.json");
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "set -eu\nif command -v bun >/dev/null 2>&1; then bun=bun; else bun=\"${BUN_INSTALL:-$HOME/.bun}/bin/bun\"; fi\nmkdir -p \"$(dirname \"$SCRIPT_OUTPUT_FILE_0\")\"\n\"$bun\" \"$SCRIPT_INPUT_FILE_0\" > \"$SCRIPT_OUTPUT_FILE_0\"\n";
+			showEnvVarsInLog = 0;
+		};
 		67F67DB51FDD6D01D37C7E0D /* Bundle Effect UI */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;
@@ -249,10 +256,11 @@
 			);
 			outputPaths = (
 				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/$(NOTEBOOK_BUNDLE).js",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/$(NOTEBOOK_BUNDLE).window.json",
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "set -eu\ncd \"$SRCROOT/..\"\nif command -v bun >/dev/null 2>&1; then bun=bun; else bun=\"${BUN_INSTALL:-$HOME/.bun}/bin/bun\"; fi\ncase \"$NOTEBOOK_BUNDLE\" in Workspace) entry=examples/travel-notebook/workspace.ts ;; Pocket) entry=examples/pocket/pocket.ts ;; *) exit 64 ;; esac\n\"$bun\" build \"$entry\" --target=browser --format=iife --conditions=production --minify --outfile=\"$SCRIPT_OUTPUT_FILE_0\"\n";
+			shellScript = "set -eu\ncd \"$SRCROOT/..\"\nsh scripts/bundle-notebook.sh \"$NOTEBOOK_BUNDLE\" \"$SCRIPT_OUTPUT_FILE_0\"\n";
 			showEnvVarsInLog = 0;
 		};
 /* End PBXShellScriptBuildPhase section */
@@ -264,7 +272,7 @@
 			files = (
 				95B14D3F5FDC1E826CF966DF /* NextStopWidget.swift in Sources */,
 				3AE227E3E76B0B26CB165C36 /* TripStore.swift in Sources */,
-				74D194285FBA5E4EC0E20BBE /* TripCard.swift in Sources */,
+				74D194285FBA5E4EC0E20BBE /* TripWidgetViews.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -274,7 +282,6 @@
 			files = (
 				3D5681281EF5FDA652097969 /* TravelNotebookApp.swift in Sources */,
 				926465B0B5F7736553A120B0 /* TripStore.swift in Sources */,
-				D2CD08E1CD72900501D3B7CE /* TripCard.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -579,20 +586,10 @@
 			package = B83953716A41FDC8D6B36ACD /* XCLocalSwiftPackageReference ".." */;
 			productName = NotebookSync;
 		};
-		19F5958BF7684F7AAAE30454 /* TravelNotebookExample */ = {
+		EFB18D4069934DF8BD4F5F7E /* EffectSnapshotUI */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = B83953716A41FDC8D6B36ACD /* XCLocalSwiftPackageReference ".." */;
-			productName = TravelNotebookExample;
-		};
-		82C73C88518E4F48A17ED1BB /* NotebookUI */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = B83953716A41FDC8D6B36ACD /* XCLocalSwiftPackageReference ".." */;
-			productName = NotebookUI;
-		};
-		EFB18D4069934DF8BD4F5F7E /* NotebookUI */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = B83953716A41FDC8D6B36ACD /* XCLocalSwiftPackageReference ".." */;
-			productName = NotebookUI;
+			productName = EffectSnapshotUI;
 		};
 		E789083B44574EFDDF59264A /* EffectSwiftUI */ = {
 			isa = XCSwiftPackageProductDependency;

@@ -10,19 +10,164 @@ Use a built-in when the TypeScript component only needs to describe a control’
 
 | Builder | What you supply | What comes back |
 | --- | --- | --- |
-| `h.stack`, `h.row` | Child views with `.children(...)` | No event |
-| `h.label` | `value` (text) | No event |
-| `h.button` | `title`; optional focus and keyboard shortcut | `press` |
+| `h.stack`, `h.row` | Lay out children vertically or horizontally with optional spacing. | No event |
+| `h.zStack` | Overlap children back to front, in declaration order when `style.zIndex` values are equal. `style.alignment` accepts the center (default), four edges, and four corners. `frameAlignment` positions the whole stack inside a frame. No spacing. | No event |
+| `h.sheet` | One direct child of `h.zStack` per surface. `isPresented` is a model boolean (default `false`); `.children(...)` supplies the sheet content. | `dismissed`, without a payload, when SwiftUI finishes a user or model dismissal. |
+| `h.popover` | First child: the visible anchor. Remaining children: popover content. SwiftUI chooses placement and adapts the presentation for compact screens. | `dismissed` when SwiftUI writes the presentation binding to `false`. |
+| `h.alert`, `h.confirmationDialog` | First child: the visible anchor. Remaining children: `h.button` actions. Supply a verbatim `title` and optional `message`. SwiftUI chooses action order and cancellation behavior. | A chosen action sends its own `press`. The presentation sends `dismissed` on native dismissal. |
+| `h.groupBox` | Verbatim `title` and Effect-owned content with `.children(...)` | No event |
+| `h.disclosureGroup` | Verbatim `title`, model-owned `isExpanded` (default `false`), and `.children(...)`. Collapse hides the children but keeps their Effect models mounted. | `change` proposes a boolean; render the accepted value to change expansion. |
+| `h.untitledGroupBox` | Effect-owned content without a label. An empty `title` on `h.groupBox` still creates a text label. Switching builders replaces the container. | No event |
+| `h.spacer`, `h.divider` | No children; the enclosing stack sets their direction | No event |
+| `h.label` | Verbatim `value`; optional `lineLimit`, `lineSpacing`, `minimumScaleFactor`, `allowsTightening`, `bold`, `italic`, `monospaced`, `textCase`, `fontWeight`, `truncationMode`, and `multilineTextAlignment`. Use `undefined` to remove a local modifier. | No event |
+| `h.labeledContent` | `title` and `value` are verbatim strings. SwiftUI lays them out as a label and its value; neither string is a localization key or a Markdown template. | No event |
+| `h.symbolLabel` | Verbatim `title` and `systemImage` (an SF Symbol name, such as `archivebox.fill`); no asset images or custom child views | No event |
+| `h.symbolImage` | `systemName`; optional `variableValue` (0–1) for symbols that support it; optional `accessibilityLabel` overrides the system label | No event |
+| `h.assetImage` | `name` identifies an image resource in the app’s main bundle. SwiftUI uses the same name as its accessibility localization key. | No event |
+| `h.rectangle`, `h.roundedRectangle`, `h.capsule`, `h.circle`, `h.ellipse` | Optional `fill` and `stroke` paint the shape. Rounded rectangles take `cornerRadius` in points. Rounded rectangles and capsules accept `cornerStyle`: `circular` or `continuous`. Omit it for SwiftUI's default. | No event |
+| `h.button` | `title`; optional `role` (`"cancel"` or `"destructive"`), focus and keyboard shortcut | `press` |
 | `h.checkbox` | `title` and `checked`; optional focus and keyboard shortcut | `change` with a boolean |
 | `h.slider` | Numeric `value`; optional `accessibilityLabel` and focus | `change` with a number |
+| `h.stepper` | Verbatim `title`, safe-integer `value`, optional inclusive `range: { lower, upper }`, and positive integer `step` (default 1). Without bounds the range spans all JavaScript safe integers. | `change` with the proposed integer; render the accepted model value |
+| `h.progress` | Optional text `title`; omit `value` for indeterminate progress, or supply a nonnegative `value` and a positive `total` (default 1) | No event |
+| `h.gauge` | Verbatim `title`, finite `value`, and optional `bounds: { lower, upper }` with `lower < upper` (default 0...1). The gauge displays the model value. | No event |
 | `h.textEditor` | String `value`; optional `accessibilityLabel` and focus | `change` and `submit`, each with the full string |
-| `h.scroll` | Effect-owned children; optional boolean `followBottom` (default `false`) | No event |
+| `h.textField` | Single-line string `value`. `placeholder` supplies both the title and the verbatim prompt. | `change` proposes an edit. `submit` sends the current string when the user presses Return. |
+| `h.secureField` | Controlled string `value` and verbatim `placeholder`. SwiftUI masks the text. | `change` and `submit` each deliver the full string. |
+| `h.scroll` | `axis` is `"vertical"` (default) or `"horizontal"`. Vertical scrolls also accept `followBottom` (default `false`). | No event |
+| `h.list` | Effect-owned rows and sections. Key a row to preserve its identity when the order changes. No selection. | No event |
+| `h.grid`, `h.gridRow` | Each direct child of a grid is a row. Each child of a row is one cell. Columns align across rows. `style.spacing` sets both gaps (default 8 points). | No event |
+| `h.table` | `columns: [{ id, title }]`, `rows: [{ id, cells }]`, optional `selection` (row ID) and `sort: { column, ascending }`. Cells are strings keyed by column ID; missing cells are blank. | `select`: row ID or `null`; `sort`: requested primary column and direction. |
+| `h.form` | Effect-owned controls, text, and sections. SwiftUI lays out the form using the inherited form style. | No form submit or reset event |
+| `h.section` | A direct child of `h.list` or `h.form`, with a verbatim `title` and child rows. An empty title is an empty header. No footer, style or identifier. | No event |
+| `h.sectionWithFooter` | A direct child of `h.list` or `h.form`, with a verbatim `title` and required string `footer`. Use `""` for an empty footer. Switching tags to remove the footer replaces the section and rows. | No event |
 
 For a checkbox or editor, handle `change` and render the new model value. If the model rejects the change, the control returns to the model value. See the [counter](https://github.com/tanvesh01/effect-swiftui/blob/0.4.0/src/counter.ts) for checkbox, slider and keyboard shortcut examples.
+
+Button and checkbox titles take the same generated typography props as `h.label`, except `lineLimit`. For example, `h.button.prop("title", "Save").prop("fontWeight", "semibold")` changes the title without replacing the button. Pass `undefined` to restore the inherited setting.
+
+Tables show rows in model order. When the user clicks a column header, update `sort` and supply the reordered rows. Filter the same rows with a model-owned search field. Keep selection by row ID: a hidden row regains its highlight when visible. Row and column IDs must be unique within their respective lists, nonempty, and NFC-normalized. Dynamic columns need macOS 14.4 or iOS 17.4. Compact iPhone layouts show the first column. See `Tests/compatibility/record-editor.ts` for a searchable table that edits a selected row in a sheet.
+
+On `h.textField` and `h.secureField`, `focused: true` requests keyboard focus. Set it to `false` to release focus. This prop is a request, not a report of which field the user selected.
+
+Keep the sheet declaration mounted. Set `editing` to `true` for `ClickedEdit`, and to `false` for `ClickedDone` or `DismissedEditor`:
+
+```ts
+view: (h, model) => h.zStack.children(
+  h.button.prop("title", "Edit").on("press", "ClickedEdit"),
+  h.sheet.prop("isPresented", model.editing).on("dismissed", "DismissedEditor").children(
+    h.button.prop("title", "Done").on("press", "ClickedDone")
+  )
+)
+```
+
+Hiding the sheet does not unmount its Effect children. Remove a child or change its key to reset its model. Removing the sheet or closing its surface ends event delivery; do not wait for `dismissed` during teardown.
+
+Keep each anchored presentation mounted with a stable first child. Set `isPresented` to `true` to open it. Handle `dismissed` by setting it to `false` so the anchor can open it again. A model write of `false` closes it without a dismissal event. Put business logic in the action handler, not in `dismissed`: a user can dismiss without choosing an action.
+
+```ts
+h.confirmationDialog.prop("isPresented", model.removing)
+  .prop("title", "Remove route?").prop("message", "This removes the local copy.")
+  .on("dismissed", "ClosedRemoval").children(
+    h.button.prop("title", "Remove route").on("press", "OpenedRemoval"),
+    h.button.prop("title", "Remove copy").prop("role", "destructive").on("press", "RemovedCopy"),
+    h.button.prop("title", "Keep route").prop("role", "cancel")
+  )
+```
+
+Dialog actions use only the button’s title, role, disabled state, and `press` handler. The platform supplies their appearance. Use a popover for custom content.
+
+On `h.textField`, `submitLabel` accepts `continue`, `done`, `go`, `join`, `next`, `return`, `route`, `search`, or `send`. Omitting or clearing the property selects `return`, not the ancestor's label. The label does not change the `submit` event.
+
+**Secure entry masks the control, not the application data.** The native inspector does not match the field's value. Visual history draws `[secureField not painted]` with no listener. Event handlers still receive ordinary strings. With plain string schemas, Effect UI's message log can record both the submitted message and the model. DevTools can buffer and send those records. Hiding a message tag does not redact its data. Use `Schema.Redacted` for sensitive values in recorded message, model and props schemas, or keep those values out of recordings. Never put sensitive values in labels, identifiers, errors or logs.
+
+On `h.gauge`, use `currentValueLabel` for the current reading and `boundsLabels: { minimum: "Cold", maximum: "Hot" }` for the endpoints. SwiftUI's gauge style decides which labels to display. An empty string supplies an empty text label; `undefined` removes it. With endpoints only, the adapter supplies `EmptyView` for the current reading.
+
+Only `h.label` accepts `lineLimit`. A positive safe integer caps the displayed lines without changing `value`. `null` calls [SwiftUI’s optional-Int overload](https://developer.apple.com/documentation/swiftui/view/linelimit(_:)-513mb) with `nil`: no line cap, even under an ancestor limit. Omitting the prop or clearing it with `undefined` leaves the ancestor limit in effect. Available space still constrains the text. Ranges and `reservesSpace` are not bound.
+
+On `h.label`, `lineSpacing` sets extra space **between** lines in finite, nonnegative points. Fractions are valid. Omit it or set it to `undefined` to inherit. Set `0` to override an ancestor without adding space beyond the font’s own metrics. This does not set frame padding or change `value`.
+
+`h.label.prop("allowsTightening", true)` lets SwiftUI reduce the space between characters when text would otherwise not fit. `false` disables tightening even under an ancestor that enables it. Omit the prop or set it to `undefined` to inherit; the [environment default](https://developer.apple.com/documentation/swiftui/environmentvalues/allowstightening) is `false`. Tightening does not change the stored text or set a font scale.
+
+`h.label.prop("minimumScaleFactor", 0.5)` permits SwiftUI to shrink text to half its font size **if needed**. It does not set the font size, change `value`, or set a line limit. `1` prevents shrinking. The binding accepts finite fractions from `0` through `1`, inclusive, as documented for [the modifier](https://developer.apple.com/documentation/swiftui/view/minimumscalefactor(_:)). Explicit `0` calls `.minimumScaleFactor(0)`; SwiftUI determines the result. Omit the prop or set it to `undefined` to inherit without calling the modifier.
+
+On `h.label`, `truncationMode` selects where SwiftUI places the ellipsis when text does not fit: `head` keeps the end (`…xyz`), `middle` keeps both ends (`ab…yz`), and `tail` keeps the start (`abc…`). The mode does not set a line limit or change `value`. Omit it or set it to `undefined` to inherit the surrounding mode.
+
+Only `h.label` accepts `multilineTextAlignment`. Use `leading`, `center`, or `trailing` to align wrapped lines or lines separated by newlines. Leading and trailing follow SwiftUI’s layout direction. Omitting the prop or setting it to `undefined` restores the ancestor’s alignment. Use `style.frameAlignment` separately to position the whole label inside its frame.
+
+Set `.prop("disabled", true)` on a button, checkbox, slider, stepper, or text editor to disable interaction. Set it on a stack, row, scroll view, list, form, or group box to disable its children. `false` or `undefined` clears only that node's setting; a disabled ancestor still wins. `disabled` is a node property, not a style field.
+
+Only read-only `h.labeledContent` accepts `.prop("labelsHidden", true)`. It hides the visual title, not the value. Keep the title for accessibility. `false` or `undefined` removes only the local modifier: an ancestor or the native style can still hide the label.
+
+SwiftUI also supports hiding Toggle and Stepper labels. This renderer defers those bindings: conditionally adding `labelsHidden()` can replace a focused checkbox or interrupt a held stepper. The writable `labelsVisibility` environment value requires macOS 15 or iOS 18, above the package minimums of macOS 14 and iOS 17.
+
+Symbol names pass directly to SwiftUI. The running OS determines which symbols exist. Neither symbol builder loads image assets.
+
+`h.symbolImage` accepts `symbolRenderingMode: "monochrome"`, `"hierarchical"`, or `"multicolor"`. For a palette, leave the mode unset and supply two or three `foregroundStyles`, such as `["accent", "secondary"]`. These layer colors take precedence over `style.foreground`. Clear `foregroundStyles` to restore the single foreground or inherited style. Bitmap interpolation is not exposed.
+
+Asset images, system images and the five built-in shapes accept `style.aspectRatio`. Use `"fit"` or `"fill"` to preserve the intrinsic ratio, or `{ ratio: 2, contentMode: "fit" }` for an explicit width-to-height ratio. Fill does not clip overflow.
+
+Put an image set in the host app’s asset catalog, not a Swift package resource bundle. For a centered crop:
+
+```ts
+h.assetImage.prop("name", "TrailMarker").prop("resizable", {})
+  .prop("style", { width: 120, height: 120, aspectRatio: "fill", clipped: {} })
+```
+
+For fit, use `aspectRatio: "fit"` and omit `clipped`. Change `name` to replace the image; remove it or pass `undefined` or `""` to clear it. No URL, file path or alternate bundle API is exposed.
+
+On those same leaves, `style.clipped: {}` clips the finished drawing to its rectangular frame, with antialiasing off. `{ antialiased: true }` enables antialiasing. Omit `clipped` to let overflow draw again; `{ antialiased: false }` still clips. DevTools picks the leaf by its frame, not its overflow. Containers and stateful controls do not accept `clipped`: switching the modifier on or off can replace a native view.
+
+On a rounded rectangle, `cornerSize: { width: 30, height: 10 }` uses different horizontal and vertical radii. It overrides `cornerRadius` until cleared, regardless of write order.
+
+On either image builder, `.prop("resizable", {})` stretches the image to the proposed size. Set `resizingMode: "tile"` to request tiling, or set `capInsets` to protect named edges. Insets use finite, nonnegative points. Omit `resizable` to keep the original image.
+
+A shape's `stroke: { color: "accent", lineWidth: 2 }` draws an outline centered on its path. `lineWidth` must be finite and positive. A stroke alone leaves the interior clear. Add `fill` to color the interior, or omit both to inherit the foreground. `style.fill` and `style.border` still paint the enclosing box.
+
+Use `accessibilityHint` on `button`, `checkbox`, `stepper`, `slider`, `label`, `symbolLabel`, `symbolImage`, `gauge`, or `progress` for a plain-text hint. For example: `h.button.prop("title", "Details").prop("accessibilityHint", "Shows the full itinerary")`. Pass `undefined` or `""` to remove the Effect hint. The editor and containers do not expose this prop.
+
+Buttons, checkboxes and sliders accept a verbatim `accessibilityLabel` and one named `accessibilityAction`. The label does not change the visible title. Handle the named action separately from `press` or `change`. Its payload is the action name. Clear either prop with `undefined` or `""`. A disabled control does not offer the named action.
+
+```ts
+h.button.prop("title", "Kyoto").prop("accessibilityLabel", "Open Kyoto stop")
+  .prop("accessibilityAction", "Pin Kyoto")
+  .on("press", Message.Open()).on("accessibilityAction", action => Message.Pin({ action }))
+```
 
 The 0.4.0 pair includes the editor and scroll container. On macOS, Return inserts a newline and ⌘Return submits the completed draft. Keep the same editor mounted while editing: native focus, selection and marked (IME) text then survive ordinary model updates.
 
 Use `h.scroll.prop("followBottom", true).children(...)` for a growing list. Appending follows the newest content when the reader is at the bottom; scrolling up keeps their place. Children still belong to the Effect component. See [Travel Notebook](../notebook/mac.mdx) for an example.
+
+Use `h.scroll.prop("axis", "horizontal").children(...)` for a single row. It scrolls horizontally and ignores `followBottom`. Clearing `axis` restores the vertical stack.
+
+By default, a `zStack` respects the host's safe area. Set `ignoresSafeArea` to `"top"`, `"bottom"`, `"leading"`, `"trailing"`, `"horizontal"`, `"vertical"`, or `"all"` to extend through those container edges. Keyboard avoidance remains enabled. For an edge-to-edge background, apply the prop to the background stack, not the controls above it.
+
+## Navigate with a model path
+
+`h.navigationStack` takes one root child, then one child per route in `path` order. Use a single element or component with a single host root for each page. Route IDs are distinct, nonempty Unicode strings in NFC (normalized) form. Omit `path` or use `[]` to show only the root.
+
+```ts
+h.navigationStack.prop("path", model.path)
+  .on("back", path => Message.Back({ path }))
+  .children(
+    Draft(h, { key: "root" }),
+    ...model.path.map(id => h.label.key(`page:${id}`).prop("value", id))
+  )
+```
+
+Push or pop from code by changing `model.path`. Those writes do not send `back`. SwiftUI can propose a shorter path through its native Back control; handle `Back` by adopting the **proposed path**, not by popping again. Keep the root and remaining pages keyed to preserve their Effect models. The binding reports path changes, not gesture progress or cancellation. This slice does not configure navigation titles, links, tabs or sheets.
+
+## Select a native tab from the model
+
+Pass `h.tabView` an ordered array of `{ id, title }` and one keyed page per entry, in the same order. IDs follow the navigation path rules above. Titles are verbatim text. A nonempty tab view needs a `selection` that matches a tab ID.
+
+```ts
+h.tabView.prop("tabs", model.tabs).prop("selection", model.selectedID)
+  .on("select", id => Message.PickedTab({ id }))
+  .children(model.tabs.map(({ id }) => TabPage(h, { key: id, props: { id } })))
+```
+
+Handle `PickedTab` by setting `selectedID`. A model write changes the native selection without sending `select`. Render **all** pages, not just the selected one: each page keeps its Effect model, including its navigation path and draft, while hidden. This first slice mounts Effect pages eagerly, not on first visit. Removing a keyed page ends its scope. When removing the selected tab, choose a remaining ID in the same update. An empty tab list needs no selection. Badges and image labels are not bound.
 
 ## Style built-ins from TypeScript
 
@@ -47,15 +192,47 @@ h.stack.prop("style", styles.panel).children(
 | Builders | Supported fields |
 | --- | --- |
 | All public built-ins | `padding`, `fill`, `border: { color, width }`, `cornerRadius` |
+| All public built-ins | Fixed `width` and `height`; flexible `minWidth`, `idealWidth`, `maxWidth`, `minHeight`, `idealHeight`, `maxHeight`. Only a maximum accepts `"fill"`. |
+| All public built-ins | `brightness` (0–1), `saturation` (0 or greater), `opacity` (0–1); defaults are 0, 1 and 1 respectively |
+| All public built-ins | Finite `contrast` (default 1), `grayscale` (0 inclusive to 1 exclusive), `blur: { radius, opaque? }` (nonnegative points; `opaque` defaults to `false`) |
 | `stack`, `row` | `spacing` between children; `alignment` across the stack axis (`leading`, `center`, `trailing` for stacks; `top`, `center`, `bottom` for rows) |
-| `label` | `foreground`; `textStyle`: `title`, `headline`, `subheadline`, `body`, `caption` |
+| `label`, `symbolLabel`, `symbolImage` | `foreground`; `textStyle`: `largeTitle`, `title`, `title2`, `title3`, `headline`, `subheadline`, `body`, `callout`, `footnote`, `caption`, `caption2` |
 | `button`, `checkbox`, `slider` | `tint` on the native control; the platform determines how it draws each control state |
 
 Colors accept `primary`, `secondary`, `accent`, or a pair with **both** `light` and `dark`. Use sRGB `#RRGGBB` or `#RRGGBBAA` for each member. The window resolves appearance without a new TypeScript render. Dimensions are finite, nonnegative points; `0` is not the same as omitting a field.
 
-Style order is fixed, independent of object key order: lay out the children, style the native text/control, pad the content, draw a rounded fill behind the padded bounds, then draw the border inside those same bounds. Radius does not clip children or their focus rings. Omit styling to keep the built-in defaults.
+`padding: 8` adds eight points on all edges. `padding: { top: 4, leading: 12 }` adds four points above the content and twelve on the leading edge. Omitted edges are zero. Leading and trailing follow the layout direction.
+
+On each axis, supplied frame dimensions must increase or stay equal from minimum to ideal to maximum. For example, `{ minWidth: 120, maxWidth: 80 }` fails without replacing the installed style.
+
+`frameAlignment` positions the built-in inside both frames. Use `center` (default), `leading`, `trailing`, `top`, `bottom`, `topLeading`, `topTrailing`, `bottomLeading`, or `bottomTrailing`. For example, `{ width: 240, frameAlignment: "trailing", alignment: "leading" }` places a stack at the trailing edge of the frame while its children align at their leading edges.
+
+`fixedSize: true` asks the built-in for its ideal width and height. Use `{ horizontal: false, vertical: true }` to let a label wrap to the proposed width and request the height of all its lines. Both flags are required. Omit the field or pass `false` to fix neither axis.
+
+`layoutPriority` tells a parent layout which child should keep space when siblings compete. Higher values take precedence. Use any finite number, including negative values. Omitting the field restores zero.
+
+`zIndex` controls which styled built-in sibling paints in front when their bounds overlap. Higher values paint in front. Equal values keep declaration order, with the last sibling in front. Use any finite number; omitting it restores zero. It does not change layout, Effect child order, or a descendant’s position outside its parent’s layer. DevTools uses the same ordering for overlapping siblings in built-in containers. It cannot infer layers introduced by a registered native container.
+
+Style order is fixed, independent of object key order: lay out the children, style the native text/control, apply `fixedSize`, pad the content, apply the fixed frame then the flexible frame, draw the fill, and draw the border inside those bounds. Radius does not clip children or their focus rings. Omit styling to keep the built-in defaults.
+
+The renderer applies brightness, saturation, contrast, grayscale, blur, then opacity to the finished view, including its fill and border. For a muted appearance, `{ saturation: 0, opacity: 0.6 }` removes color and reduces opacity. These settings do not disable the control.
+
+To center a reading column, center the children of a full-width stack. The inner stack shrinks with the window until it reaches its content's minimum width.
+
+```ts
+h.stack.prop("style", { maxWidth: "fill", alignment: "center" }).children(
+  h.stack.prop("style", { maxWidth: 640 }).children(
+    h.label.prop("value", "Conversation"), h.divider,
+    h.row.children(h.label.prop("value", "Draft"), h.spacer, h.button.prop("title", "Send"))
+  )
+)
+```
 
 Changing a token only changes the TypeScript bundle. Changing the wire format is a renderer change: update the checked-in schema and regenerate both languages with `bun run generate:style`.
+
+For `aspectRatio`, `clipped`, `foreground`, `spacing`, `textStyle`, and `tint`, `x-style-controls` in `schema/style.schema.json` lists the built-ins that accept each field. The TypeScript types and host read that list; the generator writes its Swift equivalent. Adding a control there permits the style at the bridge. It does not implement the SwiftUI modifier or prove how it renders. Keep native rendering and its tests in Swift.
+
+For button roles and image rendering modes, `x-node-props` lists both the control and its accepted values. TypeScript derives `ButtonRole` and `SymbolRenderingMode` from those entries. The same generator emits both Swift enums. Adding a case requires an explicit mapping to SwiftUI before the native build can pass.
 
 ## Register a picker
 
@@ -74,6 +251,29 @@ On the Swift side, register the **same name** with `NativeViewRegistration`. Dec
 </Frame>
 
 From the 0.4.0 checkout, run `bun run demo:presets`. Select **5**, press the count button, then hide and show the picker. The count advances by five, and the selection survives because it belongs to the model.
+
+## Use the stock picker, menu, toolbar and window commands
+
+`EffectSwiftUISurface(script:)` supplies these controls. Import `Picker`, `Menu`, `Toolbar`, and `WindowCommands` from `effect-swiftui`. No Swift registrations are needed. Existing app registrations still work and take precedence on name collisions.
+
+```ts
+Picker({ title: "Folder", selection: model.folder, items: [
+  { id: "inbox", title: "Inbox" }, { id: "saved", title: "Saved" }
+] }, id => Message.Choose({ id }))
+```
+
+The picker proposes an ID. Only a model change commits the selection. Supply one selected ID from `items`. Every item needs a unique, nonempty NFC ID and a nonblank title. `systemImage` adds an SF Symbol without removing the accessible title. `disabled: true` disables that item.
+
+`Menu({ title, items }, perform)` displays a native menu. `Toolbar({ items }, perform).children(page)` adds primary actions to the native toolbar. On iOS, place the toolbar inside a navigation stack. Both send the activated ID to `perform`.
+
+`WindowCommands({ title, items }, perform).children(page)` declares one command group per window. On macOS, attach `.commands { EffectWindowCommands() }` to the **scene**. SwiftUI owns the menu bar at the scene level, outside the surface. The focused window supplies the submenu under **Window**. On iOS, the same declaration displays a menu above the page. No scene modifier is needed there.
+
+Try the complete example in `Tests/compatibility/chrome.ts`:
+
+```sh
+bun build Tests/compatibility/chrome.ts --target=browser --format=iife --conditions=production --minify --outfile=dist/chrome.js
+sh scripts/package-app.sh EffectCounter "$PWD/dist/chrome.js"
+```
 
 ## Send a typed event without JSON
 

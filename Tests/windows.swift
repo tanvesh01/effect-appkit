@@ -12,8 +12,8 @@ func attribute(_ item: AXUIElement, _ name: String) -> CFTypeRef? {
     var result: CFTypeRef?
     return AXUIElementCopyAttributeValue(item, name as CFString, &result) == .success ? result : nil
 }
-func matching(_ app: AXUIElement, _ role: String, _ name: String) -> [AXUIElement] {
-    var pending = attribute(app, kAXWindowsAttribute) as? [AXUIElement] ?? [], result: [AXUIElement] = []
+func matching(_ app: AXUIElement, _ role: String, _ name: String, in roots: [AXUIElement]? = nil) -> [AXUIElement] {
+    var pending = roots ?? attribute(app, kAXWindowsAttribute) as? [AXUIElement] ?? [], result: [AXUIElement] = []
     while let item = pending.popLast() {
         if attribute(item, kAXRoleAttribute) as? String == role,
            [kAXTitleAttribute, kAXDescriptionAttribute, kAXValueAttribute].contains(where: { attribute(item, $0) as? String == name }) {
@@ -40,7 +40,7 @@ func checkWindow(_ bundle: String, _ body: (AXUIElement) throws -> Void) async t
     let brief = bundle == "work-brief"
     let home = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: home) }
-    let product = brief ? "WorkBrief" : "EffectCounter"
+    let product = brief ? "WorkBrief" : bundle == "asset-image" ? "AssetFixture" : "EffectCounter"
     let config = NSWorkspace.OpenConfiguration()
     config.createsNewApplicationInstance = true
     config.arguments = [root.appendingPathComponent("dist/\(bundle).js").path] + (brief ? [root.appendingPathComponent("apps/work-brief/backend/main.ts").path] : [])
@@ -50,10 +50,90 @@ func checkWindow(_ bundle: String, _ body: (AXUIElement) throws -> Void) async t
     try body(AXUIElementCreateApplication(app.processIdentifier))
 }
 do {
-    guard CommandLine.arguments.dropFirst().allSatisfy(["counter", "workspace", "work-brief"].contains) else {
-        throw Failure("Expected window names: counter, workspace, work-brief")
+    let windowNames = ["counter", "workspace", "work-brief", "asset-image", "presentations", "chrome"]
+    guard CommandLine.arguments.dropFirst().allSatisfy(windowNames.contains) else {
+        throw Failure("Expected window names: \(windowNames.joined(separator: ", "))")
     }
     guard AXIsProcessTrusted() else { throw Failure("Window checks require Accessibility permission for this terminal.") }
+    if CommandLine.arguments.dropFirst().contains("presentations") {
+        try await checkWindow("presentations") { app in
+            func find(_ role: String, _ title: String) throws -> AXUIElement {
+                try wait("Missing \(title)") { matching(app, role, title).first }
+            }
+            func click(_ title: String) throws { try press(find(kAXButtonRole, title)) }
+            func label(_ title: String) throws { _ = try find(kAXStaticTextRole, title) }
+            try click("Route details")
+            try label("Col du Bonhomme")
+            try click("Close details")
+            _ = try wait("Model did not close popover") { matching(app, kAXButtonRole, "Close details").isEmpty ? true : nil }
+            try label("No action · 0 native dismissals")
+            try click("Route details")
+            try label("Col du Bonhomme")
+            var pid: pid_t = 0
+            guard AXUIElementGetPid(app, &pid) == .success else { throw Failure("Missing window PID") }
+            for down in [true, false] {
+                CGEvent(keyboardEventSource: nil, virtualKey: 53, keyDown: down)?.postToPid(pid)
+            }
+            try label("No action · 1 native dismissals")
+            try click("Show notice")
+            try label("The route is available offline.")
+            try click("Got it")
+            try label("Read · 2 native dismissals")
+            for (title, result) in [("Keep route", "Kept · 3"), ("Remove copy", "Deleted · 4")] {
+                try click("Remove route")
+                try label("This removes the local copy.")
+                try click(title)
+                try label("\(result) native dismissals")
+            }
+            print("PASS: Popover closed from Effect and Escape; alert and confirmation actions reached Effect once per dismissal")
+        }
+    }
+    if CommandLine.arguments.dropFirst().contains("chrome") {
+        try await checkWindow("chrome") { app in
+            func control(_ role: String, _ name: String, in roots: [AXUIElement]? = nil) throws -> AXUIElement {
+                try wait("Missing \(role): \(name)") { matching(app, role, name, in: roots).first }
+            }
+            for (current, proposed, status) in [("Inbox", "Saved", "Folder changed"), ("Saved", "Shared", "Shared requires an account")] {
+                try press(control(kAXPopUpButtonRole, current))
+                try press(control(kAXMenuItemRole, proposed))
+                _ = try control(kAXStaticTextRole, "saved · \(status)")
+                _ = try control(kAXPopUpButtonRole, "Saved")
+                _ = try wait("Picker menu did not close") { matching(app, kAXMenuItemRole, proposed).isEmpty ? true : nil }
+            }
+            try press(control(kAXMenuButtonRole, "Organize"))
+            guard (attribute(try control(kAXMenuItemRole, "Remove"), kAXEnabledAttribute) as? NSNumber)?.boolValue == false else {
+                throw Failure("Remove must be disabled")
+            }
+            try press(control(kAXMenuItemRole, "Flag for later"))
+            _ = try control(kAXStaticTextRole, "saved · Flagged")
+            try press(control(kAXButtonRole, "Refresh"))
+            _ = try control(kAXStaticTextRole, "saved · Refreshed")
+            guard let menuBar = attribute(app, kAXMenuBarAttribute) else { throw Failure("Missing menu bar") }
+            let windowMenu = try control(kAXMenuBarItemRole, "Window", in: [menuBar as! AXUIElement])
+            try press(windowMenu)
+            let group = try control(kAXMenuItemRole, "Reading Desk", in: [windowMenu])
+            try press(control(kAXMenuItemRole, "Actual size", in: [group]))
+            _ = try control(kAXStaticTextRole, "saved · Reset zoom")
+            print("PASS: Native picker accepted and rejected edits; menu, toolbar and Window command dispatched")
+        }
+    }
+    // Opt in after sh Tests/asset-image/prepare.sh. The default hosts have no assets.
+    if CommandLine.arguments.dropFirst().contains("asset-image") {
+        try await checkWindow("asset-image") { app in
+            func image(_ name: String) -> Bool { !matching(app, kAXImageRole, name).isEmpty }
+            for (button, label) in [("Crop", "Wide trail marker"), ("Change source", "Wide trail marker"),
+                                    ("Clear source", "Tall trail marker"), ("Restore", "")] {
+                let next = try wait("Missing \(button)") { matching(app, kAXButtonRole, button).first }
+                _ = try wait("Incorrect asset label at \(button)") {
+                    let wide = image("Wide trail marker"), tall = image("Tall trail marker")
+                    return wide == (label == "Wide trail marker") && tall == (label == "Tall trail marker") ? true : nil
+                }
+                try press(next)
+            }
+            _ = try wait("Restore did not bring back the localized image") { image("Wide trail marker") ? true : nil }
+            print("PASS: Localized image survived crop, changed, cleared and returned")
+        }
+    }
     try await checkWindow("counter") { app in
         let button = try wait("Missing initial counter button") { matching(app, kAXButtonRole, "Count: 0").first }
         try press(button)
