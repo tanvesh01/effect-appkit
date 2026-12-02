@@ -180,6 +180,7 @@ struct NodeView: View {
             safeAreaBuiltIn
                 // Inert defaults keep one view type, so writing or clearing a value never remounts the
                 // control. The effects cover the fill and border; opacity applies to the adjusted colors.
+                .compositingGroup()
                 .brightness(node.style?.brightness ?? 0)
                 .saturation(node.style?.saturation ?? 1)
                 .contrast(node.style?.contrast ?? 1)

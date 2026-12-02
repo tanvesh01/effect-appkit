@@ -390,14 +390,14 @@ final class StyleTests: XCTestCase {
         let runtime = try EffectSwiftUIRuntime(script: """
             const leaf = __suCreate('rectangle', ''), next = __suCreate('button', 'Next');
             __suInsert(__suRoot, leaf, null); __suInsert(__suRoot, next, null);
-            __suSet(leaf, 'stroke', JSON.stringify({color:'primary', lineWidth:8}));
+            __suSet(leaf, 'stroke', JSON.stringify({color:{light:'#000000', dark:'#000000'}, lineWidth:8}));
             const states = [undefined, {}, {antialiased:false}, {antialiased:true}, undefined];
             const write = () => __suSet(leaf, 'style', JSON.stringify({width:23.5, height:14, clipped:states.shift()}));
             write(); __suListen(next, write);
             """)
         defer { runtime.close() }
         let leaf = runtime.root.children[0], next = runtime.root.children[1]
-        let stock = Rectangle().stroke(.primary, lineWidth: 8).frame(width: 23.5, height: 14)
+        let stock = Rectangle().stroke(.black, lineWidth: 8).frame(width: 23.5, height: 14)
         func alpha(_ view: some View) throws -> [UInt8] {
             let renderer = ImageRenderer(content: view.frame(width: 64, height: 40))
             renderer.scale = 1
