@@ -22,6 +22,7 @@
     "catalog:refresh": "sh scripts/refresh-swiftui-catalog.sh",
     "generate:style": "sh scripts/generate-style.sh",
     "generate:chrome": "sh scripts/generate-chrome.sh",
+    "generate:reference": "node scripts/binding-reference.mjs",
     "devtools": "effect-ui-devtools",
     "devtools:hover": "swift scripts/simulator-hover.swift",
     "devtools:widget": "bun scripts/widget-devtools.ts",

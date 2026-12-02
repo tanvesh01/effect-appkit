@@ -8,6 +8,8 @@ Use a built-in when the TypeScript component only needs to describe a control’
 
 ## Built-in controls
 
+See the [generated binding reference](../components/bindings.mdx) for each builder’s accepted property types and event payloads.
+
 | Builder | What you supply | What comes back |
 | --- | --- | --- |
 | `h.stack`, `h.row` | Lay out children vertically or horizontally with optional spacing. | No event |
@@ -93,7 +95,7 @@ On `h.label`, `lineSpacing` sets extra space **between** lines in finite, nonneg
 
 On `h.label`, `truncationMode` selects where SwiftUI places the ellipsis when text does not fit: `head` keeps the end (`…xyz`), `middle` keeps both ends (`ab…yz`), and `tail` keeps the start (`abc…`). The mode does not set a line limit or change `value`. Omit it or set it to `undefined` to inherit the surrounding mode.
 
-Only `h.label` accepts `multilineTextAlignment`. Use `leading`, `center`, or `trailing` to align wrapped lines or lines separated by newlines. Leading and trailing follow SwiftUI’s layout direction. Omitting the prop or setting it to `undefined` restores the ancestor’s alignment. Use `style.frameAlignment` separately to position the whole label inside its frame.
+Use `multilineTextAlignment` on `h.label`, `h.button`, or `h.checkbox` to align wrapped text. Choose `leading`, `center`, or `trailing`. Leading and trailing follow SwiftUI’s layout direction. Omitting the prop or setting it to `undefined` restores the ancestor’s alignment. Use `style.frameAlignment` separately to position the whole label inside its frame.
 
 Set `.prop("disabled", true)` on a button, checkbox, slider, stepper, or text editor to disable interaction. Set it on a stack, row, scroll view, list, form, or group box to disable its children. `false` or `undefined` clears only that node's setting; a disabled ancestor still wins. `disabled` is a node property, not a style field.
 

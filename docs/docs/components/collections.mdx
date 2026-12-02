@@ -18,3 +18,18 @@ h.list.children(
 ```
 
 Lists do not report row selection. Use a button inside a row for an action. For a table, handle `select` by storing the proposed row ID, or `null` to clear it. Sorting sends a request: your model must reorder the rows. Dynamic columns require macOS 14.4 or iOS 17.4. Compact iPhone layouts show the first column.
+
+## Jump to a section
+
+Set `scrollAnchor` on the target label or stack. After the scroll view is mounted, change its `scrollTo` request. Increment `sequence` to jump to the same anchor again; rendering the same request is not another jump.
+
+```ts
+h.scroll
+  .prop("scrollTo", model.jump)
+  .children(
+    introduction,
+    h.label.prop("scrollAnchor", "details").prop("value", "Details"),
+  );
+```
+
+Start with `model.jump` undefined. On a jump, set it to `{ anchor: "details", sequence: 1 }`. A vertical scroll targets the top edge; a horizontal scroll targets the leading edge.

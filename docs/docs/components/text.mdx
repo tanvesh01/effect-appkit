@@ -46,3 +46,5 @@ Use `h.label` for text. Its `value` is a literal string, not Markdown or a local
 For an icon alone, use `h.symbolImage.prop("systemName", "map")`. For an image you ship, use `h.assetImage.prop("name", "Cover")` and include `Cover` in the app’s asset catalog. The name identifies a bundle resource, not a URL.
 
 Set `.prop("lineLimit", 1)` on a label to keep a title on one line. See the [control reference](../guides/swiftui-controls.mdx) for truncation, alignment, font weight, and symbol rendering.
+
+On `h.label`, set `textSelectable` to `true` so a reader can select text, or `accessibilityHeading` to `true` to mark a heading for assistive technology. Neither changes the wording. Use `fontSize` for an explicit system font size in positive points; use `style.textStyle` for a semantic size instead.
