@@ -15,6 +15,6 @@
     "vite": "8.4.0"
   },
   "devDependencies": {
-    "prettier": "3.6.2"
+    "prettier": "3.10.2"
   }
 }
