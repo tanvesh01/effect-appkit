@@ -110,6 +110,7 @@ These builders target macOS 14+ and iOS 17+. Dynamic table columns need macOS 14
 | Prop | `isPresented` | `boolean \| undefined` |
 | Prop | `message` | `string \| undefined` |
 | Prop | `title` | `string \| undefined` |
+| Prop | `titleVisibility` | `"automatic" \| "hidden" \| "visible" \| undefined` |
 | Event | `dismissed` | `undefined` |
 
 ## h.disclosureGroup
@@ -145,6 +146,7 @@ These builders target macOS 14+ and iOS 17+. Dynamic table columns need macOS 14
 | --- | --- | --- |
 | Prop | `accessibilityIdentifier` | `string` |
 | Prop | `disabled` | `boolean \| undefined` |
+| Prop | `formStyle` | `"automatic" \| "columns" \| "grouped" \| undefined` |
 | Prop | `style` | `style object \| undefined` |
 
 ## h.gauge
@@ -235,6 +237,8 @@ No properties or events.
 
 | Binding | Name | Value or payload |
 | --- | --- | --- |
+| Prop | `arrowEdge` | `"bottom" \| "leading" \| "top" \| "trailing" \| undefined` |
+| Prop | `attachmentAnchor` | `"bottom" \| "bottomLeading" \| "bottomTrailing" \| "bounds" \| "center" \| "leading" \| "top" \| "topLeading" \| "topTrailing" \| "trailing" \| undefined` |
 | Prop | `isPresented` | `boolean \| undefined` |
 | Event | `dismissed` | `undefined` |
 
@@ -320,6 +324,7 @@ No properties or events.
 | Binding | Name | Value or payload |
 | --- | --- | --- |
 | Prop | `isPresented` | `boolean \| undefined` |
+| Prop | `presentationDetents` | `readonly ("large" \| "medium")[] \| undefined` |
 | Event | `dismissed` | `undefined` |
 
 ## h.slider
@@ -399,7 +404,7 @@ No properties or events.
 | Prop | `accessibilityIdentifier` | `string` |
 | Prop | `selection` | `string \| undefined` |
 | Prop | `style` | `style object \| undefined` |
-| Prop | `tabs` | `readonly { readonly id: string; readonly title: string; }[] \| undefined` |
+| Prop | `tabs` | `readonly { readonly id: string; readonly title: string; readonly systemImage?: string; }[] \| undefined` |
 | Event | `select` | `string` |
 
 ## h.table

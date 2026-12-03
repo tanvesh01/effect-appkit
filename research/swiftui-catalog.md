@@ -44,6 +44,12 @@ For each implementation batch, select a family and a specific declaration. Resol
 
 **Gauge marked-value labels are intentionally not exposed.** In both the [current-value overload](https://developer.apple.com/documentation/swiftui/gauge/init(value:in:label:currentvaluelabel:markedvaluelabels:)) and the [endpoint overload](https://developer.apple.com/documentation/swiftui/gauge/init(value:in:label:currentvaluelabel:minimumvaluelabel:maximumvaluelabel:markedvaluelabels:)), Apple says of `markedValueLabels`: “The method ignores this parameter.” The documented `GaugeStyleConfiguration` has no property for reading these labels. Both paths have `notExposed` evidence: they remain in the inventory and the queue, are not bound, and are not implementation work. This decision is based on the documented API, not a runtime observation.
 
+## Group and presentation values
+
+After `bun run catalog:refresh`, run `node scripts/presentation-controls.mjs --refresh` to extract the SDK names into `schema/presentation-controls.json`. Offline builds use that file for the builder types, wire checks, and generated Swift values. `bun run generate:style` regenerates `PresentationControls.swift`; `bun run generate:reference` updates the public reference. Review platform availability before accepting new names.
+
+The snapshot covers FormStyle, the two stock PresentationDetents, named popover geometry, and Visibility. `bounds` maps to a rectangle; the other attachment names map to unit points. An SF Symbol name on a tab is string metadata, not a fixed enum. See the [guide](../docs/docs/guides/swiftui-controls.mdx) for defaults and the limits of each builder.
+
 ## Button inventory
 
 For the six stock button control families, `node scripts/button-controls.mjs --refresh` reads the pinned SDK symbol inventories from `dist/swiftui-catalog/` and updates `schema/button-controls.json`. The TypeScript builder, wire validation and visual history consume that file. `bun run generate:style` regenerates native decoding, role mapping, and SwiftUI modifier application offline; `bun run generate:reference` updates the public prop table. Review availability on SDK upgrades: platform membership alone does not identify the minimum OS or a safe fallback.
