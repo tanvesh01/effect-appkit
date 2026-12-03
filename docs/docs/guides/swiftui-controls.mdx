@@ -29,7 +29,7 @@ See the [generated binding reference](../components/bindings.mdx) for each build
 | `h.rectangle`, `h.roundedRectangle`, `h.capsule`, `h.circle`, `h.ellipse` | Optional `fill` and `stroke` paint the shape. Rounded rectangles take `cornerRadius` in points. Rounded rectangles and capsules accept `cornerStyle`: `circular` or `continuous`. Omit it for SwiftUI's default. | No event |
 | `h.button` | `title` or a child label; optional native style, size, shape, role, repeat behavior, focus and keyboard shortcut. See [Size and style a button](#size-and-style-a-button). | `press` |
 | `h.checkbox` | `title` and `checked`; optional focus and keyboard shortcut | `change` with a boolean |
-| `h.slider` | Numeric `value`; optional `accessibilityLabel` and focus | `change` with a number |
+| `h.slider` | Finite `value`, optional `bounds: { lower, upper }` (default 0...1), positive finite `step`, `accessibilityLabel` and focus | `change` with a number in the slider's units |
 | `h.stepper` | Verbatim `title`, safe-integer `value`, optional inclusive `range: { lower, upper }`, and positive integer `step` (default 1). Without bounds the range spans all JavaScript safe integers. | `change` with the proposed integer; render the accepted model value |
 | `h.progress` | Optional text `title`; omit `value` for indeterminate progress, or supply a nonnegative `value` and a positive `total` (default 1) | No event |
 | `h.gauge` | Verbatim `title`, finite `value`, and optional `bounds: { lower, upper }` with `lower < upper` (default 0...1). The gauge displays the model value. | No event |
@@ -85,7 +85,11 @@ Dialog actions use only the button’s title, role, disabled state, and `press` 
 
 `h.confirmationDialog` accepts `titleVisibility: "visible" | "hidden" | "automatic"`. Omitting or clearing the prop keeps this renderer's existing `visible` default. The value is a request to SwiftUI, not a guarantee that assistive technology will omit the title. `h.alert` has no title-visibility prop. Neither builder has a native text-entry field or field events.
 
-On `h.textField`, `submitLabel` accepts `continue`, `done`, `go`, `join`, `next`, `return`, `route`, `search`, or `send`. Omitting or clearing the property selects `return`, not the ancestor's label. The label does not change the `submit` event.
+On `h.textField` and `h.secureField`, `submitLabel` accepts `continue`, `done`, `go`, `join`, `next`, `return`, `route`, `search`, or `send`. Omitting or clearing the property selects `return`, not the ancestor's label. The label does not change the `submit` event. Both fields accept `disabled`, `accessibilityLabel`, `controlSize`, and `textFieldStyle`. `squareBorder` requires macOS.
+
+`h.checkbox.toggleStyle`, `h.progress.progressViewStyle` and `h.gauge.gaugeStyle` select stock styles through `.prop(name, value)`. See the [binding reference](../components/bindings.mdx) for the values. Clearing `toggleStyle` restores the checkbox on macOS and the inherited style on iOS. Explicit `checkbox` is macOS-only. Clearing either indicator style restores its inherited style. `controlSize` also applies to checkbox, slider, stepper and progress. SwiftUI decides which sizes a control draws differently.
+
+A slider takes its width from layout. Use `style.width` to fix it. Its bounds must have a positive, finite span. The thumb stays within the bounds without changing the model. Omit or clear `step` for continuous input. A step larger than the span selects only the endpoints. If the span would require more than `Number.MAX_SAFE_INTEGER` steps, the slider uses continuous input instead.
 
 **Secure entry masks the control, not the application data.** The native inspector does not match the field's value. Visual history draws `[secureField not painted]` with no listener. Event handlers still receive ordinary strings. With plain string schemas, Effect UI's message log can record both the submitted message and the model. DevTools can buffer and send those records. Hiding a message tag does not redact its data. Use `Schema.Redacted` for sensitive values in recorded message, model and props schemas, or keep those values out of recordings. Never put sensitive values in labels, identifiers, errors or logs.
 

@@ -49,6 +49,11 @@ For each implementation batch, select a family and a specific declaration. Resol
 After `bun run catalog:refresh`, run `node scripts/presentation-controls.mjs --refresh` to extract the SDK names into `schema/presentation-controls.json`. Offline builds use that file for the builder types, wire checks, and generated Swift values. `bun run generate:style` regenerates `PresentationControls.swift`; `bun run generate:reference` updates the public reference. Review platform availability before accepting new names.
 
 The snapshot covers FormStyle, the two stock PresentationDetents, named popover geometry, and Visibility. `bounds` maps to a rectangle; the other attachment names map to unit points. An SF Symbol name on a tab is string metadata, not a fixed enum. See the [guide](../docs/docs/guides/swiftui-controls.mdx) for defaults and the limits of each builder.
+## Controls and inputs
+
+After `bun run catalog:refresh`, run `node scripts/input-controls.mjs --refresh` to extract named stock values into `schema/input-controls.json`. Normal builds use the snapshot offline: `bun run generate:style` updates native decoding and modifiers; `bun run generate:reference` lists the public builder props. The pinned inventory includes `TextFieldStyle.bordered`, which the Xcode 16.4 and 26.3 SDKs do not declare for either target. Do not expose it until the native builds support it. Watch-only gauge values are not included.
+
+These bindings do not implement custom Swift style bodies. Checkbox still needs a child-label slot. Slider editing start/end and stepper increment/decrement actions or editing callbacks need event contracts. Progress needs a current-value view slot. Gauge labels remain text; see the marked-value decision above. Formatted text fields need parsing and commit rules. Secure fields share single-line modifiers, not a new secure logging scheme. The multiline editor wraps platform text views: selection requires index conversion and cursor preservation, not a generated SwiftUI style.
 
 ## Button inventory
 

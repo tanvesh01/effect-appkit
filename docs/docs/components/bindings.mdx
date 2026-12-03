@@ -88,6 +88,7 @@ These builders target macOS 14+ and iOS 17+. Dynamic table columns need macOS 14
 | Prop | `baselineOffset` | `number \| undefined` |
 | Prop | `bold` | `boolean \| undefined` |
 | Prop | `checked` | `boolean` |
+| Prop | `controlSize` | `"extraLarge" \| "large" \| "mini" \| "regular" \| "small" \| undefined` |
 | Prop | `disabled` | `boolean \| undefined` |
 | Prop | `focused` | `boolean` |
 | Prop | `fontDesign` | `"default" \| "monospaced" \| "rounded" \| "serif" \| undefined` |
@@ -105,6 +106,7 @@ These builders target macOS 14+ and iOS 17+. Dynamic table columns need macOS 14
 | Prop | `textCase` | `"lowercase" \| "uppercase" \| undefined` |
 | Prop | `textScale` | `"default" \| "secondary" \| undefined` |
 | Prop | `title` | `string` |
+| Prop | `toggleStyle` | `"automatic" \| "button" \| "checkbox" \| "switch" \| undefined` |
 | Prop | `tracking` | `number \| undefined` |
 | Prop | `truncationMode` | `"head" \| "middle" \| "tail" \| undefined` |
 | Prop | `underline` | `boolean \| undefined` |
@@ -177,6 +179,7 @@ These builders target macOS 14+ and iOS 17+. Dynamic table columns need macOS 14
 | Prop | `bounds` | `GaugeBounds \| undefined` |
 | Prop | `boundsLabels` | `GaugeBoundsLabels \| undefined` |
 | Prop | `currentValueLabel` | `string \| undefined` |
+| Prop | `gaugeStyle` | `"accessoryCircular" \| "accessoryCircularCapacity" \| "accessoryLinear" \| "accessoryLinearCapacity" \| "automatic" \| "linearCapacity" \| undefined` |
 | Prop | `style` | `style object \| undefined` |
 | Prop | `title` | `string` |
 | Prop | `value` | `number` |
@@ -275,6 +278,8 @@ No properties or events.
 | --- | --- | --- |
 | Prop | `accessibilityHint` | `string \| undefined` |
 | Prop | `accessibilityIdentifier` | `string` |
+| Prop | `controlSize` | `"extraLarge" \| "large" \| "mini" \| "regular" \| "small" \| undefined` |
+| Prop | `progressViewStyle` | `"automatic" \| "circular" \| "linear" \| undefined` |
 | Prop | `style` | `style object \| undefined` |
 | Prop | `title` | `string` |
 | Prop | `total` | `number` |
@@ -341,9 +346,14 @@ No properties or events.
 | Binding | Name | Value or payload |
 | --- | --- | --- |
 | Prop | `accessibilityIdentifier` | `string` |
+| Prop | `accessibilityLabel` | `string \| undefined` |
+| Prop | `controlSize` | `"extraLarge" \| "large" \| "mini" \| "regular" \| "small" \| undefined` |
+| Prop | `disabled` | `boolean \| undefined` |
 | Prop | `focused` | `boolean` |
 | Prop | `placeholder` | `string \| undefined` |
 | Prop | `style` | `style object \| undefined` |
+| Prop | `submitLabel` | `"continue" \| "done" \| "go" \| "join" \| "next" \| "return" \| "route" \| "search" \| "send" \| undefined` |
+| Prop | `textFieldStyle` | `"automatic" \| "plain" \| "roundedBorder" \| "squareBorder" \| undefined` |
 | Prop | `value` | `string \| undefined` |
 | Event | `change` | `string` |
 | Event | `submit` | `string` |
@@ -364,8 +374,11 @@ No properties or events.
 | Prop | `accessibilityHint` | `string \| undefined` |
 | Prop | `accessibilityIdentifier` | `string` |
 | Prop | `accessibilityLabel` | `string \| undefined` |
+| Prop | `bounds` | `GaugeBounds \| undefined` |
+| Prop | `controlSize` | `"extraLarge" \| "large" \| "mini" \| "regular" \| "small" \| undefined` |
 | Prop | `disabled` | `boolean \| undefined` |
 | Prop | `focused` | `boolean` |
+| Prop | `step` | `number \| undefined` |
 | Prop | `style` | `style object \| undefined` |
 | Prop | `value` | `number` |
 | Event | `accessibilityAction` | `string` |
@@ -394,6 +407,7 @@ No properties or events.
 | --- | --- | --- |
 | Prop | `accessibilityHint` | `string \| undefined` |
 | Prop | `accessibilityIdentifier` | `string` |
+| Prop | `controlSize` | `"extraLarge" \| "large" \| "mini" \| "regular" \| "small" \| undefined` |
 | Prop | `disabled` | `boolean \| undefined` |
 | Prop | `range` | `StepperRange \| undefined` |
 | Prop | `step` | `number \| undefined` |
@@ -469,11 +483,13 @@ No properties or events.
 | --- | --- | --- |
 | Prop | `accessibilityIdentifier` | `string` |
 | Prop | `accessibilityLabel` | `string \| undefined` |
+| Prop | `controlSize` | `"extraLarge" \| "large" \| "mini" \| "regular" \| "small" \| undefined` |
+| Prop | `disabled` | `boolean \| undefined` |
 | Prop | `focused` | `boolean` |
 | Prop | `placeholder` | `string \| undefined` |
 | Prop | `style` | `style object \| undefined` |
 | Prop | `submitLabel` | `"continue" \| "done" \| "go" \| "join" \| "next" \| "return" \| "route" \| "search" \| "send" \| undefined` |
-| Prop | `textFieldStyle` | `"plain" \| "roundedBorder" \| undefined` |
+| Prop | `textFieldStyle` | `"automatic" \| "plain" \| "roundedBorder" \| "squareBorder" \| undefined` |
 | Prop | `value` | `string \| undefined` |
 | Event | `change` | `string` |
 | Event | `submit` | `string` |

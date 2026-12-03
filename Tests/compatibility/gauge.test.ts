@@ -78,8 +78,10 @@ test("gauge forwards title, value and bounds, and rejects non-finite values and 
   }
   expect(() => host.setEvents(node, { change: () => undefined }, () => false, {})).toThrow("unsupported 'change' event")
   expect(() => host.insertBefore(node, host.createText("Battery"), undefined)).toThrow("cannot contain children")
-  for (const kind of ["progress", "slider", "stepper"]) {
+  for (const kind of ["progress", "stepper"]) {
     expect(() => host.setProp(host.createElement(kind), "bounds", { lower: 0, upper: 1 })).toThrow("unsupported property")
+  }
+  for (const kind of ["progress", "slider", "stepper"]) {
     expect(() => host.setProp(host.createElement(kind), "currentValueLabel", "1")).toThrow("unsupported property")
     expect(() => host.setProp(host.createElement(kind), "boundsLabels", { minimum: "0", maximum: "1" })).toThrow("unsupported property")
   }

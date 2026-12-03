@@ -391,9 +391,9 @@
   },
   "/documentation/swiftui/slider": {
     "status": "partial",
-    "binding": "h.slider takes a numeric value in 0...1 and emits change with the new value; custom ranges, steps and editing callbacks are not exposed.",
+    "binding": "h.slider accepts finite values, increasing bounds with finite span, and an optional positive step. The native increment test verifies a fractional change at negative values, layout width and reset to continuous 0...1. Editing callbacks and label slots are not exposed.",
     "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
-    "test": "Tests/EffectSwiftUITests/EffectSwiftUITests.swift"
+    "test": "Tests/EffectSwiftUITests/InputControlsTests.swift"
   },
   "/documentation/swiftui/spacer": {
     "status": "partial",
@@ -443,9 +443,33 @@
     "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
     "test": "Tests/EffectSwiftUITests/EffectSwiftUITests.swift"
   },
+  "/documentation/swiftui/view/togglestyle(_:)": {
+    "status": "partial",
+    "binding": "h.checkbox selects a stock ToggleStyle. The fixture sets switch and clears it after a native toggle. No custom ToggleStyle or child label.",
+    "source": "Sources/EffectSwiftUI/InputControls.swift",
+    "test": "Tests/EffectSwiftUITests/InputControlsTests.swift"
+  },
+  "/documentation/swiftui/view/progressviewstyle(_:)": {
+    "status": "partial",
+    "binding": "h.progress accepts automatic, linear and circular. The fixture renders linear, then clears the style. No custom current-value view or ProgressViewStyle body.",
+    "source": "Sources/EffectSwiftUI/InputControls.swift",
+    "test": "Tests/compatibility/input-controls.ts"
+  },
+  "/documentation/swiftui/view/gaugestyle(_:)": {
+    "status": "partial",
+    "binding": "h.gauge accepts six named styles on macOS and iOS. The fixture renders accessoryCircularCapacity and clears it. No arbitrary GaugeStyle or new label slots.",
+    "source": "Sources/EffectSwiftUI/InputControls.swift",
+    "test": "Tests/compatibility/input-controls.ts"
+  },
+  "/documentation/swiftui/view/textfieldstyle(_:)": {
+    "status": "partial",
+    "binding": "Both single-line fields accept automatic, plain and roundedBorder. squareBorder is macOS-only. A secure field remains masked under roundedBorder.",
+    "source": "Sources/EffectSwiftUI/InputControls.swift",
+    "test": "Tests/EffectSwiftUITests/TextFieldTests.swift"
+  },
   "/documentation/swiftui/togglestyle/checkbox": {
     "status": "partial",
-    "binding": "h.checkbox uses checkbox style on macOS only. The macOS window test checks its checkbox role and toggled value; callers cannot select a different toggle style.",
+    "binding": "h.checkbox defaults to checkbox style on macOS. The toggleStyle prop can override that default; explicit checkbox is rejected on iOS.",
     "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
     "test": "Tests/windows.swift"
   },
@@ -681,7 +705,7 @@
   },
   "/documentation/swiftui/view/submitlabel(_:)": {
     "status": "partial",
-    "binding": "Only h.textField accepts the nine stock SubmitLabel values. Clearing explicitly selects return; it does not restore an inherited submit label.",
+    "binding": "Both single-line fields accept the nine stock SubmitLabel values. Clearing explicitly selects return; it does not restore an inherited submit label.",
     "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
     "test": "Tests/EffectSwiftUITests/TextFieldTests.swift"
   },

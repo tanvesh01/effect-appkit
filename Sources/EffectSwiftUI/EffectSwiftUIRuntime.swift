@@ -60,6 +60,10 @@ final class NativeNode: NSObject, EffectSwiftUINodeExport {
     fileprivate(set) var tableSelection: String?
     fileprivate(set) var tableSort: DataTableSort?
     fileprivate(set) var value = 0.0
+    // slider: Slider(value:in:) over Double. The default bounds are Apple's 0...1; set bounds always have lower < upper.
+    // nil step selects the initializer without a step.
+    fileprivate(set) var sliderBounds = 0.0...1.0
+    fileprivate(set) var sliderStep: Double?
     // stepper: Stepper(_:value:in:step:) over Int. The default range is the safe-integer range, so every value
     // reported to JavaScript is exact; the default step is Apple's 1.
     static let safeIntegers = -9_007_199_254_740_991...9_007_199_254_740_991
@@ -104,7 +108,7 @@ final class NativeNode: NSObject, EffectSwiftUINodeExport {
     fileprivate(set) var buttonControls = ButtonControls()
     fileprivate(set) var presentationControls = PresentationControls()
     fileprivate(set) var symbolLabelControls = SymbolLabelControls()
-    fileprivate(set) var textFieldStyle: TextFieldStyleNodeValue?
+    fileprivate(set) var inputControls = InputControls()
     fileprivate(set) var submitLabel: SubmitLabelNodeValue = .return
     fileprivate(set) var accessibilityIdentifier = ""
     fileprivate(set) var hintText = ""
@@ -560,12 +564,14 @@ final class EffectSwiftUIRuntime {
             if node.text != value { node.text = value }
         case (_, "placeholder") where NodePropControls.placeholder.contains(node.kind):
             if !node.controlLabel.utf8.elementsEqual(value.utf8) { node.controlLabel = value }
-        case ("textField", "accessibilityLabel"):
+        case (_, "accessibilityLabel") where SingleLineFields.kinds.contains(node.kind):
             node.fieldAccessibilityLabel = value
-        case ("textField", "textFieldStyle"):
-            let style = TextFieldStyleNodeValue(rawValue: value)
-            guard value.isEmpty || style != nil else { return bridgeError("Unknown text field style") }
-            node.textFieldStyle = style
+        case (_, _) where InputControls.key(key, kind: node.kind) != nil:
+            var controls = node.inputControls
+            guard let prop = InputControls.key(key, kind: node.kind), controls.set(prop, wire: value) else {
+                return bridgeError("Invalid or unavailable \(node.kind) \(key): \(value)")
+            }
+            if controls != node.inputControls { node.inputControls = controls }
         case (_, "submitLabel") where NodePropControls.submitLabel.contains(node.kind):
             guard let label = value.isEmpty ? .return : SubmitLabelNodeValue(rawValue: value) else {
                 return bridgeError("Unknown submitLabel: \(value)")
@@ -640,10 +646,14 @@ final class EffectSwiftUIRuntime {
             }
             if node.stepperStep != number { node.stepperStep = number }
         case ("slider", "value"):
-            guard let number = Double(value), (0.0...1.0).contains(number) else {
-                return bridgeError("Expected a slider value from 0 to 1")
-            }
+            guard let number = Double(value), number.isFinite else { return bridgeError("Expected a finite slider value") }
             if node.value != number { node.value = number }
+        case (_, "step") where NodePropControls.step.contains(node.kind):
+            let step = Double(value)
+            guard value.isEmpty || step.map({ $0.isFinite && $0 > 0 }) == true else {
+                return bridgeError("Expected an empty slider step or a finite number greater than 0")
+            }
+            if node.sliderStep != step { node.sliderStep = step }
         case ("progress", "value"):
             // An empty string is the indeterminate form, ProgressView(value: nil, ...).
             let number = Double(value)
@@ -654,19 +664,20 @@ final class EffectSwiftUIRuntime {
         case ("gauge", "value"):
             guard let number = Double(value), number.isFinite else { return bridgeError("Expected a finite gauge value") }
             if node.gaugeValue != number { node.gaugeValue = number }
-        case ("gauge", "bounds"):
+        case (_, "bounds") where NodePropControls.bounds.contains(node.kind):
             // Empty is Apple's default 0...1. Checked alone, so value and bounds may arrive in either order.
             struct Bounds: Decodable { let lower: Double; let upper: Double }
             let bounds: ClosedRange<Double>
             if value.isEmpty { bounds = 0...1 }
             else {
                 guard let wire = try? JSONDecoder().decode(Bounds.self, from: Data(value.utf8)),
-                      wire.lower.isFinite, wire.upper.isFinite, wire.lower < wire.upper else {
-                    return bridgeError("Expected empty gauge bounds or {lower, upper} finite numbers with lower < upper")
+                      wire.lower.isFinite, wire.upper.isFinite, wire.lower < wire.upper,
+                      node.kind != "slider" || (wire.upper - wire.lower).isFinite else {
+                    return bridgeError("Expected empty \(node.kind) bounds or {lower, upper} finite numbers with lower < upper")
                 }
                 bounds = wire.lower...wire.upper
             }
-            if node.gaugeBounds != bounds { node.gaugeBounds = bounds }
+            if node.kind == "slider" { node.sliderBounds = bounds } else { node.gaugeBounds = bounds }
         case (_, "currentValueLabel") where NodePropControls.currentValueLabel.contains(node.kind):
             // Empty leaves the slot out; otherwise a JSON string.
             let label: String?

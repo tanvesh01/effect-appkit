@@ -312,7 +312,9 @@ struct NodeView: View {
                 .keyboardShortcut(node.shortcut)
                 .nativeControl(node)
         case "checkbox":
+            // The generated style is closer to the Toggle, so it replaces the builder's macOS checkbox default.
             Toggle(isOn: Binding(get: { node.checked }, set: { node.change(checked: $0) })) { node.labelModifiers.apply(to: label) }
+                .modifier(node.inputControls)
                 #if os(macOS)
                 .toggleStyle(.checkbox)
                 #endif
@@ -323,10 +325,22 @@ struct NodeView: View {
             // One initializer in every state, so title, range, step and value writes update the same stepper.
             Stepper(node.text, value: Binding(get: { node.stepperValue }, set: { node.change(stepper: $0) }),
                     in: node.stepperRange, step: node.stepperStep)
+                .modifier(node.inputControls)
                 .nodeHint(node.hintText)
         case "slider":
-            Slider(value: Binding(get: { node.value }, set: { node.change(value: $0) }), in: 0...1)
-                .frame(width: 160)
+            // SwiftUI sizes the slider; style width and frame props set a fixed width. Adding or removing a step
+            // selects the other initializer.
+            let range = node.sliderBounds
+            let value = Binding(get: { min(max(node.value, range.lowerBound), range.upperBound) }, set: { node.change(value: $0) })
+            Group {
+                // SwiftUI traps if the range contains no whole stride or the stride count overflows Int.
+                // Keep independent writes safe: cap an oversized step and use continuous input below index precision.
+                let span = range.upperBound - range.lowerBound
+                if let step = node.sliderStep, span / step <= Double(NativeNode.safeIntegers.upperBound) {
+                    Slider(value: value, in: range, step: min(span, step))
+                } else { Slider(value: value, in: range) }
+            }
+                .modifier(node.inputControls)
                 .nativeControl(node)
         case "progress":
             // One initializer and label type for every state: value, total and title changes
@@ -334,6 +348,7 @@ struct NodeView: View {
             ProgressView(value: node.progress, total: node.total) {
                 if !node.text.isEmpty { Text(verbatim: node.text) }
             }
+            .modifier(node.inputControls)
             .nodeHint(node.hintText)
         case "gauge":
             // One Apple overload per set of label slots, all macOS 13 / iOS 16, with verbatim Text in each slot. Within
@@ -360,6 +375,7 @@ struct NodeView: View {
                         maximumValueLabel: { Text(verbatim: bounds.maximum) }
                 }
             }
+            .modifier(node.inputControls)
             .nodeHint(node.hintText)
         case "labeledContent":
             // LabeledContent(_:value:) with String title and value: the StringProtocol overload (macOS 13, iOS 16), so
@@ -612,18 +628,14 @@ private struct SingleLineField: View {
             editRevision &+= 1
             node.editText(value)
         })
-        if node.kind == "secureField" {
-            SecureField(node.controlLabel, text: text)
-        } else {
-            let field = TextField(node.controlLabel, text: text, prompt: Text(verbatim: node.controlLabel))
-                .submitLabel(node.submitLabel.native)
-                .nodeLabel(node.fieldAccessibilityLabel)
-            switch node.textFieldStyle {
-            case .plain: field.textFieldStyle(.plain)
-            case .roundedBorder: field.textFieldStyle(.roundedBorder)
-            case nil: field
-            }
+        // Both fields share the submit label, accessibility label, style and size modifiers.
+        Group {
+            if node.kind == "secureField" { SecureField(node.controlLabel, text: text) }
+            else { TextField(node.controlLabel, text: text, prompt: Text(verbatim: node.controlLabel)) }
         }
+            .submitLabel(node.submitLabel.native)
+            .nodeLabel(node.fieldAccessibilityLabel)
+            .modifier(node.inputControls)
     }
 }
 

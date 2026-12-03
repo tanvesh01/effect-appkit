@@ -16,6 +16,7 @@ import schema from "../schema/style.schema.json" with { type: "json" }
 import buttonControls from "../schema/button-controls.json" with { type: "json" }
 import presentationControls from "../schema/presentation-controls.json" with { type: "json" }
 import symbolLabelControls from "../schema/symbol-label-controls.json" with { type: "json" }
+import inputControls from "../schema/input-controls.json" with { type: "json" }
 
 export { defineStyles, type ImageResizable } from "./style.js"
 export type { StyleColor, StyleWire } from "./style-wire.js"
@@ -97,7 +98,7 @@ type ButtonProps = FocusProps & HintProps & { title: string; keyboardShortcut: K
 // this host's check and Swift's NodePropControls all derive from that list. SwiftUI owns what the prop does.
 // View.disabled(_:). SwiftUI combines it with every ancestor, so `false` cannot re-enable inside a disabled
 // container or host; undefined is false.
-type NodeProps = typeof schema["x-node-props"] & typeof buttonControls & typeof presentationControls & typeof symbolLabelControls
+type NodeProps = typeof schema["x-node-props"] & typeof buttonControls & typeof presentationControls & typeof symbolLabelControls & typeof schema["x-node-props"] & typeof inputControls
 export type TableColumn<Key extends string = string> = { readonly id: Key; readonly title: string }
 export type TableRow<Key extends string = string> = { readonly id: string; readonly cells: Readonly<Record<Key, string>> }
 export type TableSort<Key extends string = string> = { readonly column: Key; readonly ascending: boolean }
@@ -106,6 +107,7 @@ type ScrollRequest = { readonly anchor: string; readonly sequence: number }
 // A true entry specifies eligibility only; these node props carry different wire types.
 // Older kinds own their `value` by hand; x-node-props lists only the kinds whose value is a contract prop.
 type NodeValues = { disabled: boolean; labelsHidden: boolean; isExpanded: boolean; isPresented: boolean; title: string; message: string; lineLimit: number | null; currentValueLabel: string; boundsLabels: GaugeBoundsLabels; placeholder: string; value: string
+  bounds: GaugeBounds; step: number
   accessibilityLabel: string; accessibilityAction: string
   accessibilityHeading: boolean; textSelectable: boolean; fontSize: number
   relativeFrame: RelativeFrame; scrollTo: ScrollRequest; scrollAnchor: string
@@ -120,6 +122,8 @@ type BuiltInProps<Kind extends string, Axis extends StyleAlignment = never> = St
     (P extends keyof NodeValues ? NodeValues[P] : keyof NodeProps[P][Kind & keyof NodeProps[P]]) | undefined }
 // Enumerated node props: each eligible kind maps to its { value: true } set; undefined clears to the empty wire.
 const nodeProps: Record<string, Record<string, unknown>> = { ...schema["x-node-props"], ...buttonControls, ...presentationControls, ...symbolLabelControls }
+// Generated input values; a prop such as controlSize may also list button, so merge the kinds of a shared key.
+for (const [key, kinds] of Object.entries(inputControls)) nodeProps[key] = { ...nodeProps[key], ...kinds }
 function enumValues(kind: string, key: string): object | undefined {
   if (!Object.hasOwn(nodeProps, key) || !Object.hasOwn(nodeProps[key]!, kind)) return undefined
   const values = nodeProps[key]![kind]
@@ -148,19 +152,25 @@ function stepperRange(value: unknown): value is StepperRange {
 }
 // SwiftUI ProgressView(value:total:label:). An undefined value is indeterminate; SwiftUI pins a value above total.
 type ProgressProps = HintProps & BuiltInProps<"progress"> & { title: string; value: number | undefined; total: number }
-/** Bounds for Gauge(value:in:label:). Omit to use SwiftUI's default range of 0...1. */
+/** Bounds for Gauge(value:in:label:) and Slider(value:in:). Omit to use SwiftUI's default range of 0...1. */
 export type GaugeBounds = { readonly lower: number; readonly upper: number }
 /**
  * Verbatim minimumValueLabel and maximumValueLabel text. Apple takes both slots together, as one BoundsLabel type, in
  * Gauge(value:in:label:currentValueLabel:minimumValueLabel:maximumValueLabel:) (macOS 13, iOS 16).
  */
 export type GaugeBoundsLabels = { readonly minimum: string; readonly maximum: string }
-type GaugeProps = HintProps & BuiltInProps<"gauge"> & { title: string; value: number; bounds: GaugeBounds | undefined }
+type GaugeProps = HintProps & BuiltInProps<"gauge"> & { title: string; value: number }
 function gaugeBounds(value: unknown): value is GaugeBounds {
   return value !== null && typeof value === "object" && "lower" in value && "upper" in value &&
     typeof value.lower === "number" && typeof value.upper === "number" &&
     Number.isFinite(value.lower) && Number.isFinite(value.upper) && value.lower < value.upper
 }
+/**
+ * Slider(value:in:), or Slider(value:in:step:) while `step` is set. `bounds` defaults to SwiftUI's 0...1; `step` is a
+ * finite number > 0. Value, bounds and step are checked alone, so a patch may write them in any order. Setting or
+ * clearing `step` selects the other initializer.
+ */
+type SliderProps = FocusProps & HintProps & BuiltInProps<"slider"> & { value: number }
 // SwiftUI Label(_:systemImage:) with a verbatim title. systemImage names an SF Symbol, not an asset.
 type SymbolLabelProps = HintProps & BuiltInProps<"symbolLabel"> & { title: string; systemImage: string }
 // SwiftUI Image(systemName:). accessibilityLabel replaces the label SwiftUI derives from the symbol.
@@ -252,7 +262,7 @@ type Tags<Msg> = {
   readonly button: Layout<Msg, ButtonProps & BuiltInProps<"button">, { press: undefined; accessibilityAction: string }>
   readonly checkbox: Control<Msg, ButtonProps & BuiltInProps<"checkbox"> & { checked: boolean }, { change: boolean }>
   readonly stepper: Control<Msg, StepperProps, { change: number }>
-  readonly slider: Control<Msg, FocusProps & HintProps & BuiltInProps<"slider"> & { value: number }, { change: number }>
+  readonly slider: Control<Msg, SliderProps, { change: number }>
   readonly label: Control<Msg, HintProps & BuiltInProps<"label"> & { value: string }, {}>
   readonly progress: Control<Msg, ProgressProps, {}>
   readonly gauge: Control<Msg, GaugeProps, {}>
@@ -395,7 +405,7 @@ function isTextInput(kind: Kind) {
 
 function isControlValue(kind: Kind, value: unknown): value is ControlValue {
   return isTextInput(kind) && typeof value === "string" ||
-    kind === "checkbox" && typeof value === "boolean" || kind === "slider" && isNormalized(value) ||
+    kind === "checkbox" && typeof value === "boolean" || kind === "slider" && typeof value === "number" && Number.isFinite(value) ||
     kind === "stepper" && Number.isSafeInteger(value)
 }
 
@@ -631,7 +641,7 @@ export function makeHost(bridge: Bridge): Renderer.Host<NativeNode> {
           s.wanted = value
         } else {
           throw new TypeError(`SwiftUI: '${key}' must be ${kind === "checkbox" ? "a boolean" : textValue ? "a string" :
-            kind === "stepper" ? "a safe integer" : "a number in [0, 1]"}`)
+            kind === "stepper" ? "a safe integer" : "a finite number"}`)
         }
         writeControl(node, s, s.wanted ?? (kind === "checkbox" ? false : textValue ? "" : 0))
         updateListener(node, s)
@@ -669,6 +679,13 @@ export function makeHost(bridge: Bridge): Renderer.Host<NativeNode> {
         bridge.__suSet(node, key, String(value ?? 1))
         return
       }
+      if (key === "step" && Object.hasOwn(nodeProps.step!, kind)) {
+        if (value !== undefined && !(typeof value === "number" && Number.isFinite(value) && value > 0)) {
+          throw new TypeError("SwiftUI: slider 'step' must be undefined or a finite number > 0")
+        }
+        bridge.__suSet(node, key, value === undefined ? "" : String(value))
+        return
+      }
       if (kind === "gauge" && key === "value") {
         if (value !== undefined && !(typeof value === "number" && Number.isFinite(value))) {
           throw new TypeError("SwiftUI: gauge 'value' must be a finite number")
@@ -680,9 +697,9 @@ export function makeHost(bridge: Bridge): Renderer.Host<NativeNode> {
         bridge.__suSet(node, key, wire)
         return
       }
-      if (kind === "gauge" && key === "bounds") {
-        if (value !== undefined && !gaugeBounds(value)) {
-          throw new TypeError("SwiftUI: gauge 'bounds' must be undefined or { lower, upper } of finite numbers with lower < upper")
+      if (key === "bounds" && Object.hasOwn(nodeProps.bounds!, kind)) {
+        if (value !== undefined && (!gaugeBounds(value) || kind === "slider" && !Number.isFinite(value.upper - value.lower))) {
+          throw new TypeError(`SwiftUI: ${kind} 'bounds' must be undefined or { lower, upper } of finite numbers with lower < upper`)
         }
         bridge.__suSet(node, key, value === undefined ? "" : JSON.stringify({ lower: value.lower, upper: value.upper }))
         return

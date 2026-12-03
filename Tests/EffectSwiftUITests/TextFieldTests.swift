@@ -58,6 +58,7 @@ final class TextFieldTests: XCTestCase {
         let runtime = try EffectSwiftUIRuntime(script: """
             const field = __suCreate('secureField', ''); __suInsert(__suRoot, field, null);
             __suSet(field, 'placeholder', 'Test prompt'); __suSet(field, 'value', 'dummy-input');
+            __suSet(field, 'accessibilityLabel', 'Access code'); __suSet(field, 'textFieldStyle', 'roundedBorder');
             """)
         defer { runtime.close() }
         let field = try XCTUnwrap(runtime.root.children.first)
@@ -88,7 +89,8 @@ final class TextFieldTests: XCTestCase {
             XCTAssertTrue(result.isBoolean)
             return result.toBool()
         }
-        XCTAssertTrue(try matches("label", "Test prompt"))
+        XCTAssertTrue(try matches("label", "Access code"))
+        XCTAssertFalse(try matches("label", "Test prompt"))
         XCTAssertFalse(try matches("label", "dummy-input"))
         XCTAssertFalse(try matches("text", "dummy-input"))
     }

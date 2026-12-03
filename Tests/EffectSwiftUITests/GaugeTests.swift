@@ -20,9 +20,10 @@ final class GaugeTests: XCTestCase {
         }
         XCTAssertThrowsError(try EffectSwiftUIRuntime(script: "__suListen(__suCreate('gauge', ''), () => {});"))
         XCTAssertThrowsError(try EffectSwiftUIRuntime(script: "__suInsert(__suCreate('gauge', ''), __suCreate('text', 'x'), null);"))
-        // bounds belong to the gauge only.
-        for kind in ["progress", "slider", "stepper"] {
+        for kind in ["progress", "stepper"] {
             XCTAssertThrowsError(try EffectSwiftUIRuntime(script: #"__suSet(__suCreate('\#(kind)', ''), 'bounds', '{"lower":0,"upper":1}');"#), kind)
+        }
+        for kind in ["progress", "slider", "stepper"] {
             XCTAssertThrowsError(try EffectSwiftUIRuntime(script: #"__suSet(__suCreate('\#(kind)', ''), 'currentValueLabel', '"1"');"#), kind)
             XCTAssertThrowsError(try EffectSwiftUIRuntime(script: #"__suSet(__suCreate('\#(kind)', ''), 'boundsLabels', '{"minimum":"0","maximum":"1"}');"#), kind)
         }
