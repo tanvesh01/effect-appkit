@@ -15,7 +15,7 @@ try {
   const members = type => checker.getPropertiesOfType(type).map(s => s.name).sort()
   const rows = ['---', 'title: Built-in binding reference', 'description: Look up the props and events on each Effect SwiftUI builder.', '---', '',
     'Use `.prop(name, value)` to supply a property and `.on(name, handler)` to handle an event. The event type below is the payload sent to the handler. `undefined` as an event payload means no value is sent.', '',
-    'These builders target macOS 14+ and iOS 17+. Dynamic table columns need macOS 14.4+ or iOS 17.4+. See [Controls and custom views](../guides/swiftui-controls.mdx) for native behavior, style options, and restrictions.', '']
+    'These builders target macOS 15+ and iOS 18+. See [Controls and custom views](../guides/swiftui-controls.mdx) for native behavior, style options, and restrictions.', '']
   const row = (kind, name, value) => rows.push(`| ${kind} | \`${name}\` | \`${value.replaceAll('|', '\\|')}\` |`)
   for (const tag of members(tags)) {
     const builder = property(tags, tag)

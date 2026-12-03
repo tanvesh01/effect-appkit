@@ -40,9 +40,9 @@ final class NativeStyle: Decodable {
             default: throw InvalidStyle("alignment '\(alignment.rawValue)' is not supported on <\(kind)>")
             }
         }
-        if style.font != nil && !StyleControls.textStyle.contains(kind) { throw InvalidStyle("textStyle requires label, symbolLabel or symbolImage") }
+        if style.font != nil && !StyleControls.textStyle.contains(kind) { throw InvalidStyle("textStyle is not supported on <\(kind)>") }
         if style.foreground != nil && !StyleControls.foreground.contains(kind) {
-            throw InvalidStyle("foreground requires label, symbolLabel or symbolImage")
+            throw InvalidStyle("foreground is not supported on <\(kind)>")
         }
         // aspectRatio has no inert value, so its modifier is conditional and adding or removing it remounts
         // the view. Only stateless, childless views take it.

@@ -4,9 +4,9 @@ import CoreGraphics
 enum StyleControls {
     static let aspectRatio: Set<String> = ["symbolImage", "assetImage", "rectangle", "roundedRectangle", "capsule", "circle", "ellipse"]
     static let clipped: Set<String> = ["symbolImage", "assetImage", "rectangle", "roundedRectangle", "capsule", "circle", "ellipse"]
-    static let foreground: Set<String> = ["label", "symbolLabel", "symbolImage"]
+    static let foreground: Set<String> = ["label", "markdown", "symbolLabel", "symbolImage"]
     static let spacing: Set<String> = ["stack", "row", "grid"]
-    static let textStyle: Set<String> = ["label", "symbolLabel", "symbolImage"]
+    static let textStyle: Set<String> = ["label", "markdown", "symbolLabel", "symbolImage"]
     static let tint: Set<String> = ["button", "checkbox", "slider"]
 }
 

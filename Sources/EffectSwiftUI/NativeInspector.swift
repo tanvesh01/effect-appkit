@@ -36,7 +36,7 @@ final class NativeInspector {
             case "label", "text":
                 switch node.kind {
                 case "button" where !node.children.isEmpty: return key == "label" && node.controlLabel == query
-                case "button", "checkbox", "stepper", "progress", "gauge", "symbolLabel", "groupBox", "disclosureGroup", "section", "text", "label": return node.text == query
+                case "button", "checkbox", "stepper", "progress", "gauge", "symbolLabel", "groupBox", "disclosureGroup", "section", "text", "label", "markdown": return node.text == query
                 case "sectionWithFooter": return node.text == query || node.footerText == query
                 case "labeledContent": return node.text == query || node.contentValue == query
                 default: return false
@@ -110,7 +110,7 @@ private extension NativeNode {
         switch kind {
         case "row", "stack", "zStack", "grid", "gridRow", "scroll", "list", "form", "groupBox", "untitledGroupBox", "disclosureGroup", "section", "sectionWithFooter", "button": return children.allSatisfy(\.isHistoryDrawing)
         case "checkbox", "slider", "stepper", "label", "progress", "gauge", "labeledContent", "symbolLabel", "symbolImage", "text",
-             "assetImage", "rectangle", "roundedRectangle", "capsule", "circle", "ellipse", "spacer", "divider": return true
+             "assetImage", "rectangle", "roundedRectangle", "capsule", "circle", "ellipse", "spacer", "divider", "markdown": return true
         default: return false
         }
     }

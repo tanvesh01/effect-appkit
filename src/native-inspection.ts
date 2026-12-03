@@ -50,7 +50,7 @@ type Display = { style?: string; disabled?: true; labelsHidden?: true; modifiers
   | { kind: "disclosureGroup"; value: string; isExpanded: boolean; children: Display[] }
   | { kind: "sectionWithFooter"; value: string; footer: string; children: Display[] }
   | { kind: "label"; value: string; lineLimit?: number | null }
-  | { kind: "text"; value: string }
+  | { kind: "text" | "markdown"; value: string }
   // bounds is the bridge wire: "" for the default, otherwise its JSON. step is "" without a step.
   | { kind: "slider"; value: string; bounds: string; step: string }
   | { kind: "button"; value: string; children: Display[] }
@@ -104,7 +104,7 @@ export function findNative(root: LiveRoot, bridge: InspectionBridge, selector: s
   const matches: (Match & { index: number })[] = []
   let total = 0
   visit(root.instance.rendered, (rec, owner, tag) => {
-    if (key === "text" && tag !== "button" && tag !== "checkbox" && tag !== "stepper" && tag !== "label" && tag !== "progress" && tag !== "gauge" && tag !== "labeledContent" && tag !== "symbolLabel" && tag !== "groupBox" && tag !== "disclosureGroup" && tag !== "section" && tag !== "sectionWithFooter" && tag !== "text") return true
+    if (key === "text" && tag !== "button" && tag !== "checkbox" && tag !== "stepper" && tag !== "label" && tag !== "markdown" && tag !== "progress" && tag !== "gauge" && tag !== "labeledContent" && tag !== "symbolLabel" && tag !== "groupBox" && tag !== "disclosureGroup" && tag !== "section" && tag !== "sectionWithFooter" && tag !== "text") return true
     if ((key !== "tag" || value === "*" || value === tag) && bridge.__suDevToolsMatch(rec.node!, key, value)) {
       const id = root.numberOf(owner)
       if (id !== undefined && total++ < 20) matches.push({ index: total - 1, tag, instance: id, path: owner.path, component: owner.component.definition.name })
@@ -224,6 +224,7 @@ export function visualHistory(bridge: Bridge & InspectionBridge) {
           if (typeof props?.lineLimit === "number" || props?.lineLimit === null) display.lineLimit = props.lineLimit
           break
         case "text": display = { kind, value: String(rec.v.text ?? "") }; break
+        case "markdown": display = { kind, value: String(props?.source ?? "") }; break
         // Committed props already passed the host's checks; the drawing replays the same bridge writes.
         case "rectangle": case "capsule": case "circle": case "ellipse": case "roundedRectangle": {
           const wire = (value: unknown) => value === undefined ? "" : JSON.stringify(value)

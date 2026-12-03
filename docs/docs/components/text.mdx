@@ -49,6 +49,24 @@ Set `.prop("lineLimit", 1)` on a label to keep a title on one line. See the [con
 
 On `h.label`, set `textSelectable` to `true` so a reader can select text, or `accessibilityHeading` to `true` to mark a heading for assistive technology. Neither changes the wording. Use `fontSize` for an explicit system font size in positive points; use `style.textStyle` for a semantic size instead.
 
+## Render a Markdown reply
+
+On the development branch, `h.markdown` renders a runtime string with [Textual](https://github.com/gonzalezreal/textual). No registration, WebView, or app-authored Swift view is needed. Use matching TypeScript and Swift packages. This builder is not in 0.6.2.
+
+```ts
+h.markdown.prop("source", model.reply).prop("style", {
+  textStyle: "body", foreground: { light: "#184951", dark: "#C1ECE8" },
+  padding: 16, fill: { light: "#EBF5F3", dark: "#193531" }, cornerRadius: 12
+})
+```
+
+Pass the accumulated reply on each update, not just the latest token. `undefined` clears the document. Textual lays out headings, paragraphs, lists, emphasis, inline code, and selectable fenced code. The Effect style controls the document box, base font, and foreground; Textual owns heading sizes, list markers, and syntax colors. Image references do not fetch remote content. Links support HTTP, HTTPS, and mail. HTML does not execute. Use `h.label` to display the source literally.
+
+<Tabs sync ariaLabel="Markdown by platform">
+  <Tab title="iOS"><Frame caption="iOS 18.6 · Dark appearance"><img width="370" src="/images/markdown-ios.webp" alt="A Markdown reply with a heading, list, and code on iPhone. A separate label keeps its asterisks." /></Frame></Tab>
+  <Tab title="macOS"><Frame caption="macOS 26.3 · Light appearance"><img src="/images/markdown-macos.webp" alt="The same TypeScript reply rendered with native text and highlighted code on Mac." /></Frame></Tab>
+</Tabs>
+
 ## Compare an inside border with a centered stroke
 
 Both rounded rectangles have a 96 × 56 pt frame, a 14 pt corner radius, and an 8 pt outline. `strokeBorder` stays inside the frame. `stroke` extends 4 pt beyond each edge, so the right rectangle looks larger even though its frame is the same size.

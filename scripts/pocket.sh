@@ -8,8 +8,8 @@ build() {
 }
 case "${1:-}" in
     ios)
-        device=${IOS_SIMULATOR_UDID:-$(xcrun simctl list devices available -j | bun -e 'const {devices} = await Bun.stdin.json(); const phones = Object.entries(devices).filter(([k]) => k.includes(".iOS-")).flatMap(([,ds]) => ds).filter(d => d.name.startsWith("iPhone")); console.log((phones.find(d => d.state === "Booted") ?? phones[0])?.udid ?? "")')}
-        if [ -z "$device" ]; then echo 'Install an iOS 17+ simulator runtime in Xcode first.' >&2; exit 1; fi
+        device=${IOS_SIMULATOR_UDID:-$(xcrun simctl list devices available -j | bun -e 'const {devices} = await Bun.stdin.json(); const phones = Object.entries(devices).filter(([k]) => Number(k.match(/\.iOS-(\d+)/)?.[1]) >= 18).flatMap(([,ds]) => ds).filter(d => d.name.startsWith("iPhone")); console.log((phones.find(d => d.state === "Booted") ?? phones[0])?.udid ?? "")')}
+        if [ -z "$device" ]; then echo 'Install an iOS 18+ simulator runtime in Xcode first.' >&2; exit 1; fi
         xcrun simctl bootstatus "$device" -b
         build -sdk iphonesimulator -destination "generic/platform=iOS Simulator" ARCHS="$(uname -m)" CODE_SIGN_IDENTITY=-
         xcrun simctl install "$device" "$out/Build/Products/Debug-iphonesimulator/TravelNotebook.app"
