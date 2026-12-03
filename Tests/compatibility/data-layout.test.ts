@@ -13,6 +13,22 @@ function contract(h: Elements["Tags"]) {
 }
 void contract
 
+test("layout values are scoped, validated and clearable before the native write", () => {
+  const handle = (): NativeNode => Object.create(null), writes: string[] = []
+  const host = makeHost({ __suRoot: handle(), __suCreate: handle, __suInsert() {}, __suRemove() {}, __suListen() {},
+    __suSet: (_, key, value) => writes.push(`${key}:${value}`) })
+  const set = (kind: string, key: string, value: unknown) => host.setProp(host.createElement(kind), key, value)
+  for (const visibility of ["automatic", "hidden", "never", "visible", undefined]) set("scroll", "scrollIndicators", visibility)
+  set("grid", "horizontalSpacing", 0); set("gridRow", "alignment", "lastTextBaseline"); set("spacer", "minLength", undefined)
+  set("list", "rowIDs", []); set("list", "rowIDs", undefined)
+  expect(writes.splice(0)).toEqual(["scrollIndicators:automatic", "scrollIndicators:hidden", "scrollIndicators:never", "scrollIndicators:visible",
+    "scrollIndicators:", "horizontalSpacing:0", "alignment:lastTextBaseline", "minLength:", "rowIDs:[]", "rowIDs:"])
+  for (const [kind, key, value] of [["grid", "minLength", 4], ["gridRow", "alignment", "leading"], ["spacer", "minLength", NaN],
+    ["grid", "verticalSpacing", -1], ["scroll", "scrollIndicators", "always"], ["label", "style", { gridCellColumns: 1.5 }],
+    ["list", "rowIDs", ["a", "a"]], ["list", "rowIDs", ["e\u0301"]]] as const) expect(() => set(kind, key, value)).toThrow()
+  expect(writes).toEqual([])
+})
+
 test("table rejects ambiguous identities before writing and clears independent props", () => {
   const handle = (): NativeNode => Object.create(null)
   const writes: string[] = []

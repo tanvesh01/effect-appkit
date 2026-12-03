@@ -20,7 +20,7 @@ See the [generated binding reference](../components/bindings.mdx) for each build
 | `h.groupBox` | Verbatim `title` and Effect-owned content with `.children(...)` | No event |
 | `h.disclosureGroup` | Verbatim `title`, model-owned `isExpanded` (default `false`), and `.children(...)`. Collapse hides the children but keeps their Effect models mounted. | `change` proposes a boolean; render the accepted value to change expansion. |
 | `h.untitledGroupBox` | Effect-owned content without a label. An empty `title` on `h.groupBox` still creates a text label. Switching builders replaces the container. | No event |
-| `h.spacer`, `h.divider` | No children; the enclosing stack sets their direction | No event |
+| `h.spacer`, `h.divider` | No children; the enclosing stack sets their direction. A spacer accepts `minLength` in nonnegative points. Omit it for the platform minimum; use `0` for no minimum. | No event |
 | `h.label` | Verbatim `value`; optional `lineLimit`, `lineSpacing`, `minimumScaleFactor`, `allowsTightening`, `bold`, `italic`, `monospaced`, `textCase`, `fontWeight`, `truncationMode`, and `multilineTextAlignment`. Use `undefined` to remove a local modifier. | No event |
 | `h.labeledContent` | `title` and `value` are verbatim strings. SwiftUI lays them out as a label and its value; neither string is a localization key or a Markdown template. | No event |
 | `h.symbolLabel` | Verbatim `title` and `systemImage` (an SF Symbol name, such as `archivebox.fill`); no asset images or custom child views | No event |
@@ -36,9 +36,9 @@ See the [generated binding reference](../components/bindings.mdx) for each build
 | `h.textEditor` | String `value`; optional `accessibilityLabel` and focus | `change` and `submit`, each with the full string |
 | `h.textField` | Single-line string `value`. `placeholder` supplies both the title and the verbatim prompt. | `change` proposes an edit. `submit` sends the current string when the user presses Return. |
 | `h.secureField` | Controlled string `value` and verbatim `placeholder`. SwiftUI masks the text. | `change` and `submit` each deliver the full string. |
-| `h.scroll` | `axis` is `"vertical"` (default) or `"horizontal"`. Vertical scrolls also accept `followBottom` (default `false`). | No event |
-| `h.list` | Effect-owned rows and sections. Key a row to preserve its identity when the order changes. No selection. | No event |
-| `h.grid`, `h.gridRow` | Each direct child of a grid is a row. Each child of a row is one cell. Columns align across rows. `style.spacing` sets both gaps (default 8 points). | No event |
+| `h.scroll` | `axis` is `"vertical"` (default) or `"horizontal"`. `scrollIndicators` accepts `automatic`, `visible`, `hidden`, or `never`. Clear it to inherit visibility. Vertical scrolls also accept `followBottom` (default `false`). | No live position event |
+| `h.list` | Effect-owned rows and sections. For single selection, supply `rowIDs` and one keyed direct child per ID, without sections. | `select`: proposed row ID or `null` on deselection |
+| `h.grid`, `h.gridRow` | `alignment` sets the grid alignment (default `leading`) or the row's vertical override (default inherited). `style.spacing` sets both gaps (default 8 points). `horizontalSpacing` and `verticalSpacing` override each gap independently. Set `style.gridCellColumns` on a direct cell, not the row, to span columns (positive integer; default 1). | No event |
 | `h.table` | `columns: [{ id, title }]`, `rows: [{ id, cells }]`, optional `selection` (row ID) and `sort: { column, ascending }`. Cells are strings keyed by column ID; missing cells are blank. | `select`: row ID or `null`; `sort`: requested primary column and direction. |
 | `h.form` | Effect-owned controls, text, and sections. `formStyle` selects `automatic`, `columns`, or `grouped`. Omit or clear it to inherit the enclosing style. | No form submit or reset event |
 | `h.section` | A direct child of `h.list` or `h.form`, with a verbatim `title` and child rows. An empty title is an empty header. No footer, style or identifier. | No event |
@@ -165,6 +165,18 @@ Use `h.scroll.prop("followBottom", true).children(...)` for a growing list. Appe
 Use `h.scroll.prop("axis", "horizontal").children(...)` for a single row. It scrolls horizontally and ignores `followBottom`. Clearing `axis` restores the vertical stack.
 
 By default, a `zStack` respects the host's safe area. Set `ignoresSafeArea` to `"top"`, `"bottom"`, `"leading"`, `"trailing"`, `"horizontal"`, `"vertical"`, or `"all"` to extend through those container edges. Keyboard avoidance remains enabled. For an edge-to-edge background, apply the prop to the background stack, not the controls above it.
+
+## Select a keyed list row
+
+```ts
+h.list.prop("rowIDs", rows.map(row => row.id)).prop("selection", model.selectedID ?? undefined)
+  .on("select", id => Message.Picked({ id }))
+  .children(rows.map(row => h.label.key(row.id).prop("value", row.title)))
+```
+
+Use distinct, nonempty NFC strings. Derive IDs and children from the same ordered rows: `key` preserves the Effect node, while `rowIDs` identifies its native row. Handle `Picked` by writing the accepted ID to the model. Removing or filtering the selected row clears the visible highlight, not the model. Returning the same ID restores the highlight. For permanent deletion, clear or replace `selectedID` in the same model update. Omit `rowIDs` for a plain list that can contain sections.
+
+These bindings cover eager grid layout and flat single selection. Lazy stacks need child-lifetime rules. `zStack` does not define overlay or background sizing. Grids do not expose custom alignment guides, cell anchors or unsized axes. A divider still uses the native constructor. Live scroll positions need a feedback contract. Section selection, delete/move requests, rich table cells, multiple selection and secondary sort descriptors need separate native designs. Compact-width table presentation is not part of this contract.
 
 ## Size and style a button
 

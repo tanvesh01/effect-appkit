@@ -16,6 +16,7 @@ final class NativeStyle: Decodable {
     let zIndex: Double?
     let clipAntialiased: Bool? // nil omits the modifier; false still clips.
     let spacing: Double?
+    let gridCellColumns: Int?
     let alignment: StyleAlignment?
     /// A number pads every edge equally. In an object, a missing edge is 0, not SwiftUI's platform default,
     /// and leading/trailing follow the layout direction like EdgeInsets.
@@ -105,6 +106,12 @@ final class NativeStyle: Decodable {
         }
         frameAlignment = wire.frameAlignment?.native ?? .center
         spacing = try wire.spacing.map { try number($0, "spacing", StyleBounds.spacing) }
+        gridCellColumns = try wire.gridCellColumns.map {
+            guard let columns = Int(exactly: $0), StyleBounds.gridCellColumns.contains($0) else {
+                throw InvalidStyle("gridCellColumns requires a positive safe integer")
+            }
+            return columns
+        }
         alignment = wire.alignment
         padding = try wire.padding.map { padding in
             switch padding {

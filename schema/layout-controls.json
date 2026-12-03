@@ -1,0 +1,45 @@
+{
+  "alignment": {
+    "grid": {
+      "bottom": true,
+      "bottomLeading": true,
+      "bottomTrailing": true,
+      "center": true,
+      "centerFirstTextBaseline": true,
+      "centerLastTextBaseline": true,
+      "leading": true,
+      "leadingFirstTextBaseline": true,
+      "leadingLastTextBaseline": true,
+      "top": true,
+      "topLeading": true,
+      "topTrailing": true,
+      "trailing": true,
+      "trailingFirstTextBaseline": true,
+      "trailingLastTextBaseline": true
+    },
+    "gridRow": {
+      "bottom": true,
+      "center": true,
+      "firstTextBaseline": true,
+      "lastTextBaseline": true,
+      "top": true
+    }
+  },
+  "horizontalSpacing": {
+    "grid": "points"
+  },
+  "verticalSpacing": {
+    "grid": "points"
+  },
+  "minLength": {
+    "spacer": "points"
+  },
+  "scrollIndicators": {
+    "scroll": {
+      "automatic": true,
+      "hidden": true,
+      "never": true,
+      "visible": true
+    }
+  }
+}

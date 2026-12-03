@@ -19,7 +19,7 @@ enum NodePropControls {
     static let relativeFrame: Set<String> = ["stack", "row"]
     static let columns: Set<String> = ["table"]
     static let rows: Set<String> = ["table"]
-    static let selection: Set<String> = ["table"]
+    static let selection: Set<String> = ["table", "list"]
     static let sort: Set<String> = ["table"]
     static let axis: Set<String> = ["scroll"]
     static let ignoresSafeArea: Set<String> = ["zStack"]

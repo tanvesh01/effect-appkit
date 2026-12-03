@@ -120,6 +120,7 @@ function supported(kind: string, key: string, value: unknown): boolean {
     case "blur": return record(value, (k, v) => k === "radius" ? dimension(v) : k === "opaque" && typeof v === "boolean") &&
       Object.hasOwn(value as object, "radius")
     case "spacing": return dimension(value)
+    case "gridCellColumns": return Number.isSafeInteger(value) && Number(value) > 0
     case "alignment":
       if (kind === "stack") return value === "leading" || value === "center" || value === "trailing"
       if (kind === "row") return value === "top" || value === "center" || value === "bottom"

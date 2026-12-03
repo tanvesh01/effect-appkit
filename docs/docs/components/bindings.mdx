@@ -189,11 +189,16 @@ These builders target macOS 14+ and iOS 17+. Dynamic table columns need macOS 14
 | Binding | Name | Value or payload |
 | --- | --- | --- |
 | Prop | `accessibilityIdentifier` | `string` |
+| Prop | `alignment` | `"bottom" \| "bottomLeading" \| "bottomTrailing" \| "center" \| "centerFirstTextBaseline" \| "centerLastTextBaseline" \| "leading" \| "leadingFirstTextBaseline" \| "leadingLastTextBaseline" \| "top" \| "topLeading" \| "topTrailing" \| "trailing" \| "trailingFirstTextBaseline" \| "trailingLastTextBaseline" \| undefined` |
+| Prop | `horizontalSpacing` | `number \| undefined` |
 | Prop | `style` | `style object \| undefined` |
+| Prop | `verticalSpacing` | `number \| undefined` |
 
 ## h.gridRow
 
-No properties or events.
+| Binding | Name | Value or payload |
+| --- | --- | --- |
+| Prop | `alignment` | `"bottom" \| "center" \| "firstTextBaseline" \| "lastTextBaseline" \| "top" \| undefined` |
 
 ## h.groupBox
 
@@ -252,7 +257,10 @@ No properties or events.
 | --- | --- | --- |
 | Prop | `accessibilityIdentifier` | `string` |
 | Prop | `disabled` | `boolean \| undefined` |
+| Prop | `rowIDs` | `readonly string[] \| undefined` |
+| Prop | `selection` | `string \| undefined` |
 | Prop | `style` | `style object \| undefined` |
+| Event | `select` | `string \| null` |
 
 ## h.navigationStack
 
@@ -325,6 +333,7 @@ No properties or events.
 | Prop | `axis` | `"horizontal" \| "vertical" \| undefined` |
 | Prop | `disabled` | `boolean \| undefined` |
 | Prop | `followBottom` | `boolean` |
+| Prop | `scrollIndicators` | `"automatic" \| "hidden" \| "never" \| "visible" \| undefined` |
 | Prop | `scrollTo` | `ScrollRequest \| undefined` |
 | Prop | `style` | `style object \| undefined` |
 
@@ -389,6 +398,7 @@ No properties or events.
 | Binding | Name | Value or payload |
 | --- | --- | --- |
 | Prop | `accessibilityIdentifier` | `string` |
+| Prop | `minLength` | `number \| undefined` |
 | Prop | `style` | `style object \| undefined` |
 
 ## h.stack

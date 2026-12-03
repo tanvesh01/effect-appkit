@@ -20,6 +20,7 @@ struct StyleWire: Codable {
     let foreground: StyleColor?
     let frameAlignment: StyleAlignment?
     let grayscale: Double?
+    let gridCellColumns: Double?
     let height: Double?
     let idealHeight: Double?
     let idealWidth: Double?
@@ -51,6 +52,7 @@ struct StyleWire: Codable {
         case foreground = "foreground"
         case frameAlignment = "frameAlignment"
         case grayscale = "grayscale"
+        case gridCellColumns = "gridCellColumns"
         case height = "height"
         case idealHeight = "idealHeight"
         case idealWidth = "idealWidth"

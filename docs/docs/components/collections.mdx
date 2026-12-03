@@ -17,7 +17,49 @@ h.list.children(
 );
 ```
 
-Lists do not report row selection. Use a button inside a row for an action. For a table, handle `select` by storing the proposed row ID, or `null` to clear it. Sorting sends a request: your model must reorder the rows. Dynamic columns require macOS 14.4 or iOS 17.4. Compact iPhone layouts show the first column.
+A plain list does not report selection. For a selectable list, [supply `rowIDs` and key each direct child](../guides/swiftui-controls.mdx#select-a-keyed-list-row). For a table, handle `select` by storing the proposed row ID, or `null` to clear it. Sorting sends a request: your model must reorder the rows. Dynamic columns require macOS 14.4 or iOS 17.4. Compact iPhone layouts show the first column.
+
+## Set grid gaps and span columns
+
+Set `horizontalSpacing` to leave 32 points between columns. Set `verticalSpacing` to leave only 6 points between rows. Put `gridCellColumns` on the heading cell so its background covers both columns and the gap.
+
+```ts
+const slot = (name: string) =>
+  h.label.prop("value", name).prop("style", {
+    width: 90, height: 36, cornerRadius: 8,
+    foreground: { light: "#174B41", dark: "#D9EEE7" },
+    fill: { light: "#D9EEE7", dark: "#21483F" },
+  });
+
+return h.grid
+  .prop("horizontalSpacing", 32)
+  .prop("verticalSpacing", 6)
+  .prop("style", { width: 212 })
+  .children(
+    h.gridRow.children(
+      h.label.prop("value", "Studio hours").prop("style", {
+        gridCellColumns: 2, maxWidth: "fill", height: 36,
+        textStyle: "headline", cornerRadius: 8,
+        foreground: { light: "#FFFFFF", dark: "#12382F" },
+        fill: { light: "#205E52", dark: "#A7DCC8" },
+      }),
+    ),
+    h.gridRow.children(slot("Morning"), slot("Afternoon")),
+  );
+```
+
+<Tabs sync ariaLabel="Grid by platform">
+  <Tab title="iOS">
+    <Frame caption="iOS · Light appearance">
+      <img width="244" src="/images/grid-ios.webp" alt="Studio hours spans the Morning and Afternoon columns on iOS" />
+    </Frame>
+  </Tab>
+  <Tab title="macOS">
+    <Frame caption="macOS · Dark appearance">
+      <img width="244" src="/images/grid-macos.webp" alt="Studio hours spans the Morning and Afternoon columns on macOS" />
+    </Frame>
+  </Tab>
+</Tabs>
 
 ## Jump to a section
 

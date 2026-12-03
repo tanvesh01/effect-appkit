@@ -236,7 +236,8 @@ struct NodeView: View {
     @ViewBuilder private var builtIn: some View {
         switch node.kind {
         case "spacer":
-            Spacer()
+            // nil is Spacer()'s platform minimum, not zero.
+            Spacer(minLength: node.layoutControls.spacerMinLength)
         case "divider":
             Divider()
         case "stack":
@@ -246,10 +247,17 @@ struct NodeView: View {
         case "zStack":
             ZStack(alignment: node.style?.alignment?.native ?? .center) { children }
         case "grid":
-            let spacing = node.style?.spacing ?? 8
-            Grid(alignment: .leading, horizontalSpacing: spacing, verticalSpacing: spacing) {
+            // style.spacing is shorthand for both gaps; each generated gap overrides it. Cleared values restore 8 and leading.
+            let controls = node.layoutControls, spacing = node.style?.spacing ?? 8
+            Grid(alignment: controls.gridAlignment ?? .leading,
+                 horizontalSpacing: controls.gridHorizontalSpacing ?? spacing, verticalSpacing: controls.gridVerticalSpacing ?? spacing) {
                 ForEach(node.children, id: \.self) { row in
-                    GridRow { ForEach(row.children, id: \.self) { cell in NodeView(node: cell) } }
+                    // nil inherits the grid's vertical alignment.
+                    GridRow(alignment: row.layoutControls.gridRowAlignment) {
+                        ForEach(row.children, id: \.self) { cell in
+                            NodeView(node: cell).gridCellColumns(cell.style?.gridCellColumns ?? 1)
+                        }
+                    }
                 }
             }
         case "table":
@@ -275,6 +283,7 @@ struct NodeView: View {
                 case .vertical: VerticalScroll(followBottom: node.followBottom, request: node.scrollRequest) { children }
                 }
             }
+                .modifier(NodeScrollIndicators(axis: node.scrollAxis, visibility: node.layoutControls.scrollIndicators))
                 #if DEBUG
                 .clipInspectionTargets()
                 #endif
@@ -284,8 +293,7 @@ struct NodeView: View {
                 .clipInspectionTargets()
                 #endif
         case "list":
-            // List(content:), SelectionValue == Never. Each Effect child is one row, identified by its native node.
-            List { children }
+            NodeList(node: node)
                 #if DEBUG
                 .clipInspectionTargets()
                 #endif
@@ -467,6 +475,42 @@ struct NodeView: View {
         ForEach(node.children, id: \.self) { child in NodeView(node: child) }
     }
 
+}
+
+// Without a value, pass the inherited visibility through so writing or clearing never changes the view type.
+private struct NodeScrollIndicators: ViewModifier {
+    let axis: AxisNodeValue
+    let visibility: ScrollIndicatorVisibility?
+    @Environment(\.horizontalScrollIndicatorVisibility) private var horizontal
+    @Environment(\.verticalScrollIndicatorVisibility) private var vertical
+    func body(content: Content) -> some View {
+        content.scrollIndicators(visibility ?? (axis == .horizontal ? horizontal : vertical), axes: axis == .horizontal ? .horizontal : .vertical)
+    }
+}
+
+/// Without rowIDs: List(content:), SelectionValue == Never, each Effect child one row identified by its native node.
+/// With rowIDs: each direct child is identified by its corresponding row ID;
+/// the native gesture only proposes a selection and the model's selection prop commits it, as NodeDataTable does.
+private struct NodeList: View {
+    let node: NativeNode
+    @State private var pendingSelection: String??
+
+    var body: some View {
+        let rows = node.children
+        if let ids = node.listRowIDs, ids.count == rows.count, !rows.contains(where: \.isSection) {
+            let selected = pendingSelection ?? node.rowSelection.flatMap { ids.contains($0) ? $0 : nil }
+            List(Array(zip(ids, rows)), id: \.0, selection: Binding(get: { selected }, set: { proposed in
+                guard selected != proposed else { return }
+                pendingSelection = .some(proposed)
+                node.requestRowSelection(proposed)
+            })) { _, row in NodeView(node: row) }
+            .onChange(of: pendingSelection) { pendingSelection = nil }
+        } else if node.listRowIDs == nil {
+            List { ForEach(rows, id: \.self) { NodeView(node: $0) } }
+        } else {
+            Text(verbatim: "list rowIDs needs one ID per direct row and no sections")
+        }
+    }
 }
 
 private struct NodeRelativeFrame: ViewModifier {

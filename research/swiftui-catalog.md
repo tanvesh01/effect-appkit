@@ -54,6 +54,9 @@ The snapshot covers FormStyle, the two stock PresentationDetents, named popover 
 After `bun run catalog:refresh`, run `node scripts/input-controls.mjs --refresh` to extract named stock values into `schema/input-controls.json`. Normal builds use the snapshot offline: `bun run generate:style` updates native decoding and modifiers; `bun run generate:reference` lists the public builder props. The pinned inventory includes `TextFieldStyle.bordered`, which the Xcode 16.4 and 26.3 SDKs do not declare for either target. Do not expose it until the native builds support it. Watch-only gauge values are not included.
 
 These bindings do not implement custom Swift style bodies. Checkbox still needs a child-label slot. Slider editing start/end and stepper increment/decrement actions or editing callbacks need event contracts. Progress needs a current-value view slot. Gauge labels remain text; see the marked-value decision above. Formatted text fields need parsing and commit rules. Secure fields share single-line modifiers, not a new secure logging scheme. The multiline editor wraps platform text views: selection requires index conversion and cursor preservation, not a generated SwiftUI style.
+## Layout values
+
+Run `bun run catalog:refresh` and then `node scripts/layout-controls.mjs --refresh` to refresh the grid, grid-row, spacer and scroll snapshot. The script checks each constructor or modifier against the pinned SDK inventories and selects named `Alignment`, `VerticalAlignment` and `ScrollIndicatorVisibility` members present on both platforms. The snapshot feeds the TypeScript builders, wire checks and history. `bun run generate:style` emits the native decoder offline; `bun run generate:reference` updates the prop tables. Cell spans use the shared style schema. Row identity and selection events need a native list implementation; they are not generated from SDK names.
 
 ## Button inventory
 

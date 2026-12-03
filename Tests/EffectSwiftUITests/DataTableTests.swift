@@ -35,7 +35,7 @@ final class DataTableTests: XCTestCase {
         list[1].editText("East")
         try await wait("filtered records") { native.numberOfRows == 2 }
         native.selectRowIndexes(IndexSet(integer: 1), byExtendingSelection: false)
-        try await wait("edit enabled for Cedar") { list[2].tableSelection == "3" && !list[3].disabled }
+        try await wait("edit enabled for Cedar") { list[2].rowSelection == "3" && !list[3].disabled }
         list[3].press()
         try await wait("sheet edits Cedar") { window.attachedSheet != nil && editor[1].text == "Cedar" }
         editor[1].editText(" ")
@@ -47,7 +47,7 @@ final class DataTableTests: XCTestCase {
         try await wait("saved and dismissed") { window.attachedSheet == nil && list[2].tableRows.last?.cells["name"] == "Cedar Ridge" }
         list[1].editText("")
         try await wait("selection follows record after clearing search") { native.numberOfRows == 3 && native.selectedRow == 2 }
-        XCTAssertEqual(list[2].tableSelection, "3")
+        XCTAssertEqual(list[2].rowSelection, "3")
         XCTAssertEqual(list[2].tableRows.map { $0.cells["name"] }, ["Alder", "Birch", "Cedar Ridge"])
     }
 
@@ -82,16 +82,16 @@ final class DataTableTests: XCTestCase {
         let table = try XCTUnwrap(findTable(content))
         XCTAssertEqual(table.numberOfColumns, 3)
         table.selectRowIndexes(IndexSet(integer: 1), byExtendingSelection: false)
-        try await settle { node.tableSelection == "ST-208" }
+        try await settle { node.rowSelection == "ST-208" }
         node.requestTableSort(DataTableSort(column: "elevation", ascending: true))
         try await settle { table.selectedRow == 3 }
         XCTAssertEqual(node.tableRows.map(\.id), ["ST-316", "ST-104", "ST-421", "ST-208"])
         search.editText("north")
         try await settle { table.numberOfRows == 2 && table.selectedRow == -1 }
-        XCTAssertEqual(node.tableSelection, "ST-208")
+        XCTAssertEqual(node.rowSelection, "ST-208")
         search.editText("")
         try await settle { table.numberOfRows == 4 && table.selectedRow == 3 }
-        XCTAssertEqual(node.tableSelection, "ST-208")
+        XCTAssertEqual(node.rowSelection, "ST-208")
     }
 }
 #endif

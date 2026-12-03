@@ -9,6 +9,7 @@ enum StyleBounds {
     static let contrast: ClosedRange<Double> = -Double.infinity...Double.infinity  // contrast
     static let cornerRadius: ClosedRange<Double> = 0...Double.infinity  // cornerRadius
     static let grayscale: Range<Double> = 0..<1  // grayscale
+    static let gridCellColumns: ClosedRange<Double> = 1...9007199254740991  // gridCellColumns
     static let height: ClosedRange<Double> = 0...Double.infinity  // height
     static let idealHeight: ClosedRange<Double> = 0...Double.infinity  // idealHeight
     static let idealWidth: ClosedRange<Double> = 0...Double.infinity  // idealWidth

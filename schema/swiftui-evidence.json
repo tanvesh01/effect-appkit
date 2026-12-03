@@ -43,15 +43,27 @@
   },
   "/documentation/swiftui/grid": {
     "status": "partial",
-    "binding": "h.grid uses leading alignment and one spacing for both axes. Direct gridRow children share column widths. No spanning cells or custom alignment guides.",
+    "binding": "h.grid takes stock Alignment values and independent nonnegative horizontalSpacing and verticalSpacing. Clearing a gap restores style.spacing (or 8); clearing alignment restores leading. No custom guides.",
     "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
-    "test": "Tests/compatibility/data-layout.ts"
+    "test": "Tests/EffectSwiftUITests/GridLayoutTests.swift"
   },
   "/documentation/swiftui/gridrow": {
     "status": "partial",
-    "binding": "h.gridRow lays out one native GridRow with one cell per Effect child view. It requires a direct h.grid parent.",
+    "binding": "h.gridRow lays out its direct cells with an optional stock VerticalAlignment. Clearing restores the grid's vertical alignment. Only h.grid can contain gridRow.",
     "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
-    "test": "Tests/compatibility/data-layout.ts"
+    "test": "Tests/EffectSwiftUITests/GridLayoutTests.swift"
+  },
+  "/documentation/swiftui/view/gridcellcolumns(_:)": {
+    "status": "partial",
+    "binding": "A direct grid cell's style.gridCellColumns sets a positive column span. Clearing restores 1. The grid, not a wrapper inside the cell, applies the modifier.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/EffectSwiftUITests/GridLayoutTests.swift"
+  },
+  "/documentation/swiftui/view/scrollindicators(_:axes:)": {
+    "status": "partial",
+    "binding": "h.scroll accepts the four named ScrollIndicatorVisibility values on its active axis. The native test hides a horizontal scroller with never, then clears it to inherited visible. This does not expose flashing or position feedback.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/EffectSwiftUITests/GridLayoutTests.swift"
   },
   "/documentation/swiftui/table": {
     "status": "partial",
@@ -259,7 +271,13 @@
   },
   "/documentation/swiftui/list/init(content:)": {
     "status": "partial",
-    "binding": "h.list renders Effect-owned rows and titled sections without selection or data-source overloads.",
+    "binding": "Without rowIDs, h.list renders Effect-owned rows and titled sections without selection.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/EffectSwiftUITests/ListTests.swift"
+  },
+  "/documentation/swiftui/list/init(_:id:selection:rowcontent:)": {
+    "status": "partial",
+    "binding": "For a flat list with rowIDs, a native single-selection List uses the string ID of each direct child. A select event proposes an ID or null; model writes commit the selection. The macOS test covers reorder, removal, reinsertion and explicit deselection, not other selection overloads.",
     "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
     "test": "Tests/EffectSwiftUITests/ListTests.swift"
   },
@@ -397,9 +415,9 @@
   },
   "/documentation/swiftui/spacer": {
     "status": "partial",
-    "binding": "h.spacer inserts a native Spacer with the default minimum length. The packed fixture places it between row labels; no minLength parameter is exposed.",
+    "binding": "h.spacer passes optional nonnegative minLength in points to Spacer. An empty wire restores the platform minimum, not zero.",
     "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
-    "test": "Tests/compatibility/reading-column.ts"
+    "test": "Tests/EffectSwiftUITests/GridLayoutTests.swift"
   },
   "/documentation/swiftui/stepper": {
     "status": "partial",

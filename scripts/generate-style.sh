@@ -11,3 +11,4 @@ node scripts/label-modifiers.mjs
 node scripts/presentation-controls.mjs
 node scripts/node-controls.mjs
 node scripts/input-controls.mjs
+node scripts/layout-controls.mjs
