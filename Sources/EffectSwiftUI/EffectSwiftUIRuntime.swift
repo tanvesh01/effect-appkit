@@ -16,6 +16,7 @@ enum LabelLineLimit: Equatable {
 struct TabDescriptor: Decodable, Equatable {
     let id: String
     let title: String
+    let systemImage: String?
 }
 
 struct ScrollRequest: Decodable, Equatable {
@@ -101,6 +102,7 @@ final class NativeNode: NSObject, EffectSwiftUINodeExport {
     fileprivate(set) var controlLabel = ""
     fileprivate(set) var fieldAccessibilityLabel = ""
     fileprivate(set) var buttonControls = ButtonControls()
+    fileprivate(set) var presentationControls = PresentationControls()
     fileprivate(set) var symbolLabelControls = SymbolLabelControls()
     fileprivate(set) var textFieldStyle: TextFieldStyleNodeValue?
     fileprivate(set) var submitLabel: SubmitLabelNodeValue = .return
@@ -518,7 +520,7 @@ final class EffectSwiftUIRuntime {
             if node.navigationPath != path { node.navigationPath = path }
         case ("tabView", "tabs"):
             guard let tabs = try? JSONDecoder().decode([TabDescriptor].self, from: Data(value.utf8)),
-                  tabs.allSatisfy({ isPageID($0.id) }), Set(tabs.map(\.id)).count == tabs.count else {
+                  tabs.allSatisfy({ isPageID($0.id) && $0.systemImage?.isEmpty != true }), Set(tabs.map(\.id)).count == tabs.count else {
                 return bridgeError("Invalid tab descriptors")
             }
             if node.tabs != tabs { node.tabs = tabs }
@@ -539,6 +541,12 @@ final class EffectSwiftUIRuntime {
                 return bridgeError("Invalid or unavailable button \(key): \(value)")
             }
             if controls != node.buttonControls { node.buttonControls = controls }
+        case (_, _) where PresentationControls.Key(rawValue: key).map { PresentationControls.accepts($0, on: node.kind) } == true:
+            var controls = node.presentationControls
+            guard let prop = PresentationControls.Key(rawValue: key), controls.set(prop, wire: value) else {
+                return bridgeError("Invalid \(node.kind) \(key): \(value)")
+            }
+            if controls != node.presentationControls { node.presentationControls = controls }
         case ("symbolLabel", _) where SymbolLabelControls.Key(rawValue: key) != nil:
             var controls = node.symbolLabelControls
             guard let prop = SymbolLabelControls.Key(rawValue: key), controls.set(prop, wire: value) else {

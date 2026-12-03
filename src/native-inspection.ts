@@ -156,6 +156,7 @@ export function visualHistory(bridge: Bridge & InspectionBridge) {
           const children: Display[] = []
           for (const kid of rec.kids ?? []) displays(kid, children)
           display = { kind, children }
+          if (kind === "form" && typeof props?.formStyle === "string") display.modifiers = { formStyle: props.formStyle }
           break
         }
         case "disclosureGroup": {

@@ -279,7 +279,7 @@ struct NodeView: View {
                 .clipInspectionTargets()
                 #endif
         case "form":
-            Form { children }
+            node.presentationControls.applyFormStyle(Form { children })
                 #if DEBUG
                 .clipInspectionTargets()
                 #endif
@@ -483,9 +483,11 @@ private struct SheetAnchor: View {
                 node.sheetDismissed()
                 closing = false
             }) {
+                // Always applied: the omitted value is the system's [.large], so setting or clearing detents keeps this content.
                 VStack(alignment: .leading) {
                     ForEach(node.children, id: \.self) { child in NodeView(node: child) }
                 }
+                .presentationDetents(node.presentationControls.presentationDetentsValue)
             }
     }
 }
@@ -501,7 +503,14 @@ private struct AnchoredPresentation: View {
             let presented = Binding(get: { node.isPresented }, set: { if !$0 { node.dismissFromSystem() } })
             switch node.kind {
             case "popover":
-                anchor.popover(isPresented: presented) {
+                let controls = node.presentationControls
+                #if compiler(>=6.0.2)
+                // The SDK maps nil to any edge on macOS 15.1/iOS 18.1+, ignores the edge on 15.0/18.0 and uses top earlier.
+                let arrowEdge = controls.arrowEdgeValue
+                #else
+                let arrowEdge = controls.arrowEdgeValue ?? .top
+                #endif
+                anchor.popover(isPresented: presented, attachmentAnchor: controls.attachmentAnchorValue, arrowEdge: arrowEdge) {
                     VStack(alignment: .leading) {
                         ForEach(node.children.dropFirst(), id: \.self) { NodeView(node: $0) }
                     }
@@ -509,7 +518,7 @@ private struct AnchoredPresentation: View {
             case "alert":
                 anchor.alert(node.text, isPresented: presented) { actions } message: { message }
             default:
-                anchor.confirmationDialog(node.text, isPresented: presented, titleVisibility: .visible) { actions } message: { message }
+                anchor.confirmationDialog(node.text, isPresented: presented, titleVisibility: node.presentationControls.titleVisibilityValue) { actions } message: { message }
             }
         } else {
             Text(verbatim: "\(node.kind) needs an anchor child")
@@ -538,7 +547,10 @@ private struct NodeTabView: View {
             TabView(selection: Binding(get: { node.tabSelection }, set: { node.requestTab(from: selection, to: $0) })) {
                 ForEach(Array(tabs.enumerated()), id: \.element.id) { index, tab in
                     NodeView(node: pages[index]).id(ObjectIdentifier(pages[index]))
-                        .tabItem { Text(verbatim: tab.title) }
+                        .tabItem {
+                            if let systemImage = tab.systemImage { Label { Text(verbatim: tab.title) } icon: { Image(systemName: systemImage) } }
+                            else { Text(verbatim: tab.title) }
+                        }
                         .tag(tab.id)
                 }
             }

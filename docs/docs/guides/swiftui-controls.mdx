@@ -15,7 +15,7 @@ See the [generated binding reference](../components/bindings.mdx) for each build
 | `h.stack`, `h.row` | Lay out children vertically or horizontally with optional spacing. | No event |
 | `h.zStack` | Overlap children back to front, in declaration order when `style.zIndex` values are equal. `style.alignment` accepts the center (default), four edges, and four corners. `frameAlignment` positions the whole stack inside a frame. No spacing. | No event |
 | `h.sheet` | One direct child of `h.zStack` per surface. `isPresented` is a model boolean (default `false`); `.children(...)` supplies the sheet content. | `dismissed`, without a payload, when SwiftUI finishes a user or model dismissal. |
-| `h.popover` | First child: the visible anchor. Remaining children: popover content. SwiftUI chooses placement and adapts the presentation for compact screens. | `dismissed` when SwiftUI writes the presentation binding to `false`. |
+| `h.popover` | First child: the visible anchor. Remaining children: popover content. `attachmentAnchor` and `arrowEdge` request placement; SwiftUI adapts it for compact screens. | `dismissed` when SwiftUI writes the presentation binding to `false`. |
 | `h.alert`, `h.confirmationDialog` | First child: the visible anchor. Remaining children: `h.button` actions. Supply a verbatim `title` and optional `message`. SwiftUI chooses action order and cancellation behavior. | A chosen action sends its own `press`. The presentation sends `dismissed` on native dismissal. |
 | `h.groupBox` | Verbatim `title` and Effect-owned content with `.children(...)` | No event |
 | `h.disclosureGroup` | Verbatim `title`, model-owned `isExpanded` (default `false`), and `.children(...)`. Collapse hides the children but keeps their Effect models mounted. | `change` proposes a boolean; render the accepted value to change expansion. |
@@ -40,7 +40,7 @@ See the [generated binding reference](../components/bindings.mdx) for each build
 | `h.list` | Effect-owned rows and sections. Key a row to preserve its identity when the order changes. No selection. | No event |
 | `h.grid`, `h.gridRow` | Each direct child of a grid is a row. Each child of a row is one cell. Columns align across rows. `style.spacing` sets both gaps (default 8 points). | No event |
 | `h.table` | `columns: [{ id, title }]`, `rows: [{ id, cells }]`, optional `selection` (row ID) and `sort: { column, ascending }`. Cells are strings keyed by column ID; missing cells are blank. | `select`: row ID or `null`; `sort`: requested primary column and direction. |
-| `h.form` | Effect-owned controls, text, and sections. SwiftUI lays out the form using the inherited form style. | No form submit or reset event |
+| `h.form` | Effect-owned controls, text, and sections. `formStyle` selects `automatic`, `columns`, or `grouped`. Omit or clear it to inherit the enclosing style. | No form submit or reset event |
 | `h.section` | A direct child of `h.list` or `h.form`, with a verbatim `title` and child rows. An empty title is an empty header. No footer, style or identifier. | No event |
 | `h.sectionWithFooter` | A direct child of `h.list` or `h.form`, with a verbatim `title` and required string `footer`. Use `""` for an empty footer. Switching tags to remove the footer replaces the section and rows. | No event |
 
@@ -65,6 +65,10 @@ view: (h, model) => h.zStack.children(
 
 Hiding the sheet does not unmount its Effect children. Remove a child or change its key to reset its model. Removing the sheet or closing its surface ends event delivery; do not wait for `dismissed` during teardown.
 
+Set `.prop("presentationDetents", ["medium", "large"])` on the sheet to offer both stock heights. Supply at least one distinct value. Omit the prop or pass `undefined` for the default large height. The platform decides which heights are active; do not rely on a medium-height window on macOS or in compact height. The prop specifies the allowed heights, not the selected height. Custom heights, item identity, selection events and interactive dismissal policy are not bound.
+
+On a popover, `attachmentAnchor: "bounds"` (default) uses the first child's rectangle. Named points such as `"topLeading"` attach to that point instead. Set `arrowEdge` to `"top"`, `"bottom"`, `"leading"` or `"trailing"` to request an edge. Omit it to use the SDK default. Space, OS version and compact-width adaptation can override the request. This binding does not force a popover on an iPhone or accept an arbitrary anchor rectangle.
+
 Keep each anchored presentation mounted with a stable first child. Set `isPresented` to `true` to open it. Handle `dismissed` by setting it to `false` so the anchor can open it again. A model write of `false` closes it without a dismissal event. Put business logic in the action handler, not in `dismissed`: a user can dismiss without choosing an action.
 
 ```ts
@@ -78,6 +82,8 @@ h.confirmationDialog.prop("isPresented", model.removing)
 ```
 
 Dialog actions use only the button’s title, role, disabled state, and `press` handler. The platform supplies their appearance. Use a popover for custom content.
+
+`h.confirmationDialog` accepts `titleVisibility: "visible" | "hidden" | "automatic"`. Omitting or clearing the prop keeps this renderer's existing `visible` default. The value is a request to SwiftUI, not a guarantee that assistive technology will omit the title. `h.alert` has no title-visibility prop. Neither builder has a native text-entry field or field events.
 
 On `h.textField`, `submitLabel` accepts `continue`, `done`, `go`, `join`, `next`, `return`, `route`, `search`, or `send`. Omitting or clearing the property selects `return`, not the ancestor's label. The label does not change the `submit` event.
 
@@ -158,13 +164,33 @@ By default, a `zStack` respects the host's safe area. Set `ignoresSafeArea` to `
 
 ## Size and style a button
 
+Return this row from your component’s `view`. Both buttons send the same `Create` message and use the same prominent glass style. Only `controlSize` changes: small on the left, large on the right.
+
 ```ts
-h.button
-  .prop("buttonStyle", "glassProminent")
-  .prop("controlSize", "large")
-  .on("press", Message.Create())
-  .children(h.symbolLabel.prop("systemImage", "plus").prop("title", "Create"))
+h.row.prop("style", { spacing: 16 }).children(
+  (["small", "large"] as const).map((size) =>
+    h.button
+      .key(size)
+      .prop("buttonStyle", "glassProminent")
+      .prop("controlSize", size)
+      .on("press", Message.Create())
+      .children(h.symbolLabel.prop("systemImage", "plus").prop("title", "Create")),
+  ),
+);
 ```
+
+<Tabs sync ariaLabel="Button sizes by platform">
+  <Tab title="iOS">
+    <Frame caption="iOS 26.1 · Small and large">
+      <img width="308" src="/images/button-sizes-ios.webp" alt="Two iOS Create buttons with plus icons; the right button is larger." />
+    </Frame>
+  </Tab>
+  <Tab title="macOS">
+    <Frame caption="macOS 27.2 · Small and large">
+      <img width="308" src="/images/button-sizes-macos.webp" alt="Two macOS Create buttons with plus icons; the right button is larger." />
+    </Frame>
+  </Tab>
+</Tabs>
 
 `controlSize` changes the native control size, not its outer frame. `buttonBorderShape` selects a stock outline, `buttonSizing` controls how the button uses available width, and `buttonRepeatBehavior` controls what happens when someone holds the button. Clear a property with `undefined` to restore the inherited setting. Supply a `title` for alert and confirmation-dialog actions, where the system controls the label.
 
@@ -187,7 +213,9 @@ Push or pop from code by changing `model.path`. Those writes do not send `back`.
 
 ## Select a native tab from the model
 
-Pass `h.tabView` an ordered array of `{ id, title }` and one keyed page per entry, in the same order. IDs follow the navigation path rules above. Titles are verbatim text. A nonempty tab view needs a `selection` that matches a tab ID.
+Pass `h.tabView` an ordered array of `{ id, title, systemImage? }` and one keyed page per entry, in the same order. IDs follow the navigation path rules above. Titles are verbatim text. `systemImage` names an SF Symbol, for example `{ id: "routes", title: "Routes", systemImage: "map" }`. The icon belongs to the tab label, not the page identity. Omit it for a text-only tab. A nonempty tab view needs a `selection` that matches a tab ID.
+
+Grouped and customizable tabs need identity and persistence rules. Split views need a separate contract for selection and column visibility. Neither follows from adding icons to the existing tab descriptors. Rich section headers and footers need separate child slots; switching between the two section builders replaces the subtree. Custom group-box and disclosure-group labels also need slots separate from their body children; a disclosure label must preserve the existing expansion binding.
 
 ```ts
 h.tabView.prop("tabs", model.tabs).prop("selection", model.selectedID)

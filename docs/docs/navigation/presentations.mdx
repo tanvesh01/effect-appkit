@@ -3,16 +3,36 @@ title: Sheets, popovers, and alerts
 description: Present an editor or ask for a decision without adding a route.
 ---
 
-Use a sheet for an editor with its own content. Keep the declaration mounted and change `isPresented` to open or close it. Let native dismissal update the same model flag:
+Keep the sheet mounted and let the model own `editing`. Set it to `true` for `ClickedEdit` and to `false` for `ClickedDone` or `DismissedEditor`. Both screenshots show the same view with `editing: true`.
 
 ```ts
-h.zStack.children(
-  h.button.prop("title", "Edit").on("press", Message.Open()),
+view: (h, model) => h.zStack.children(
+  h.button.prop("title", "Edit reminder").on("press", "ClickedEdit"),
   h.sheet
     .prop("isPresented", model.editing)
-    .on("dismissed", Message.Close())
-    .children(editor),
-);
+    .prop("presentationDetents", ["medium"])
+    .on("dismissed", "DismissedEditor")
+    .children(h.stack.prop("style", { alignment: "leading", spacing: 12, padding: 24 }).children(
+      h.label.prop("value", "Reminder").prop("style", { textStyle: "headline" }),
+      h.labeledContent.prop("title", "When").prop("value", "Tomorrow at 09:00"),
+      h.button.prop("title", "Done").on("press", "ClickedDone")
+    ))
+)
 ```
+
+<Tabs sync ariaLabel="Sheet by platform">
+  <Tab title="iOS">
+    <Frame caption="iOS · Medium detent on iPhone">
+      <img width="280" src="/images/reminder-sheet-ios.webp" alt="Reminder in a sheet covering the lower half of the iPhone screen" />
+    </Frame>
+  </Tab>
+  <Tab title="macOS">
+    <Frame caption="macOS · Sheet attached to its window">
+      <img width="480" src="/images/reminder-sheet-macos.webp" alt="Reminder in a compact sheet over the parent Mac window" />
+    </Frame>
+  </Tab>
+</Tabs>
+
+The medium detent sets the sheet height on iPhone. On Mac, SwiftUI sizes the sheet for the window and its content.
 
 Use `h.popover` for content attached to an anchor. Supply the anchor as its first child. For a decision, use `h.alert` or `h.confirmationDialog` with button actions after the anchor. Put the operation in the chosen button’s `press` handler: a user can dismiss a presentation without choosing an action.
