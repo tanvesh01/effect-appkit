@@ -46,7 +46,7 @@ For each implementation batch, select a family and a specific declaration. Resol
 
 ## Button inventory
 
-For the six stock button control families, `node scripts/button-controls.mjs --refresh` reads the pinned SDK symbol inventories from `dist/swiftui-catalog/` and updates `schema/button-controls.json`. The TypeScript builder, wire validation and visual history consume that file. `bun run generate:style` regenerates native decoding, role mapping, and SwiftUI modifier application offline; `bun run generate:reference` updates the public prop table. Review availability on SDK upgrades: platform membership alone does not identify the minimum OS or a safe fallback.
+`node scripts/node-controls.mjs --refresh` reads the pinned SDK symbol inventories from `dist/swiftui-catalog/` and updates `schema/button-controls.json` and `schema/symbol-label-controls.json`. The TypeScript builder, wire validation and visual history consume those files. `node scripts/label-modifiers.mjs --refresh` refreshes the named scalar text values in `schema/style.schema.json`. Stroke cap and join are Core Graphics enums, not SwiftUI catalog members; the schema lists their supported cases. `bun run generate:style` regenerates native decoding and modifier application offline; `bun run generate:reference` updates the public prop table. Review availability on SDK upgrades: platform membership alone does not identify the minimum OS or a safe fallback.
 
 This generates the named constant values, not overloads that take arguments (such as `roundedRectangle(radius:)`), localized resources, App Intents, arbitrary Swift style bodies or inherited View modifiers. A child label and an Effect `press` message use the renderer’s composition and event support instead.
 

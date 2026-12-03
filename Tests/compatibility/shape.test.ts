@@ -18,8 +18,7 @@ function shapeProps(h: Elements["Tags"]) {
   h.rectangle.prop("stroke", { color: { light: "#000000", dark: "#FFFFFF" }, lineWidth: 0.5 }).prop("stroke", undefined)
   // @ts-expect-error A stroke needs a lineWidth.
   h.capsule.prop("stroke", { color: "accent" })
-  // @ts-expect-error No StrokeStyle dashes, caps or joins in this slice.
-  h.capsule.prop("stroke", { color: "accent", lineWidth: 1, dash: [2, 2] })
+  h.capsule.prop("strokeBorder", { color: "accent", lineWidth: 1, dash: [2, 3], lineCap: "round", lineJoin: "bevel" })
   // @ts-expect-error The box keeps style.border; stroke is not a style field.
   h.ellipse.prop("style", { stroke: { color: "accent", lineWidth: 1 } })
   h.roundedRectangle.prop("cornerRadius", 8).prop("cornerStyle", "circular").prop("cornerStyle", undefined)
@@ -84,7 +83,7 @@ test("shape fill, stroke and corner radius are validated per prop and stay apart
     for (const invalid of ["accent", null, { color: "accent" }, { lineWidth: 1 }, { color: "accent", lineWidth: 0 },
       { color: "accent", lineWidth: -0 }, { color: "accent", lineWidth: -1 }, { color: "accent", lineWidth: NaN },
       { color: "accent", lineWidth: Infinity }, { color: "accent", lineWidth: "1" }, { color: "red", lineWidth: 1 },
-      { color: "accent", width: 1 }, { color: "accent", lineWidth: 1, dash: [2] }, [{ color: "accent", lineWidth: 1 }]]) {
+      { color: "accent", width: 1 }, { color: "accent", lineWidth: 1, dash: [-2] }, [{ color: "accent", lineWidth: 1 }]]) {
       expect(() => host.setProp(node, "stroke", invalid)).toThrow(TypeError)
     }
     // A shape-only style field is not a box style, and box styles reject label/control fields.
@@ -188,7 +187,8 @@ test("history redraws committed shapes as new nodes with the same fill, stroke a
     view: (h, step) => h.stack.children(
       h.roundedRectangle.prop("cornerRadius", step === 0 ? 6 : 0).prop("fill", step === 0 ? red : undefined)
         .prop("style", step === 0 ? { width: 40, height: 20, fill: "secondary", clipped: { antialiased: false } } : undefined),
-      h.capsule.prop("fill", step === 0 ? undefined : "accent").prop("stroke", step === 0 ? ring : undefined),
+      h.capsule.prop("fill", step === 0 ? undefined : "accent").prop("stroke", step === 0 ? ring : undefined)
+        .prop("strokeBorder", step === 0 ? { ...ring, dash: [2, 5], dashPhase: -1 } : undefined),
       h.button.prop("title", "Next").on("press", "Next"))
   })
   const scope = Scope.makeUnsafe()
@@ -211,7 +211,7 @@ test("history redraws committed shapes as new nodes with the same fill, stroke a
     expect(drawn()).toEqual([
       { kind: "roundedRectangle", style: JSON.stringify({ width: 40, height: 20, fill: "secondary", clipped: { antialiased: false } }),
         fill: JSON.stringify(red), cornerRadius: "6" },
-      { kind: "capsule", stroke: JSON.stringify(ring) },
+      { kind: "capsule", stroke: JSON.stringify(ring), strokeBorder: JSON.stringify({ ...ring, dash: [2, 5], dashPhase: -1 }) },
       { kind: "button" }
     ])
     history.show(1)

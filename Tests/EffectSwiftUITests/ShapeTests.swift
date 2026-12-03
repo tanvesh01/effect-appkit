@@ -21,7 +21,7 @@ final class ShapeTests: XCTestCase {
                            #"{"color":"accent","lineWidth":-1}"#, #"{"color":"accent","lineWidth":1e999}"#,
                            #"{"color":"accent","lineWidth":"1"}"#, #"{"color":"red","lineWidth":1}"#,
                            #"{"color":null,"lineWidth":1}"#, #"{"color":"accent","width":1}"#,
-                           #"{"color":"accent","lineWidth":1,"dash":[2]}"#, ##"{"color":{"light":"#FF0000"},"lineWidth":1}"##,
+                           #"{"color":"accent","lineWidth":1,"dash":[-2]}"#, ##"{"color":{"light":"#FF0000"},"lineWidth":1}"##,
                            ##"{"color":{"light":"#FF0000","dark":"#00FF00","typo":1},"lineWidth":1}"##] {
                 cases.append((kind, "stroke", stroke, "stroke"))
             }
@@ -74,7 +74,7 @@ final class ShapeTests: XCTestCase {
             XCTAssertEqual(shape.shapeFill, .accentColor, shape.kind)
             XCTAssertEqual(shape.style?.fill, .secondary, shape.kind)
             XCTAssertEqual(shape.shapeStroke?.color, .primary, shape.kind)
-            XCTAssertEqual(shape.shapeStroke?.lineWidth, 0.5, shape.kind)
+            XCTAssertEqual(shape.shapeStroke?.style.lineWidth, 0.5, shape.kind)
             XCTAssertEqual(shape.cornerRadius, shape.kind == "roundedRectangle" ? 6.5 : 0, shape.kind)
         }
     }
@@ -191,6 +191,39 @@ final class ShapeTests: XCTestCase {
         // Without the stroke the shape is filled with the inherited foreground again; the padding stays clear.
         XCTAssertEqual(try paint(), [blue, clear, fill, fill, fill, blue, clear, fill])
         XCTAssertTrue(runtime.root.children.first === box)
+    }
+
+    func testInsideBorderMatchesStockOnEveryShapeAndClears() throws {
+        let runtime = try EffectSwiftUIRuntime(script: """
+            const forms = ['rectangle','roundedRectangle','capsule','circle','ellipse'].map(kind => {
+              const n = __suCreate(kind, ''); __suInsert(__suRoot, n, null);
+              if (kind === 'roundedRectangle') {
+                __suSet(n, 'cornerSize', '{"width":17,"height":6}'); __suSet(n, 'cornerRadius', '2');
+              }
+              __suSet(n, 'strokeBorder', '{"color":"primary","lineWidth":6,"lineCap":"round","lineJoin":"bevel","dash":[9,5],"dashPhase":-2}');
+              return n;
+            });
+            const next = __suCreate('button', 'Clear'); __suInsert(__suRoot, next, null);
+            __suListen(next, () => forms.forEach(n => __suSet(n, 'strokeBorder', '')));
+            """)
+        defer { runtime.close() }
+        let style = StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .bevel, dash: [9, 5], dashPhase: -2)
+        func pixels(_ view: some View) throws -> [UInt8] {
+            try rgba(XCTUnwrap(ImageRenderer(content: view.frame(width: 84, height: 46).padding(8)).cgImage))
+        }
+        func check(_ index: Int, _ shape: some InsettableShape, cleared: Bool) throws {
+            let actual = try pixels(NodeView(node: runtime.root.children[index]))
+            let expected = cleared ? try pixels(shape.fill(.foreground)) : try pixels(shape.strokeBorder(.primary, style: style))
+            XCTAssertEqual(differing(actual, expected), 0, shapes[index])
+        }
+        for cleared in [false, true] {
+            if cleared { runtime.root.children.last?.press() }
+            try check(0, Rectangle(), cleared: cleared)
+            try check(1, RoundedRectangle(cornerSize: CGSize(width: 17, height: 6)), cleared: cleared)
+            try check(2, Capsule(), cleared: cleared)
+            try check(3, Circle(), cleared: cleared)
+            try check(4, Ellipse(), cleared: cleared)
+        }
     }
 
     func testExplicitFillIsDrawnUnderAnAdaptiveStroke() throws {

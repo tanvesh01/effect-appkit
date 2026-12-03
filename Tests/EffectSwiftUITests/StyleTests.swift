@@ -69,6 +69,37 @@ final class StyleTests: XCTestCase {
         }
     }
 
+    func testScalarTextDecorationAndSpacingMatchStockThenClear() throws {
+        let runtime = try EffectSwiftUIRuntime(script: """
+            const n = __suCreate('label', 'Trail 47'), next = __suCreate('button', 'Clear');
+            __suInsert(__suRoot, n, null); __suInsert(__suRoot, next, null);
+            const props = { fontDesign:'serif', fontWidth:'expanded', tracking:'2.5', baselineOffset:'-3',
+                            underline:'true', strikethrough:'true', textScale:'secondary' };
+            for (const [k,v] of Object.entries(props)) __suSet(n,k,v);
+            let step = 0;
+            __suListen(next, () => {
+              Object.keys(props).forEach(k => __suSet(n,k,'')); __suSet(n, 'kerning', ++step === 1 ? '-1.5' : '');
+            });
+            """)
+        defer { runtime.close() }
+        func pixels(_ view: some View) throws -> Data {
+            let sample = view.font(.system(size: 24)).frame(width: 220, height: 60).background(.white)
+            return try XCTUnwrap(ImageRenderer(content: sample).cgImage?.dataProvider?.data) as Data
+        }
+        let stock = Text(verbatim: "Trail 47")
+        let expected = try pixels(stock.fontDesign(.serif).fontWidth(.expanded).tracking(2.5).baselineOffset(-3)
+            .underline(true).strikethrough(true).textScale(.secondary))
+        let plain = try pixels(stock)
+        XCTAssertNotEqual(expected, plain)
+        XCTAssertEqual(try pixels(NodeView(node: runtime.root.children[0])), expected)
+        runtime.root.children[1].press()
+        let kerned = try pixels(stock.kerning(-1.5))
+        XCTAssertNotEqual(kerned, plain)
+        XCTAssertEqual(try pixels(NodeView(node: runtime.root.children[0])), kerned)
+        runtime.root.children[1].press()
+        XCTAssertEqual(try pixels(NodeView(node: runtime.root.children[0])), plain)
+    }
+
     func testGeneratedBoldMatchesStockTextAfterSetAndClear() throws {
         let runtime = try EffectSwiftUIRuntime(script: """
             const label = __suCreate('label', 'Trail 47'), next = __suCreate('button', 'Next');

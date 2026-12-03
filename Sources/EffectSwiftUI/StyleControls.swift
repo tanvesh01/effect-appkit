@@ -1,4 +1,6 @@
 // Generated from schema/style.schema.json by scripts/style-controls.mjs.
+import CoreGraphics
+
 enum StyleControls {
     static let aspectRatio: Set<String> = ["symbolImage", "assetImage", "rectangle", "roundedRectangle", "capsule", "circle", "ellipse"]
     static let clipped: Set<String> = ["symbolImage", "assetImage", "rectangle", "roundedRectangle", "capsule", "circle", "ellipse"]
@@ -69,4 +71,26 @@ enum TextLabelControls {
 
 enum NativeContainers {
     static let kinds: Set<String> = ["root", "stack", "row", "grid", "gridRow", "zStack", "sheet", "popover", "alert", "confirmationDialog", "navigationStack", "tabView", "scroll", "list", "form", "groupBox", "untitledGroupBox", "disclosureGroup", "section", "sectionWithFooter", "button"]
+}
+
+enum ShapeStrokeLineCap: String, Decodable {
+    case `butt`, `round`, `square`
+    var native: CGLineCap {
+        switch self {
+        case .butt: .butt
+        case .round: .round
+        case .square: .square
+        }
+    }
+}
+
+enum ShapeStrokeLineJoin: String, Decodable {
+    case `miter`, `round`, `bevel`
+    var native: CGLineJoin {
+        switch self {
+        case .miter: .miter
+        case .round: .round
+        case .bevel: .bevel
+        }
+    }
 }

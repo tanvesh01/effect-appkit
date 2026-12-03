@@ -1,0 +1,10 @@
+{
+  "labelStyle": {
+    "symbolLabel": {
+      "automatic": "ios+macos",
+      "iconOnly": "ios+macos",
+      "titleAndIcon": "ios+macos",
+      "titleOnly": "ios+macos"
+    }
+  }
+}

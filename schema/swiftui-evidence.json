@@ -347,9 +347,15 @@
     "source": "Sources/EffectSwiftUI/EffectSwiftUIRuntime.swift",
     "test": "Tests/EffectSwiftUITests/ShapeTests.swift"
   },
-  "/documentation/swiftui/shape/stroke(_:linewidth:)": {
+  "/documentation/swiftui/insettableshape/strokeborder(_:style:antialiased:)": {
     "status": "partial",
-    "binding": "The stroke prop draws a solid outline centered on a stock shape's path, with a semantic or light/dark color and a finite positive width. A stroke alone leaves the interior clear; it is independent of the box border.",
+    "binding": "strokeBorder paints inside all five stock shapes. It accepts a color and StrokeStyle fields; antialiasing stays at the native default. Native pixel tests compare each shape with a stock dashed border and with the border cleared.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/EffectSwiftUITests/ShapeTests.swift"
+  },
+  "/documentation/swiftui/shape/stroke(_:style:)": {
+    "status": "partial",
+    "binding": "The stroke prop draws a centered outline using a color and StrokeStyle with positive width. Optional cap, join, miter limit, dash and phase apply to both stroke props. A centered stroke alone leaves the interior clear.",
     "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
     "test": "Tests/EffectSwiftUITests/ShapeTests.swift"
   },
@@ -563,9 +569,47 @@
     "source": "Sources/EffectSwiftUI/LabelModifiers.swift",
     "test": "Tests/EffectSwiftUITests/StyleTests.swift"
   },
+  "/documentation/swiftui/view/labelstyle(_:)": {
+    "status": "partial",
+    "binding": "h.symbolLabel selects automatic, iconOnly, titleOnly or titleAndIcon. Clearing restores the inherited style. No custom style or child slots.",
+    "source": "Sources/EffectSwiftUI/SymbolLabelControls.swift",
+    "test": "Tests/EffectSwiftUITests/SymbolLabelTests.swift"
+  },
+  "/documentation/swiftui/view/fontdesign(_:)": {
+    "status": "partial", "binding": "fontDesign accepts named Font.Design cases on text labels and control titles; undefined omits the modifier.",
+    "source": "Sources/EffectSwiftUI/LabelModifiers.swift", "test": "Tests/EffectSwiftUITests/StyleTests.swift"
+  },
+  "/documentation/swiftui/view/fontwidth(_:)": {
+    "status": "partial", "binding": "fontWidth accepts four named widths, not an arbitrary Font.Width value.",
+    "source": "Sources/EffectSwiftUI/LabelModifiers.swift", "test": "Tests/EffectSwiftUITests/StyleTests.swift"
+  },
+  "/documentation/swiftui/view/baselineoffset(_:)": {
+    "status": "partial", "binding": "baselineOffset accepts a finite signed distance for the entire text label or control title.",
+    "source": "Sources/EffectSwiftUI/LabelModifiers.swift", "test": "Tests/EffectSwiftUITests/StyleTests.swift"
+  },
+  "/documentation/swiftui/view/kerning(_:)": {
+    "status": "partial", "binding": "kerning accepts a finite signed distance for the entire text label or control title.",
+    "source": "Sources/EffectSwiftUI/LabelModifiers.swift", "test": "Tests/EffectSwiftUITests/StyleTests.swift"
+  },
+  "/documentation/swiftui/view/tracking(_:)": {
+    "status": "partial", "binding": "tracking accepts a finite signed distance for the entire text label or control title.",
+    "source": "Sources/EffectSwiftUI/LabelModifiers.swift", "test": "Tests/EffectSwiftUITests/StyleTests.swift"
+  },
+  "/documentation/swiftui/view/underline(_:pattern:color:)": {
+    "status": "partial", "binding": "underline passes a Boolean. Pattern and color use the native defaults.",
+    "source": "Sources/EffectSwiftUI/LabelModifiers.swift", "test": "Tests/EffectSwiftUITests/StyleTests.swift"
+  },
+  "/documentation/swiftui/view/strikethrough(_:pattern:color:)": {
+    "status": "partial", "binding": "strikethrough passes a Boolean. Pattern and color use the native defaults.",
+    "source": "Sources/EffectSwiftUI/LabelModifiers.swift", "test": "Tests/EffectSwiftUITests/StyleTests.swift"
+  },
+  "/documentation/swiftui/view/textscale(_:isenabled:)": {
+    "status": "partial", "binding": "textScale selects a named scale. The binding does not expose the isEnabled argument.",
+    "source": "Sources/EffectSwiftUI/LabelModifiers.swift", "test": "Tests/EffectSwiftUITests/StyleTests.swift"
+  },
   "/documentation/swiftui/view/bold(_:)": {
     "status": "partial",
-    "binding": "Only h.label binds View.bold(_:). False calls the modifier; undefined omits it. Set and clear matched stock text with both ancestor settings on macOS 26.3.1.",
+    "binding": "h.label, fallback button titles and checkbox titles bind View.bold(_:). False calls the modifier; undefined omits it. The ancestor-setting pixel test covers h.label.",
     "source": "Sources/EffectSwiftUI/LabelModifiers.swift",
     "test": "Tests/EffectSwiftUITests/StyleTests.swift"
   },

@@ -4,6 +4,9 @@ import type { Bridge, NativeNode } from "./swiftui.js"
 import { encodeResizable, encodeStyle } from "./style.js"
 import schema from "../schema/style.schema.json" with { type: "json" }
 import buttonControls from "../schema/button-controls.json" with { type: "json" }
+import symbolLabelControls from "../schema/symbol-label-controls.json" with { type: "json" }
+
+const nodeControls: Partial<Record<string, string[]>> = { button: Object.keys(buttonControls), symbolLabel: Object.keys(symbolLabelControls) }
 
 export type Outcome = { _tag: "Updated" | "Failed"; seq: number } | { _tag: "Ignored"; reason: string } | { _tag: "Unknown" }
 
@@ -63,10 +66,10 @@ type Display = { style?: string; disabled?: true; labelsHidden?: true; modifiers
       symbolRenderingMode: string; foregroundStyles: string }
   // fill and stroke are bridge wires: "" when unset, otherwise their JSON.
   // cornerStyle is "" for SwiftUI's default.
-  | { kind: "rectangle" | "circle" | "ellipse"; fill: string; stroke: string }
-  | { kind: "capsule"; fill: string; stroke: string; cornerStyle: string }
+  | { kind: "rectangle" | "circle" | "ellipse"; fill: string; stroke: string; strokeBorder: string }
+  | { kind: "capsule"; fill: string; stroke: string; strokeBorder: string; cornerStyle: string }
   // cornerSize is "" when unset, otherwise its JSON; when set it takes precedence over cornerRadius.
-  | { kind: "roundedRectangle"; fill: string; stroke: string; cornerStyle: string; cornerRadius: number; cornerSize: string })
+  | { kind: "roundedRectangle"; fill: string; stroke: string; strokeBorder: string; cornerStyle: string; cornerRadius: number; cornerSize: string })
 export type Match = { tag: string; instance: number; path: string; component: string }
 export interface InspectionBridge {
   __suDevToolsMatch(node: NativeNode, key: string, value: string): boolean
@@ -178,10 +181,6 @@ export function visualHistory(bridge: Bridge & InspectionBridge) {
           const children: Display[] = []
           for (const kid of rec.kids ?? []) displays(kid, children)
           display = { kind, value: String(props?.title ?? ""), children }
-          for (const key of Object.keys(buttonControls)) {
-            const wire = props?.[key]
-            if (typeof wire === "string") (display.modifiers ??= {})[key] = wire
-          }
           break
         }
         case "checkbox": display = { kind, value: String(props?.title ?? ""), checked: props?.checked === true }; break
@@ -216,7 +215,7 @@ export function visualHistory(bridge: Bridge & InspectionBridge) {
         // Committed props already passed the host's checks; the drawing replays the same bridge writes.
         case "rectangle": case "capsule": case "circle": case "ellipse": case "roundedRectangle": {
           const wire = (value: unknown) => value === undefined ? "" : JSON.stringify(value)
-          const shape = { fill: wire(props?.fill), stroke: wire(props?.stroke) }
+          const shape = { fill: wire(props?.fill), stroke: wire(props?.stroke), strokeBorder: wire(props?.strokeBorder) }
           const cornerStyle = typeof props?.cornerStyle === "string" ? props.cornerStyle : ""
           display = kind === "roundedRectangle"
             ? { kind, ...shape, cornerStyle, cornerRadius: typeof props?.cornerRadius === "number" ? props.cornerRadius : 0,
@@ -238,10 +237,17 @@ export function visualHistory(bridge: Bridge & InspectionBridge) {
           if (props?.[key] !== undefined) (display.modifiers ??= {})[key] = String(props[key])
         }
       }
+      // SDK-snapshot controls: each wire is its string value.
+      if (kind === display.kind && Object.hasOwn(nodeControls, kind)) {
+        for (const key of nodeControls[kind]!) {
+          const wire = props?.[key]
+          if (typeof wire === "string") (display.modifiers ??= {})[key] = wire
+        }
+      }
       for (const key of ["disabled", "labelsHidden"] as const) {
         if (kind === display.kind && Object.hasOwn(schema["x-node-props"][key], kind) && props?.[key] === true) display[key] = true
       }
-      units += "value" in display ? display.value.length : "fill" in display ? display.fill.length + display.stroke.length +
+      units += "value" in display ? display.value.length : "fill" in display ? display.fill.length + display.stroke.length + display.strokeBorder.length +
         ("cornerSize" in display ? display.cornerSize.length : 0) : 0
       output.push(display)
       if (kind.startsWith("custom:") && rec.kids) for (const kid of rec.kids) displays(kid, output)
@@ -300,6 +306,7 @@ export function visualHistory(bridge: Bridge & InspectionBridge) {
     }
     if ("fill" in item && item.fill !== "") bridge.__suSet(node, "fill", item.fill)
     if ("stroke" in item && item.stroke !== "") bridge.__suSet(node, "stroke", item.stroke)
+    if ("strokeBorder" in item && item.strokeBorder !== "") bridge.__suSet(node, "strokeBorder", item.strokeBorder)
     if (item.kind === "roundedRectangle") {
       bridge.__suSet(node, "cornerRadius", String(item.cornerRadius))
       if (item.cornerSize !== "") bridge.__suSet(node, "cornerSize", item.cornerSize)
