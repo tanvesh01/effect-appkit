@@ -37,6 +37,14 @@ final class SidebarMaterialTests: XCTestCase {
         let window = show(NodeView(node: runtime.root))
         defer { window.close(); runtime.close() }
         let content = try XCTUnwrap(window.contentView)
+        // SwiftUI's accessibilityReduceTransparency is read-only and follows this host setting. GitHub's macOS
+        // runner images turn it on, so there the public path must draw the opaque fallback instead.
+        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency else {
+            try await Task.sleep(for: .milliseconds(200))
+            content.layoutSubtreeIfNeeded()
+            XCTAssertTrue(effectViews(in: content).isEmpty)
+            return
+        }
         let deadline = ContinuousClock.now + .seconds(2)
         while effectViews(in: content).isEmpty, ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(5)) }
         content.layoutSubtreeIfNeeded()
@@ -50,6 +58,23 @@ final class SidebarMaterialTests: XCTestCase {
         XCTAssertEqual(frame.width, 212, accuracy: 0.5)
         XCTAssertEqual(frame.minX, 0, accuracy: 0.5)
         XCTAssertEqual(frame.height, content.bounds.height, accuracy: 0.5)
+    }
+
+    /// The same material on every host, whatever its Reduce Transparency setting.
+    func testTransparentFillIsBehindWindowSidebarMaterial() async throws {
+        let window = show(SidebarMaterialFill(opaque: false).frame(width: 212, height: 300))
+        defer { window.close() }
+        let content = try XCTUnwrap(window.contentView)
+        let deadline = ContinuousClock.now + .seconds(2)
+        while effectViews(in: content).isEmpty, ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(5)) }
+        content.layoutSubtreeIfNeeded()
+        let views = effectViews(in: content)
+        XCTAssertEqual(views.count, 1)
+        let effect = try XCTUnwrap(views.first)
+        XCTAssertEqual(effect.material, .sidebar)
+        XCTAssertEqual(effect.blendingMode, .behindWindow)
+        XCTAssertEqual(effect.state, .followsWindowActiveState)
+        XCTAssertEqual(effect.bounds.width, 212, accuracy: 0.5)
     }
 
     func testReduceTransparencyFillIsOpaqueWithoutAnEffectView() async throws {
