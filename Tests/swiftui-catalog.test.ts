@@ -467,3 +467,36 @@ test("work queue keeps group evidence off individual overloads and splits platfo
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test("button inventory keeps unresolved View members, SDK-only declarations and path-level citations separate", () => {
+  const dir = mkdtempSync(join(tmpdir(), "swiftui-button-"))
+  try {
+    const names = ["button", "buttonrole/cancel", "plainbuttonstyle", "primitivebuttonstyleconfiguration/label",
+      "controlsize/mini", "buttonbordershape", "menubuttonstyle", "buttontogglestyle", "view/body"]
+    const children = [...names.map(name => page(`${root}/${name}`, "struct")), page(hint, "method"), page(hintMembers[0], "method")]
+    const extra = symbol("s:7SwiftUI6ButtonV4bodyQrvp", "Button.body", "swift.property")
+    const files = [{ interfaceLanguages: { swift: [{ ...page(root, "module"), children }] } }, realCoverage,
+      [extra], { [hint]: partial }].map((data, i) => {
+      const file = join(dir, `${i}.json`)
+      writeFileSync(file, JSON.stringify(data))
+      return file
+    })
+    writePages(join(dir, "docc"), { [hint]: pages[hint], [hintMembers[0]]: pages[hintMembers[0]] })
+    const run = (...args: string[]) => spawnSync("node", [script, "button", ...files, join(dir, "docc"), ...args], { encoding: "utf8" })
+    const first = run()
+    expect(first.stderr).toBe("")
+    const { counts, groups, provenance } = JSON.parse(first.stdout)
+    expect(groups.button.sdkWithoutCandidatePage).toEqual([{ kind: extra.kind, path: extra.path, usr: extra.usr, platforms: ["ios", "macos"] }])
+    expect([counts.button.pages, counts.role.pages, counts.styles.pages, counts.controlOptions.pages]).toEqual([1, 1, 2, 2])
+    expect(counts.inheritedView).toEqual({ pages: 3, uncertainPages: 3, resolvedDeclarations: 2, citedPages: 1, sdkWithoutCandidatePage: 1 })
+    expect(groups.inheritedView.pages).toContainEqual(expect.objectContaining({ path: hintMembers[0], pathEvidence: { status: "unassessed" } }))
+    expect(groups.inheritedView.pages).toContainEqual(expect.objectContaining({ path: `${root}/view/body`, match: "unresolved" }))
+    const pin = join(dir, "pin.json")
+    writeFileSync(pin, first.stdout)
+    expect(run("--expect", pin).stdout).toBe(first.stdout)
+    writeFileSync(pin, JSON.stringify({ provenance, inventorySha256: "stale" }))
+    expect(run("--expect", pin).stderr).toContain("Button inventory changed")
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

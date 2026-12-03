@@ -304,7 +304,11 @@ struct NodeView: View {
         case "button":
             // Button(role:action:label:) in every state: a nil role is Apple's "no assigned role", so
             // setting or clearing a role updates this button instead of swapping in another initializer's view.
-            Button(role: node.buttonRole, action: node.press) { node.labelModifiers.apply(to: label) }
+            Button(role: node.buttonRole, action: node.press) {
+                if node.children.isEmpty { node.labelModifiers.apply(to: label) }
+                else { HStack { children } }
+            }
+                .modifier(node.buttonControls)
                 .keyboardShortcut(node.shortcut)
                 .nativeControl(node)
         case "checkbox":

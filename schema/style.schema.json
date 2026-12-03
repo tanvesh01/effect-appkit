@@ -7,7 +7,7 @@
     "root": false, "stack": true, "row": true, "grid": false, "gridRow": true, "zStack": true,
     "sheet": true, "popover": true, "alert": false, "confirmationDialog": false, "navigationStack": false, "tabView": false,
     "scroll": true, "list": true, "form": true, "groupBox": true, "untitledGroupBox": true, "disclosureGroup": true,
-    "section": true, "sectionWithFooter": true
+    "section": true, "sectionWithFooter": true, "button": true
   },
   "x-single-line-fields": {
     "kinds": { "textField": true, "secureField": true },
@@ -54,7 +54,6 @@
     "message": { "alert": true, "confirmationDialog": true },
     "title": { "alert": true, "confirmationDialog": true },
     "disabled": { "button": true, "checkbox": true, "slider": true, "stepper": true, "textEditor": true, "stack": true, "row": true, "zStack": true, "scroll": true, "list": true, "form": true, "groupBox": true, "untitledGroupBox": true, "disclosureGroup": true },
-    "role": { "button": { "cancel": true, "destructive": true } },
     "symbolRenderingMode": { "symbolImage": { "monochrome": true, "hierarchical": true, "multicolor": true } }
   },
   "x-style-controls": {

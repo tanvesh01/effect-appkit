@@ -33,6 +33,7 @@ final class NativeInspector {
                 return node.controlLabel == query
             case "label", "text":
                 switch node.kind {
+                case "button" where !node.children.isEmpty: return key == "label" && node.controlLabel == query
                 case "button", "checkbox", "stepper", "progress", "gauge", "symbolLabel", "groupBox", "disclosureGroup", "section", "text", "label": return node.text == query
                 case "sectionWithFooter": return node.text == query || node.footerText == query
                 case "labeledContent": return node.text == query || node.contentValue == query
@@ -105,8 +106,8 @@ private extension NativeNode {
     // Never run a registered view builder or mount a second copy of a live control for history.
     var isHistoryDrawing: Bool {
         switch kind {
-        case "row", "stack", "zStack", "scroll", "list", "form", "groupBox", "untitledGroupBox", "disclosureGroup", "section", "sectionWithFooter": return children.allSatisfy(\.isHistoryDrawing)
-        case "button", "checkbox", "slider", "stepper", "label", "progress", "gauge", "labeledContent", "symbolLabel", "symbolImage", "text",
+        case "row", "stack", "zStack", "scroll", "list", "form", "groupBox", "untitledGroupBox", "disclosureGroup", "section", "sectionWithFooter", "button": return children.allSatisfy(\.isHistoryDrawing)
+        case "checkbox", "slider", "stepper", "label", "progress", "gauge", "labeledContent", "symbolLabel", "symbolImage", "text",
              "assetImage", "rectangle", "roundedRectangle", "capsule", "circle", "ellipse": return true
         default: return false
         }

@@ -24,7 +24,8 @@ const App = component({
           h.label.prop("value", "Col du Bonhomme"), h.button.prop("title", "Close details").on("press", "Close"))),
       h.alert.prop("title", "Route saved").prop("message", "The route is available offline.")
         .prop("isPresented", m.open === "Notice").on("dismissed", "Dismissed").children(
-          h.button.prop("title", "Show notice").on("press", "Notice"), h.button.prop("title", "Got it").on("press", "Read")),
+          h.button.prop("title", "Show notice").on("press", "Notice"),
+          h.button.prop("title", "Got it").on("press", "Read").children(h.symbolImage.prop("systemName", "checkmark"))),
       h.confirmationDialog.prop("title", "Remove route?").prop("message", "This removes the local copy.")
         .prop("isPresented", m.open === "Remove").on("dismissed", "Dismissed").children(
           h.button.prop("title", "Remove route").on("press", "Remove"),

@@ -50,7 +50,7 @@ final class GroupBoxTests: XCTestCase {
     func testPreviewAcceptsTextContentButRejectsAnEditor() throws {
         let runtime = try EffectSwiftUIRuntime(script: """
             const drawings = [];
-            for (const kind of ['groupBox', 'untitledGroupBox', 'form']) for (const child of ['text', 'textEditor', 'textField']) {
+            for (const kind of ['groupBox', 'untitledGroupBox', 'form', 'button']) for (const child of ['text', 'textEditor', 'textField']) {
                 const box = __suCreate(kind, '');
                 const parent = kind === 'form' ? __suCreate('section', 'Details') : box;
                 if (parent !== box) __suInsert(box, parent, null);
@@ -65,12 +65,13 @@ final class GroupBoxTests: XCTestCase {
         let context = try XCTUnwrap(JSContext())
         inspector.install { context.setObject($1, forKeyedSubscript: $0 as NSString) }
         inspector.appeared(runtime.root)
-        XCTAssertEqual(boxes.count, 9)
-        for (box, expected) in zip(boxes, [true, false, false, true, false, false, true, false, false]) {
+        XCTAssertEqual(boxes.count, 12)
+        for box in boxes {
             context.setObject(box, forKeyedSubscript: "drawing" as NSString)
             let result = try XCTUnwrap(context.evaluateScript("__suDevToolsPreview(drawing, 1)"))
             XCTAssertTrue(result.isBoolean)
-            XCTAssertEqual(result.toBool(), expected)
+            let content = box.kind == "form" ? box.children.first?.children.first : box.children.first
+            XCTAssertEqual(result.toBool(), content?.kind == "text")
         }
     }
     #endif

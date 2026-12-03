@@ -12,17 +12,17 @@ function roleProps(h: Elements["Tags"]) {
   h.button.prop("title", "Delete").prop("role", "destructive").on("press", () => undefined)
   h.button.prop("role", "cancel")
   h.button.prop("role", undefined)
-  // @ts-expect-error close and confirm need macOS 26 / iOS 26, after the package targets.
   h.button.prop("role", "close")
-  // @ts-expect-error confirm needs macOS 26 / iOS 26.
-  h.button.prop("role", "confirm")
+  h.button.prop("role", "confirm").prop("controlSize", "extraLarge").prop("buttonBorderShape", "capsule").prop("buttonRepeatBehavior", "disabled")
+  // @ts-expect-error The SDK has no medium control size.
+  h.button.prop("controlSize", "medium")
   // @ts-expect-error A checkbox (Toggle) has no ButtonRole.
   h.checkbox.prop("role", "cancel")
 }
 void roleProps
-// The public type stays exactly the two roles the package targets support.
+// Runtime availability is checked by Swift before accepting newer roles.
 type Same<A, B> = [A] extends [B] ? [B] extends [A] ? true : false : false
-const exactRoles: Same<ButtonRole, "cancel" | "destructive"> = true
+const exactRoles: Same<ButtonRole, "cancel" | "close" | "confirm" | "destructive"> = true
 void exactRoles
 
 test("button role forwards cancel and destructive, clears to the no-role sentinel and rejects other values", () => {
@@ -33,11 +33,11 @@ test("button role forwards cancel and destructive, clears to the no-role sentine
     __suInsert() {}, __suRemove() {}, __suListen() {}
   })
   const button = host.createElement("button")
-  for (const value of ["destructive", "cancel", undefined]) host.setProp(button, "role", value)
-  expect(writes.splice(0)).toEqual([["role", "destructive"], ["role", "cancel"], ["role", ""]])
-  for (const invalid of ["close", "confirm", "Cancel", "", null, 1, {}]) {
+  for (const value of ["destructive", "cancel", "confirm", "close", undefined]) host.setProp(button, "role", value)
+  expect(writes.splice(0)).toEqual([["role", "destructive"], ["role", "cancel"], ["role", "confirm"], ["role", "close"], ["role", ""]])
+  for (const invalid of ["Cancel", "", null, 1, {}]) {
     expect(() => host.setProp(button, "role", invalid)).toThrow(
-      new TypeError("SwiftUI: button 'role' must be undefined, \"cancel\" or \"destructive\""))
+      new TypeError("SwiftUI: button 'role' must be undefined, \"cancel\", \"close\", \"confirm\" or \"destructive\""))
   }
   for (const kind of ["checkbox", "slider", "label", "symbolLabel", "list"]) {
     expect(() => host.setProp(host.createElement(kind), "role", "cancel")).toThrow("unsupported property")
@@ -75,11 +75,12 @@ test("press dispatches once per press with any role, and history redraws the com
   }
   // The role changes after each press; step 3 returns to no role.
   const roles = [undefined, "destructive", "cancel", undefined] as const
+  const styles = [undefined, "glassProminent", "glass", undefined] as const
   let updates = 0
   const Confirm = component({ name: "Confirm", model: Schema.Number, message: Schema.Literal("Press") }).make({
     init: () => 0,
     update: ({ model }) => (updates++, model + 1),
-    view: (h, step) => h.stack.children(h.button.prop("title", `Step ${step}`).prop("role", roles[step]).on("press", "Press"))
+    view: (h, step) => h.stack.children(h.button.prop("title", `Step ${step}`).prop("role", roles[step]).prop("buttonStyle", styles[step]).on("press", "Press"))
   })
   const scope = Scope.makeUnsafe()
   const recording = { enabled: true, record() {} }
@@ -98,22 +99,23 @@ test("press dispatches once per press with any role, and history redraws the com
   }
   try {
     // An undefined role is the empty wire, which the native side reads as Apple's nil role.
-    expect(nodes.get(live)!.props).toEqual({ role: "" })
+    expect(nodes.get(live)!.props).toEqual({ role: "", buttonStyle: "" })
     history.capture(root, 0)
     for (const [step, role] of roles.entries()) {
       if (step === 0) continue
       presses.get(live)!()
       await settle(`Step ${step}`)
       expect([step, updates, nodes.get(live)!.props.role]).toEqual([step, step, role ?? ""])
+      expect(nodes.get(live)!.props.buttonStyle).toBe(styles[step] ?? "")
       history.capture(root, step)
     }
     expect([...nodes.values()].filter(fake => fake.kind === "button").length).toBe(1)
     const before = { listeners: presses.size, updates, live: structuredClone(nodes.get(live)) }
 
     history.show(1)
-    expect(drawn()).toEqual({ kind: "button", text: "Step 1", role: "destructive" })
+    expect(drawn()).toEqual({ kind: "button", text: "Step 1", role: "destructive", buttonStyle: "glassProminent" })
     history.show(2)
-    expect(drawn()).toEqual({ kind: "button", text: "Step 2", role: "cancel" })
+    expect(drawn()).toEqual({ kind: "button", text: "Step 2", role: "cancel", buttonStyle: "glass" })
     // A no-role drawing writes no role, like a fresh default button.
     history.show(0)
     expect(drawn()).toEqual({ kind: "button", text: "Step 0" })

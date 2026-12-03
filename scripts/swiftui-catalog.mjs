@@ -525,10 +525,59 @@ function workQueue(result, doccDir, batchCount) {
   }
 }
 
+// A lexical inventory, not a conformance check. View includes non-modifier
+// members and constrained extensions: keep them until reviewed, not as support.
+function buttonScope(top, member) {
+  if (top === "button") return "button"
+  if (top === "buttonrole") return "role"
+  if (top === "view" && member) return "inheritedView"
+  if ((top.endsWith("buttonstyle") && !top.endsWith("menubuttonstyle")) ||
+      ["buttonstyleconfiguration", "primitivebuttonstyleconfiguration"].includes(top)) return "styles"
+  if (["controlsize", "buttonbordershape", "buttonsizing", "buttonrepeatbehavior"].includes(top)) return "controlOptions"
+  return null
+}
+
+function buttonInventory(result, sdk) {
+  const groups = Object.fromEntries(["button", "role", "styles", "controlOptions", "inheritedView"].map(name =>
+    [name, { pages: [], sdkWithoutCandidatePage: [] }]))
+  const owners = pageOwners(result.rows)
+  const candidates = new Set()
+  for (const row of result.rows) {
+    const [, docs, module, top, member] = row.path.split("/")
+    if (docs !== "documentation" || module !== "swiftui" || !top) continue
+    const scope = buttonScope(top, member)
+    if (!scope) continue
+    for (const c of row.candidates) candidates.add(c.usr)
+    const { reasons } = settle(row, owners)
+    groups[scope].pages.push({ path: row.path, type: row.type, flags: row.flags, match: row.match,
+      candidates: row.candidates, docc: row.docc, uncertain: reasons, pathEvidence: row.effect })
+  }
+  // SDK exports can contain members that aren't in Apple's navigation index.
+  // Preserve these USRs/platforms too; do not fabricate an Apple URL for them.
+  for (const entries of indexSymbols(sdk, []).values()) for (const { usr, path, kind, platforms } of entries.values()) {
+    if (moduleName(usr) !== "swiftui" || candidates.has(usr)) continue
+    const [top, member] = path.toLowerCase().split(".")
+    const scope = buttonScope(top, member)
+    if (scope) groups[scope].sdkWithoutCandidatePage.push({ usr, path, kind, platforms: [...platforms].sort() })
+  }
+  const counts = {}
+  for (const [name, group] of Object.entries(groups)) {
+    group.sdkWithoutCandidatePage.sort((a, b) => compare(a.usr, b.usr))
+    const listedUsrs = new Set(group.pages.flatMap(({ docc }) => [...(docc.symbols ?? []), ...(docc.declarations ?? [])]
+      .filter(d => d.listed && !d.usr.endsWith(overloadGroup)).map(d => d.usr)))
+    counts[name] = { pages: group.pages.length, resolvedDeclarations: listedUsrs.size,
+      uncertainPages: group.pages.filter(p => p.uncertain.length).length,
+      citedPages: group.pages.filter(p => p.pathEvidence.status !== "unassessed").length,
+      sdkWithoutCandidatePage: group.sdkWithoutCandidatePage.length }
+  }
+  return { schema: "effect-swiftui/button-inventory@1", counts, groups }
+}
+
 const usage = `Usage:
   node scripts/swiftui-catalog.mjs <apple-index.json> <coverage.json> <coverage_overlays.json> <effect-evidence.json> [docc-dir]
   node scripts/swiftui-catalog.mjs audit <apple-index.json> <coverage.json> <coverage_overlays.json> <docc-dir> [--expect <audit.json>] [--family <path-prefix>]
   node scripts/swiftui-catalog.mjs queue <apple-index.json> <coverage.json> <coverage_overlays.json> <effect-evidence.json> <docc-dir> [--batches <n>] [--expect <queue.json>]
+  node scripts/swiftui-catalog.mjs button <apple-index.json> <coverage.json> <coverage_overlays.json> <effect-evidence.json> <docc-dir> [--expect <button-inventory.json>]
   node scripts/swiftui-catalog.mjs fetch-docc <docc-dir> --limit <1-${maxFetch}> [--members] [--base-url <url>] (<path>... | --catalog <catalog.json> --match <match>...)`
 
 try {
@@ -572,6 +621,21 @@ try {
     const pinned = provenance({ apple, coverage, overlays })
     if (values.expect) checkProvenance(pinned, values.expect)
     console.log(JSON.stringify({ schema: output.schema, provenance: pinned, ...output }))
+  } else if (process.argv[2] === "button") {
+    const { values, positionals } = parseArgs({ args: process.argv.slice(3), allowPositionals: true,
+      options: { expect: { type: "string" } } })
+    if (positionals.length !== 5) throw new Error(usage)
+    const [apple, coverage, overlays, evidence, doccDir] = positionals
+    if (!existsSync(doccDir)) throw new Error(`DocC directory does not exist: ${doccDir}`)
+    const [index, base, extra, citations] = [apple, coverage, overlays, evidence].map(path => JSON.parse(readFileSync(path, "utf8")))
+    const inventory = buttonInventory(catalog(index, base, extra, citations, doccDir), [...base, ...extra])
+    const pinned = provenance({ apple, coverage, overlays, evidence })
+    const inventorySha256 = sha256(JSON.stringify(inventory))
+    if (values.expect) {
+      checkProvenance(pinned, values.expect)
+      if (JSON.parse(readFileSync(values.expect, "utf8")).inventorySha256 !== inventorySha256) throw new Error("Button inventory changed")
+    }
+    console.log(JSON.stringify({ ...inventory, provenance: pinned, inventorySha256 }))
   } else if (process.argv[2] === "queue") {
     // Offline: reads only the given files and the DocC cache.
     const { values, positionals } = parseArgs({

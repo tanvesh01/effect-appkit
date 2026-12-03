@@ -601,6 +601,45 @@ test("DisclosureGroup keeps the child's model when closed and paints only the co
   } finally { await Effect.runPromise(Scope.close(scope, Exit.void)) }
 })
 
+test("a button retains its press handler across label changes and redraws its committed children", async () => {
+  const { bridge, nodes, listened, control } = fakeBridge()
+  const App = component({ name: "Action", model: Schema.Number, message: Schema.Literal("ClickedAction") }).make({
+    init: () => 0, update: ({ model }) => model + 1,
+    view: (h, n) => h.button.prop("title", `Fallback ${n}`).on("press", "ClickedAction").children(
+      n % 2 === 0 && h.row.children(h.symbolImage.prop("systemName", "star"), `Star ${n}`))
+  })
+  const scope = Scope.makeUnsafe()
+  try {
+    const mounted = await Effect.runPromise(mount(bridge, App, {}).pipe(
+      Effect.provideService(MessageLog.MessageLog, { enabled: true, record() {} }), Scope.provide(scope)))
+    const root = liveRoot(mounted)!, history = visualHistory(bridge)
+    const parent = nodes.get(bridge.__suRoot)!, button = parent.children[0]!, live = nodes.get(button)!
+    for (const n of [0, 1, 2]) {
+      if (n) control.press!()
+      for (let i = 0; i < 50 && live.text !== `Fallback ${n}`; i++) await Bun.sleep(1)
+      expect(parent.children[0]).toBe(button)
+      expect(live.text).toBe(`Fallback ${n}`)
+      expect(live.children).toHaveLength(n % 2 === 0 ? 1 : 0)
+      history.capture(root, n)
+    }
+    const count = listened.length
+    for (const n of [1, 0]) {
+      expect(history.show(n).skipped).toEqual([])
+      const copy = nodes.get(nodes.get(control.preview!)!.children[0]!)!
+      expect([copy.kind, copy.text]).toEqual(["button", `Fallback ${n}`])
+      if (n === 1) expect(copy.children).toEqual([])
+      else {
+        const row = nodes.get(copy.children[0]!)!
+        expect(row.kind).toBe("row")
+        expect(row.children.map(child => { const c = nodes.get(child)!; return [c.kind, c.props.systemName || c.text] }))
+          .toEqual([["symbolImage", "star"], ["text", "Star 0"]])
+      }
+    }
+    expect(listened).toHaveLength(count)
+    expect(live.text).toBe("Fallback 2")
+  } finally { await Effect.runPromise(Scope.close(scope, Exit.void)) }
+})
+
 test.each(["groupBox", "untitledGroupBox"] as const)("%s keeps its children and replays the original label form", async kind => {
   const { nodes, bridge, listened, control } = fakeBridge()
   if (kind === "untitledGroupBox") {
