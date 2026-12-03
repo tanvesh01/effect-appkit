@@ -32,6 +32,19 @@ h.textEditor.prop("value", model.draft)
   .on("submit", text => Message.Submitted({ text }))
 ```
 
+<Tabs sync ariaLabel="Multiline editor by platform">
+  <Tab title="iOS">
+    <Frame caption="iOS · Empty, typed, then cleared">
+      <img width="393" src="/images/editor-placeholder-ios.webp" alt="The iOS editor shows Write a message…, then Hello, then the prompt again." />
+    </Frame>
+  </Tab>
+  <Tab title="macOS">
+    <Frame caption="macOS · Empty, typed, then cleared">
+      <img width="360" src="/images/editor-placeholder-macos.webp" alt="The macOS editor shows Write a message…, then Hello, then the prompt again." />
+    </Frame>
+  </Tab>
+</Tabs>
+
 Use `h.checkbox` for a boolean choice, `h.slider` for a numeric value, or `h.stepper` for integer steps. Each sends `change`; the model decides what to commit. See [focus and shortcuts](../interface/keyboard.mdx) for keyboard input.
 
 ## Fit a toggle beside a stepped slider
