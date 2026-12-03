@@ -1,6 +1,6 @@
 {
   "name": "effect-swiftui",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Render Effect UI components with SwiftUI on macOS and iOS.",
   "repository": { "type": "git", "url": "git+https://github.com/tanvesh01/effect-swiftui.git" },
   "license": "MIT",
@@ -15,8 +15,8 @@
     "./runtime": "./src/runtime.js",
     "./scripts/bundle-hot.ts": "./scripts/bundle-hot.ts"
   },
-  "bin": { "effect-swiftui-bundle-hot": "./scripts/bundle-hot.ts" },
-  "files": ["src/swiftui.ts", "src/http.ts", "src/window.ts", "src/drawing.ts", "src/insets.ts", "src/runtime.js", "src/style.ts", "src/style-wire.ts", "src/chrome-wire.ts", "schema/style.schema.json", "schema/button-controls.json", "schema/presentation-controls.json", "schema/symbol-label-controls.json", "src/devtools.ts", "src/native-inspection.ts", "scripts/bundle-hot.ts", "scripts/hot-runtime.ts", "schema/input-controls.json", "schema/layout-controls.json"],
+  "bin": { "effect-swiftui-bundle-hot": "./scripts/bundle-hot.ts", "effect-swiftui-init": "./scripts/init.ts" },
+  "files": ["src/swiftui.ts", "src/http.ts", "src/window.ts", "src/drawing.ts", "src/insets.ts", "src/runtime.js", "src/style.ts", "src/style-wire.ts", "src/chrome-wire.ts", "schema/style.schema.json", "schema/button-controls.json", "schema/presentation-controls.json", "schema/symbol-label-controls.json", "src/devtools.ts", "src/native-inspection.ts", "scripts/bundle-hot.ts", "scripts/hot-runtime.ts", "scripts/init.ts", "scripts/starter", "schema/input-controls.json", "schema/layout-controls.json"],
   "scripts": {
     "check": "tsc --noEmit",
     "catalog:refresh": "sh scripts/refresh-swiftui-catalog.sh",
