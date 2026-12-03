@@ -1,0 +1,44 @@
+{
+  "formStyle": {
+    "form": {
+      "automatic": "ios+macos",
+      "columns": "ios+macos",
+      "grouped": "ios+macos"
+    }
+  },
+  "presentationDetents": {
+    "sheet": {
+      "large": "ios+macos",
+      "medium": "ios+macos"
+    }
+  },
+  "attachmentAnchor": {
+    "popover": {
+      "bottom": "ios+macos",
+      "bottomLeading": "ios+macos",
+      "bottomTrailing": "ios+macos",
+      "bounds": "ios+macos",
+      "center": "ios+macos",
+      "leading": "ios+macos",
+      "top": "ios+macos",
+      "topLeading": "ios+macos",
+      "topTrailing": "ios+macos",
+      "trailing": "ios+macos"
+    }
+  },
+  "arrowEdge": {
+    "popover": {
+      "bottom": "ios+macos",
+      "leading": "ios+macos",
+      "top": "ios+macos",
+      "trailing": "ios+macos"
+    }
+  },
+  "titleVisibility": {
+    "confirmationDialog": {
+      "automatic": "ios+macos",
+      "hidden": "ios+macos",
+      "visible": "ios+macos"
+    }
+  }
+}

@@ -312,7 +312,7 @@ test("tab switches retain keyed routes and drafts; removing a tab releases only 
       h.textField.key("draft").prop("value", draft).on("change", text => text),
       ...(draft ? [h.label.key("detail").prop("value", draft)] : []))
   })
-  const tabs = [{ id: "a", title: "First" }, { id: "b", title: "Second" }]
+  const tabs = [{ id: "a", title: "First" }, { id: "b", title: "Second", systemImage: "map" }]
   const App = component({ name: "Tabs", model: Schema.Struct({ selection: Schema.String, removed: Schema.Boolean }), message: Schema.String }).make({
     init: () => ({ selection: "a", removed: false }),
     update: ({ model }, msg) => msg === "ClosedSecond" ? { selection: "a", removed: true } : { ...model, selection: msg },
@@ -524,13 +524,15 @@ test("sheet content and presentation follow the Effect model; only a native dism
     init: () => ({ open: false, closes: 0 }),
     update: ({ model }, msg) => msg === "ClickedToggle" ? { ...model, open: !model.open } : { open: false, closes: model.closes + 1 },
     view: (h, m) => h.zStack.children(h.button.on("press", "ClickedToggle"),
-      h.sheet.prop("isPresented", m.open).on("dismissed", "DismissedEditor").children(`Dismissed ${m.closes}`))
+      h.sheet.prop("isPresented", m.open).prop("presentationDetents", m.open ? ["medium", "large"] : undefined)
+        .on("dismissed", "DismissedEditor").children(`Dismissed ${m.closes}`))
   })
   const scope = Scope.makeUnsafe()
   try {
     await Effect.runPromise(mount(bridge, App, {}).pipe(Scope.provide(scope)))
     const sheet = [...nodes.values()].find(entry => entry.kind === "sheet")!, child = sheet.children[0]!
     const check = (open: boolean, count: number) => {
+      expect(sheet.props.presentationDetents).toBe(open ? '["large","medium"]' : "")
       expect([sheet.props.isPresented, sheet.children[0] === child, nodes.get(child)!.text])
         .toEqual([String(open), true, `Dismissed ${count}`])
     }

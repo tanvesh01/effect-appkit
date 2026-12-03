@@ -133,7 +133,7 @@
   },
   "/documentation/swiftui/form": {
     "status": "partial",
-    "binding": "h.form accepts Effect-owned children, including titled sections with or without a footer. It does not expose a form style selector.",
+    "binding": "h.form accepts Effect-owned children, including titled sections with or without a footer. formStyle selects a stock style; omission inherits the environment.",
     "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
     "test": "Tests/compatibility/list.test.ts"
   },
@@ -142,6 +142,36 @@
     "binding": "h.form uses Form(content:) with the renderer’s child views. SwiftUI chooses the layout from the environment.",
     "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
     "test": "Tests/EffectSwiftUITests/FormTests.swift"
+  },
+  "/documentation/swiftui/view/formstyle(_:)": {
+    "status": "partial",
+    "binding": "h.form selects automatic, columns or grouped. Native tests compare columns layout with stock SwiftUI, then clear the prop and compare the inherited layout. No custom Swift style body.",
+    "source": "Sources/EffectSwiftUI/PresentationControls.swift",
+    "test": "Tests/EffectSwiftUITests/PresentationControlsTests.swift"
+  },
+  "/documentation/swiftui/view/tabitem(_:)": {
+    "status": "partial",
+    "binding": "Tab descriptors optionally name an SF Symbol. The tab item supplies verbatim text or a native Label; page identity and selection remain keyed by tab ID, not the icon.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/EffectSwiftUITests/TabViewTests.swift"
+  },
+  "/documentation/swiftui/view/presentationdetents(_:)": {
+    "status": "partial",
+    "binding": "h.sheet applies a nonempty set of stock medium and large detents to the presented content. Tests check the set and reset, not a selected detent, exact pixel height or custom detents.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/EffectSwiftUITests/PresentationControlsTests.swift"
+  },
+  "/documentation/swiftui/view/popover(ispresented:attachmentanchor:arrowedge:content:)": {
+    "status": "partial",
+    "binding": "h.popover attaches to the first child's bounds or a named point and requests an arrow edge. The macOS test measures the presented window; placement and compact adaptation remain native decisions.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/EffectSwiftUITests/PresentationControlsTests.swift"
+  },
+  "/documentation/swiftui/view/confirmationdialog(_:ispresented:titlevisibility:actions:message:)": {
+    "status": "partial",
+    "binding": "h.confirmationDialog passes stock Visibility to its string-title overload. Omitted or cleared visibility remains visible. The test checks the native argument, not platform-specific title display.",
+    "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
+    "test": "Tests/EffectSwiftUITests/PresentationControlsTests.swift"
   },
   "/documentation/swiftui/disclosuregroup": {
     "status": "partial",
