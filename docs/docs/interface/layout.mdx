@@ -26,3 +26,16 @@ The [iPhone checklist](../notebook/iphone.mdx) uses this arrangement. For shared
 For a stack or row sized against its SwiftUI container, use `.prop("relativeFrame", { axis: "horizontal", fraction: 0.5, min: 160, max: 320 })`. This takes half the available container width, clamped to 160–320 points. The fraction ranges from 0 to 1; the bounds must be finite, nonnegative, and ordered.
 
 Import `MaterialCapsule` from `effect-swiftui/insets` to put regular system material behind one child: `MaterialCapsule({}).children(badge)`. It does not reserve space like `SafeAreaInset`.
+
+On macOS, wrap one pane in `SidebarMaterial` from `effect-swiftui/insets` to give it the native sidebar material, blended with what is behind the window. Only that pane changes, and the material fills the pane's whole frame, under the title bar when the pane reaches the top of the window. With Reduce Transparency on, the pane gets the opaque window background color instead. iOS has no behind-window material, so there the node fails as unregistered.
+
+```ts
+h.row.prop("style", { spacing: 0 }).children(
+  SidebarMaterial({}).children(
+    h.stack.prop("style", { width: 212, maxHeight: "fill" }).children(
+      h.label.prop("value", "Conversations"),
+    ),
+  ),
+  h.stack.prop("style", { maxWidth: "fill", maxHeight: "fill" }).children(h.label.prop("value", "Chat")),
+);
+```
