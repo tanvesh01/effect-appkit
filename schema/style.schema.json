@@ -24,7 +24,19 @@
     "italic": { "boolean": true },
     "monospaced": { "boolean": true },
     "textCase": { "swift": "Text.Case", "cases": { "uppercase": true, "lowercase": true } },
-    "fontWeight": { "swift": "Font.Weight", "cases": { "ultraLight": true, "thin": true, "light": true, "regular": true, "medium": true, "semibold": true, "bold": true, "heavy": true, "black": true } }
+    "fontWeight": { "swift": "Font.Weight", "cases": { "ultraLight": true, "thin": true, "light": true, "regular": true, "medium": true, "semibold": true, "bold": true, "heavy": true, "black": true } },
+    "fontDesign": { "swift": "Font.Design", "cases": { "default": true, "monospaced": true, "rounded": true, "serif": true } },
+    "fontWidth": { "swift": "Font.Width", "cases": { "standard": true, "compressed": true, "condensed": true, "expanded": true } },
+    "kerning": { "number": {} },
+    "tracking": { "number": {} },
+    "baselineOffset": { "number": {} },
+    "underline": { "boolean": true },
+    "strikethrough": { "boolean": true },
+    "textScale": { "swift": "Text.Scale", "cases": { "default": true, "secondary": true } }
+  },
+  "x-shape-stroke": {
+    "lineCap": { "butt": true, "round": true, "square": true },
+    "lineJoin": { "miter": true, "round": true, "bevel": true }
   },
   "x-node-props": {
     "scrollTo": { "scroll": true },

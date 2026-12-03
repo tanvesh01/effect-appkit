@@ -2,7 +2,7 @@
 import SwiftUI
 
 struct LabelModifiers: Equatable {
-    enum Key: String { case truncationMode, multilineTextAlignment, lineSpacing, minimumScaleFactor, allowsTightening, bold, italic, monospaced, textCase, fontWeight }
+    enum Key: String { case truncationMode, multilineTextAlignment, lineSpacing, minimumScaleFactor, allowsTightening, bold, italic, monospaced, textCase, fontWeight, fontDesign, fontWidth, kerning, tracking, baselineOffset, underline, strikethrough, textScale }
     private(set) var truncationMode: Text.TruncationMode?
     private(set) var multilineTextAlignment: TextAlignment?
     private(set) var lineSpacing: CGFloat?
@@ -13,6 +13,14 @@ struct LabelModifiers: Equatable {
     private(set) var monospaced: Bool?
     private(set) var textCase: Text.Case?
     private(set) var fontWeight: Font.Weight?
+    private(set) var fontDesign: Font.Design?
+    private(set) var fontWidth: Font.Width?
+    private(set) var kerning: CGFloat?
+    private(set) var tracking: CGFloat?
+    private(set) var baselineOffset: CGFloat?
+    private(set) var underline: Bool?
+    private(set) var strikethrough: Bool?
+    private(set) var textScale: Text.Scale?
 
     mutating func set(_ key: Key, wire: String) -> Bool {
         switch key {
@@ -77,28 +85,77 @@ struct LabelModifiers: Equatable {
             case "black": fontWeight = .black
             default: return false
             }
+        case .fontDesign:
+            switch wire {
+            case "": fontDesign = nil
+            case "default": fontDesign = .default
+            case "monospaced": fontDesign = .monospaced
+            case "rounded": fontDesign = .rounded
+            case "serif": fontDesign = .serif
+            default: return false
+            }
+        case .fontWidth:
+            switch wire {
+            case "": fontWidth = nil
+            case "standard": fontWidth = .standard
+            case "compressed": fontWidth = .compressed
+            case "condensed": fontWidth = .condensed
+            case "expanded": fontWidth = .expanded
+            default: return false
+            }
+        case .kerning:
+            let parsed = Double(wire).map { CGFloat($0) }
+            guard wire.isEmpty || parsed.map({ $0.isFinite }) == true else { return false }
+            kerning = parsed
+        case .tracking:
+            let parsed = Double(wire).map { CGFloat($0) }
+            guard wire.isEmpty || parsed.map({ $0.isFinite }) == true else { return false }
+            tracking = parsed
+        case .baselineOffset:
+            let parsed = Double(wire).map { CGFloat($0) }
+            guard wire.isEmpty || parsed.map({ $0.isFinite }) == true else { return false }
+            baselineOffset = parsed
+        case .underline:
+            let parsed = Bool(wire)
+            guard wire.isEmpty || parsed != nil else { return false }
+            underline = parsed
+        case .strikethrough:
+            let parsed = Bool(wire)
+            guard wire.isEmpty || parsed != nil else { return false }
+            strikethrough = parsed
+        case .textScale:
+            switch wire {
+            case "": textScale = nil
+            case "default": textScale = .default
+            case "secondary": textScale = .secondary
+            default: return false
+            }
         }
         return true
     }
 
     @MainActor func apply(to view: some View) -> some View {
-        view
-            .applying(truncationMode) { $0.truncationMode($1) }
-            .applying(multilineTextAlignment) { $0.multilineTextAlignment($1) }
-            .applying(lineSpacing) { $0.lineSpacing($1) }
-            .applying(minimumScaleFactor) { $0.minimumScaleFactor($1) }
-            .applying(allowsTightening) { $0.allowsTightening($1) }
-            .applying(bold) { $0.bold($1) }
-            .applying(italic) { $0.italic($1) }
-            .applying(monospaced) { $0.monospaced($1) }
-            .applying(textCase) { $0.textCase($1) }
-            .applying(fontWeight) { $0.fontWeight($1) }
-    }
-}
-
-private extension View {
-    @ViewBuilder func applying<T, Modified: View>(_ value: T?, _ modify: (Self, T) -> Modified) -> some View {
-        if let value { modify(self, value) } else { self }
+        // Only the label is erased, not its owning control. Avoid a conditional view type for each combination.
+        var result = AnyView(view)
+        if let truncationMode { result = AnyView(result.truncationMode(truncationMode)) }
+        if let multilineTextAlignment { result = AnyView(result.multilineTextAlignment(multilineTextAlignment)) }
+        if let lineSpacing { result = AnyView(result.lineSpacing(lineSpacing)) }
+        if let minimumScaleFactor { result = AnyView(result.minimumScaleFactor(minimumScaleFactor)) }
+        if let allowsTightening { result = AnyView(result.allowsTightening(allowsTightening)) }
+        if let bold { result = AnyView(result.bold(bold)) }
+        if let italic { result = AnyView(result.italic(italic)) }
+        if let monospaced { result = AnyView(result.monospaced(monospaced)) }
+        if let textCase { result = AnyView(result.textCase(textCase)) }
+        if let fontWeight { result = AnyView(result.fontWeight(fontWeight)) }
+        if let fontDesign { result = AnyView(result.fontDesign(fontDesign)) }
+        if let fontWidth { result = AnyView(result.fontWidth(fontWidth)) }
+        if let kerning { result = AnyView(result.kerning(kerning)) }
+        if let tracking { result = AnyView(result.tracking(tracking)) }
+        if let baselineOffset { result = AnyView(result.baselineOffset(baselineOffset)) }
+        if let underline { result = AnyView(result.underline(underline)) }
+        if let strikethrough { result = AnyView(result.strikethrough(strikethrough)) }
+        if let textScale { result = AnyView(result.textScale(textScale)) }
+        return result
     }
 }
 

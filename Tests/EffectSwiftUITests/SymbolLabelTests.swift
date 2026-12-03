@@ -4,6 +4,27 @@ import XCTest
 
 @MainActor
 final class SymbolLabelTests: XCTestCase {
+    func testStockStylesOverrideThenRestoreInheritedTitleOnly() throws {
+        let runtime = try EffectSwiftUIRuntime(script: """
+            const n = __suCreate('symbolLabel', 'Inbox'); __suSet(n, 'systemImage', 'tray'); __suInsert(__suRoot, n, null);
+            const next = __suCreate('button', 'Next'); __suInsert(__suRoot, next, null);
+            const styles = ['iconOnly','titleAndIcon','automatic','titleOnly',''];
+            __suListen(next, () => __suSet(n, 'labelStyle', styles.shift()));
+            """)
+        defer { runtime.close() }
+        func pixels(_ view: some View) throws -> Data {
+            let content = view.labelStyle(.titleOnly).frame(width: 150, height: 50).background(.white)
+            return try XCTUnwrap(ImageRenderer(content: content).cgImage?.dataProvider?.data) as Data
+        }
+        let stock = Label("Inbox", systemImage: "tray")
+        let icon = try pixels(stock.labelStyle(.iconOnly)), both = try pixels(stock.labelStyle(.titleAndIcon)), title = try pixels(stock)
+        XCTAssertEqual(Set([icon, both, title]).count, 3)
+        for expected in [icon, both, try pixels(stock.labelStyle(.automatic)), title, title] {
+            runtime.root.children[1].press()
+            XCTAssertEqual(try pixels(NodeView(node: runtime.root.children[0])), expected)
+        }
+    }
+
     func testBridgeRejectsInvalidSymbolLabelWrites() throws {
         let cases = [
             ("value", "Inbox"), ("checked", "true"), ("focused", "true"), ("style", #"{"tint":"accent"}"#)

@@ -16,6 +16,7 @@ enum LabelLineLimit: Equatable {
 struct TabDescriptor: Decodable, Equatable {
     let id: String
     let title: String
+    let systemImage: String?
 }
 
 struct ScrollRequest: Decodable, Equatable {
@@ -88,8 +89,10 @@ final class NativeNode: NSObject, EffectSwiftUINodeExport {
     fileprivate(set) var variableValue: Double?
     // Stock shapes: nil fills with the inherited foreground style. Only roundedRectangle writes a radius.
     fileprivate(set) var shapeFill: Color?
-    // Shape.stroke(_:lineWidth:), centered on the path. nil draws no stroke.
-    fileprivate(set) var shapeStroke: (color: Color, lineWidth: CGFloat)?
+    // Shape.stroke(_:style:), centered on the path. nil draws no stroke.
+    fileprivate(set) var shapeStroke: (color: Color, style: StrokeStyle)?
+    // InsettableShape.strokeBorder(_:style:antialiased:), wholly inside the shape. nil draws no border.
+    fileprivate(set) var shapeStrokeBorder: (color: Color, style: StrokeStyle)?
     fileprivate(set) var cornerRadius = 0.0
     // roundedRectangle: while set, RoundedRectangle(cornerSize:) is drawn and cornerRadius is kept but unused.
     fileprivate(set) var cornerSize: CGSize?
@@ -103,6 +106,8 @@ final class NativeNode: NSObject, EffectSwiftUINodeExport {
     fileprivate(set) var controlLabel = ""
     fileprivate(set) var fieldAccessibilityLabel = ""
     fileprivate(set) var buttonControls = ButtonControls()
+    fileprivate(set) var presentationControls = PresentationControls()
+    fileprivate(set) var symbolLabelControls = SymbolLabelControls()
     fileprivate(set) var inputControls = InputControls()
     fileprivate(set) var submitLabel: SubmitLabelNodeValue = .return
     fileprivate(set) var accessibilityIdentifier = ""
@@ -519,7 +524,7 @@ final class EffectSwiftUIRuntime {
             if node.navigationPath != path { node.navigationPath = path }
         case ("tabView", "tabs"):
             guard let tabs = try? JSONDecoder().decode([TabDescriptor].self, from: Data(value.utf8)),
-                  tabs.allSatisfy({ isPageID($0.id) }), Set(tabs.map(\.id)).count == tabs.count else {
+                  tabs.allSatisfy({ isPageID($0.id) && $0.systemImage?.isEmpty != true }), Set(tabs.map(\.id)).count == tabs.count else {
                 return bridgeError("Invalid tab descriptors")
             }
             if node.tabs != tabs { node.tabs = tabs }
@@ -540,6 +545,18 @@ final class EffectSwiftUIRuntime {
                 return bridgeError("Invalid or unavailable button \(key): \(value)")
             }
             if controls != node.buttonControls { node.buttonControls = controls }
+        case (_, _) where PresentationControls.Key(rawValue: key).map { PresentationControls.accepts($0, on: node.kind) } == true:
+            var controls = node.presentationControls
+            guard let prop = PresentationControls.Key(rawValue: key), controls.set(prop, wire: value) else {
+                return bridgeError("Invalid \(node.kind) \(key): \(value)")
+            }
+            if controls != node.presentationControls { node.presentationControls = controls }
+        case ("symbolLabel", _) where SymbolLabelControls.Key(rawValue: key) != nil:
+            var controls = node.symbolLabelControls
+            guard let prop = SymbolLabelControls.Key(rawValue: key), controls.set(prop, wire: value) else {
+                return bridgeError("Invalid symbolLabel \(key): \(value)")
+            }
+            if controls != node.symbolLabelControls { node.symbolLabelControls = controls }
         case ("button", "keyboardShortcut"), ("checkbox", "keyboardShortcut"):
             do { node.shortcut = try Self.shortcut(value) }
             catch { bridgeError(error.localizedDescription) }
@@ -705,6 +722,9 @@ final class EffectSwiftUIRuntime {
         case ("rectangle", "stroke"), ("roundedRectangle", "stroke"), ("capsule", "stroke"), ("circle", "stroke"), ("ellipse", "stroke"):
             do { node.shapeStroke = value.isEmpty ? nil : try NativeStyle.stroke(value) }
             catch { rendererError("Invalid stroke on <\(node.kind)>: \(error)") }
+        case ("rectangle", "strokeBorder"), ("roundedRectangle", "strokeBorder"), ("capsule", "strokeBorder"), ("circle", "strokeBorder"), ("ellipse", "strokeBorder"):
+            do { node.shapeStrokeBorder = value.isEmpty ? nil : try NativeStyle.stroke(value) }
+            catch { rendererError("Invalid strokeBorder on <\(node.kind)>: \(error)") }
         case ("roundedRectangle", "cornerStyle"), ("capsule", "cornerStyle"):
             let style: RoundedCornerStyle?
             switch value {
