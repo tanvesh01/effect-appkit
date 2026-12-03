@@ -9,3 +9,4 @@ node scripts/style-bounds.mjs schema/style.schema.json Sources/EffectSwiftUI/Sty
 node scripts/style-controls.mjs
 node scripts/label-modifiers.mjs
 node scripts/button-controls.mjs
+node scripts/layout-controls.mjs

@@ -106,9 +106,9 @@ private extension NativeNode {
     // Never run a registered view builder or mount a second copy of a live control for history.
     var isHistoryDrawing: Bool {
         switch kind {
-        case "row", "stack", "zStack", "scroll", "list", "form", "groupBox", "untitledGroupBox", "disclosureGroup", "section", "sectionWithFooter", "button": return children.allSatisfy(\.isHistoryDrawing)
+        case "row", "stack", "zStack", "grid", "gridRow", "scroll", "list", "form", "groupBox", "untitledGroupBox", "disclosureGroup", "section", "sectionWithFooter", "button": return children.allSatisfy(\.isHistoryDrawing)
         case "checkbox", "slider", "stepper", "label", "progress", "gauge", "labeledContent", "symbolLabel", "symbolImage", "text",
-             "assetImage", "rectangle", "roundedRectangle", "capsule", "circle", "ellipse": return true
+             "assetImage", "rectangle", "roundedRectangle", "capsule", "circle", "ellipse", "spacer", "divider": return true
         default: return false
         }
     }

@@ -4,6 +4,7 @@ import type { Bridge, NativeNode } from "./swiftui.js"
 import { encodeResizable, encodeStyle } from "./style.js"
 import schema from "../schema/style.schema.json" with { type: "json" }
 import buttonControls from "../schema/button-controls.json" with { type: "json" }
+import layoutControls from "../schema/layout-controls.json" with { type: "json" }
 
 export type Outcome = { _tag: "Updated" | "Failed"; seq: number } | { _tag: "Ignored"; reason: string } | { _tag: "Unknown" }
 
@@ -38,7 +39,8 @@ export function liveRoot(root: object): LiveRoot | undefined {
 
 // disabled is the committed View.disabled(true) of that render; history draws it, not the live state.
 type Display = { style?: string; disabled?: true; labelsHidden?: true; modifiers?: Record<string, string> } & (
-  | { kind: "stack" | "row" | "zStack" | "scroll" | "list" | "form" | "untitledGroupBox"; children: Display[] }
+  | { kind: "stack" | "row" | "zStack" | "grid" | "gridRow" | "scroll" | "list" | "form" | "untitledGroupBox"; children: Display[] }
+  | { kind: "spacer" | "divider" }
   // value is the verbatim header title.
   | { kind: "section" | "groupBox"; value: string; children: Display[] }
   | { kind: "disclosureGroup"; value: string; isExpanded: boolean; children: Display[] }
@@ -149,10 +151,15 @@ export function visualHistory(bridge: Bridge & InspectionBridge) {
       const kind = rec.v.tag ?? "text", props = rec.v.props
       let display: Display
       switch (kind) {
-        case "row": case "stack": case "zStack": case "scroll": case "list": case "form": case "untitledGroupBox": {
+        case "spacer": case "divider": display = { kind }; break
+        case "row": case "stack": case "zStack": case "grid": case "gridRow": case "scroll": case "list": case "form": case "untitledGroupBox": {
           const children: Display[] = []
           for (const kid of rec.kids ?? []) displays(kid, children)
           display = { kind, children }
+          if (kind === "list" && Array.isArray(props?.rowIDs)) {
+            display.modifiers = { rowIDs: JSON.stringify(props.rowIDs), selection: String(props.selection ?? "") }
+          }
+          if (kind === "scroll" && props?.axis) display.modifiers = { axis: String(props.axis) }
           break
         }
         case "disclosureGroup": {
@@ -236,6 +243,11 @@ export function visualHistory(bridge: Bridge & InspectionBridge) {
       if (kind === display.kind && Object.hasOwn(schema["x-text-label-kinds"], kind)) {
         for (const key of Object.keys(schema["x-label-modifiers"])) {
           if (props?.[key] !== undefined) (display.modifiers ??= {})[key] = String(props[key])
+        }
+      }
+      for (const [key, kinds] of Object.entries(layoutControls)) {
+        if (kind === display.kind && Object.hasOwn(kinds, kind) && props?.[key] !== undefined) {
+          (display.modifiers ??= {})[key] = String(props[key])
         }
       }
       for (const key of ["disabled", "labelsHidden"] as const) {

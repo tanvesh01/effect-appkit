@@ -14,6 +14,7 @@ import type { StyleAlignment, StyleColor } from "./style-wire.js"
 import type { ChromeItem, ChromeMenu, ChromePicker, ChromeToolbar } from "./chrome-wire.js"
 import schema from "../schema/style.schema.json" with { type: "json" }
 import buttonControls from "../schema/button-controls.json" with { type: "json" }
+import layoutControls from "../schema/layout-controls.json" with { type: "json" }
 
 export { defineStyles, type ImageResizable } from "./style.js"
 export type { StyleColor, StyleWire } from "./style-wire.js"
@@ -64,7 +65,7 @@ interface SectionBuilder<Msg, R = never> extends View.ContainerBuilder<Msg, R, {
 }
 interface GridRowBuilder<Msg, R = never> extends View.ContainerBuilder<Msg, R, {}, NativeNode> {
   readonly "~With"?: GridRowBuilder<Msg, R | this["~Add"]>
-  prop(key: never, value: never): this
+  prop(key: "alignment", value: keyof typeof layoutControls.alignment.gridRow | undefined): this
 }
 interface FootedSectionBuilder<Msg, R = never> extends View.ContainerBuilder<Msg, R, {}, NativeNode> {
   readonly "~With"?: FootedSectionBuilder<Msg, R | this["~Add"]>
@@ -95,7 +96,7 @@ type ButtonProps = FocusProps & HintProps & { title: string; keyboardShortcut: K
 // this host's check and Swift's NodePropControls all derive from that list. SwiftUI owns what the prop does.
 // View.disabled(_:). SwiftUI combines it with every ancestor, so `false` cannot re-enable inside a disabled
 // container or host; undefined is false.
-type NodeProps = typeof schema["x-node-props"] & typeof buttonControls
+type NodeProps = typeof schema["x-node-props"] & typeof buttonControls & typeof layoutControls
 export type TableColumn<Key extends string = string> = { readonly id: Key; readonly title: string }
 export type TableRow<Key extends string = string> = { readonly id: string; readonly cells: Readonly<Record<Key, string>> }
 export type TableSort<Key extends string = string> = { readonly column: Key; readonly ascending: boolean }
@@ -106,6 +107,7 @@ type ScrollRequest = { readonly anchor: string; readonly sequence: number }
 type NodeValues = { disabled: boolean; labelsHidden: boolean; isExpanded: boolean; isPresented: boolean; title: string; message: string; lineLimit: number | null; currentValueLabel: string; boundsLabels: GaugeBoundsLabels; placeholder: string; value: string
   accessibilityLabel: string; accessibilityAction: string
   accessibilityHeading: boolean; textSelectable: boolean; fontSize: number
+  horizontalSpacing: number; verticalSpacing: number; minLength: number
   relativeFrame: RelativeFrame; scrollTo: ScrollRequest; scrollAnchor: string
   columns: readonly TableColumn[]; rows: readonly TableRow[]; sort: TableSort; selection: string }
 type LabelModifiers = typeof schema["x-label-modifiers"]
@@ -116,7 +118,7 @@ type BuiltInProps<Kind extends string, Axis extends StyleAlignment = never> = St
   { [P in keyof NodeProps as Kind extends keyof NodeProps[P] ? P : never]:
     (P extends keyof NodeValues ? NodeValues[P] : keyof NodeProps[P][Kind & keyof NodeProps[P]]) | undefined }
 // Enumerated node props: each eligible kind maps to its { value: true } set; undefined clears to the empty wire.
-const nodeProps: Record<string, Record<string, unknown>> = { ...schema["x-node-props"], ...buttonControls }
+const nodeProps: Record<string, Record<string, unknown>> = { ...schema["x-node-props"], ...buttonControls, ...layoutControls }
 function enumValues(kind: string, key: string): object | undefined {
   if (!Object.hasOwn(nodeProps, key) || !Object.hasOwn(nodeProps[key]!, kind)) return undefined
   const values = nodeProps[key]![kind]
@@ -223,8 +225,8 @@ type Tags<Msg> = {
     tabs: ReadonlyArray<{ readonly id: string; readonly title: string }> | undefined; selection: string | undefined
   }, { select: string }>
   readonly scroll: Layout<Msg, BuiltInProps<"scroll"> & { followBottom: boolean }>
-  /** List(content:) where SelectionValue == Never: each Effect child is one row. No selection, sections or data overloads. */
-  readonly list: Layout<Msg, BuiltInProps<"list">>
+  /** Without rowIDs, a plain list of rows or sections. For single selection, key each direct row by its corresponding ID. */
+  readonly list: Layout<Msg, BuiltInProps<"list"> & { rowIDs: readonly string[] | undefined }, { select: string | null }>
   /** Form(content:): SwiftUI lays out the Effect-owned children using the platform's form style. */
   readonly form: Layout<Msg, BuiltInProps<"form">>
   /** GroupBox(_:content:) with a verbatim StringProtocol title and Effect-owned children. */
@@ -477,10 +479,10 @@ export function makeHost(bridge: Bridge): Renderer.Host<NativeNode> {
         s.send?.("select", payload)
         return
       }
-      if (s.kind === "table") {
-        if (channel === "sort" && isTableSort(payload)) s.send?.("sort", payload)
+      if (s.kind === "table" || s.kind === "list") {
+        if (s.kind === "table" && channel === "sort" && isTableSort(payload)) s.send?.("sort", payload)
         else if (channel === undefined && (payload === null || isPageID(payload))) s.send?.("select", payload)
-        else throw new TypeError("SwiftUI: invalid table event")
+        else throw new TypeError(`SwiftUI: invalid ${s.kind} event`)
         return
       }
       if (isTextInput(s.kind) && channel === "submit") {
@@ -531,7 +533,12 @@ export function makeHost(bridge: Bridge): Renderer.Host<NativeNode> {
     },
     setProp(node, key, value) {
       const s = state(node), { kind } = s
-      if (kind === "gridRow") throw new Error(`SwiftUI: unsupported property '${key}' on <gridRow>`)
+      if (kind === "gridRow" && key !== "alignment") throw new Error(`SwiftUI: unsupported property '${key}' on <gridRow>`)
+      if (Object.hasOwn(layoutControls, key) && nodeProps[key]?.[kind] === "points") {
+        if (value !== undefined && !(typeof value === "number" && Number.isFinite(value) && value >= 0)) throw new TypeError(`SwiftUI: invalid '${key}' length`)
+        bridge.__suSet(node, key, value === undefined ? "" : String(value))
+        return
+      }
       if (key === "relativeFrame" && Object.hasOwn(nodeProps.relativeFrame!, kind)) {
         if (value !== undefined && !(value && typeof value === "object" && "axis" in value && (value.axis === "horizontal" || value.axis === "vertical") &&
           "fraction" in value && isNormalized(value.fraction) && "min" in value && typeof value.min === "number" && Number.isFinite(value.min) && value.min >= 0 &&
@@ -575,12 +582,12 @@ export function makeHost(bridge: Bridge): Renderer.Host<NativeNode> {
         bridge.__suSet(node, key, value ?? "")
         return
       }
-      if (kind === "navigationStack" && key === "path") {
+      if (kind === "navigationStack" && key === "path" || kind === "list" && key === "rowIDs") {
         const path = value === undefined ? [] : Array.isArray(value) ? [...value] : null
         if (!path || new Set(path).size !== path.length || !path.every(isPageID)) {
-          throw new TypeError("SwiftUI: 'path' must contain distinct nonempty NFC route IDs")
+          throw new TypeError(`SwiftUI: '${key}' must contain distinct nonempty NFC ${key === "path" ? "route" : "row"} IDs`)
         }
-        bridge.__suSet(node, key, JSON.stringify(path))
+        bridge.__suSet(node, key, key === "rowIDs" && value === undefined ? "" : JSON.stringify(path))
         return
       }
       if (kind === "tabView" && key === "tabs") {
@@ -838,6 +845,7 @@ export function makeHost(bridge: Bridge): Renderer.Host<NativeNode> {
       for (const name in handlers) {
         const supported = singleLine ? Object.hasOwn(fields.stringEvents, name) : name === event || (s.kind === "textEditor" && name === "submit") ||
           (s.kind === "table" && (name === "select" || name === "sort")) ||
+          (s.kind === "list" && name === "select") ||
           (name === "accessibilityAction" && Object.hasOwn(nodeProps[name]!, s.kind))
         if (!supported) throw new Error(`SwiftUI: unsupported '${name}' event on <${s.kind}>`)
         if (options[name]?.preventDefault) throw new Error(`SwiftUI: ${s.kind} ${name} is not cancellable`)

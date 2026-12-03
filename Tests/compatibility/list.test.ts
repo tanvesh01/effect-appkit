@@ -41,11 +41,10 @@ function listProps(h: Elements["Tags"]) {
   h.list.prop("followBottom", true)
   // @ts-expect-error A List lays out rows itself; spacing is a stack or row field.
   h.list.prop("style", { spacing: 4 })
-  // @ts-expect-error No selection binding in this slice.
-  h.list.prop("selection", "a")
+  h.list.prop("rowIDs", ["a"]).prop("selection", "a").on("select", () => undefined)
   // @ts-expect-error The list is not an accessibility element for its rows.
   h.list.prop("accessibilityHint", "Rows")
-  // @ts-expect-error The list sends no events.
+  // @ts-expect-error The list sends select, not change.
   h.list.on("change", () => undefined)
   h.list.children(h.section.key("s").prop("title", "Today").children(h.label.key("a").prop("value", "A"), "B"))
   // @ts-expect-error The header is verbatim text, not a number.
@@ -182,7 +181,7 @@ test("list accepts rows and box styles only", () => {
   host.setProp(list, "style", { padding: 2, fill: "accent" })
   host.setProp(list, "accessibilityIdentifier", "rows")
   expect(writes.splice(0)).toEqual([["style", '{"padding":2,"fill":"accent"}'], ["accessibilityIdentifier", "rows"]])
-  for (const key of ["followBottom", "selection", "accessibilityHint", "value", "title"]) {
+  for (const key of ["followBottom", "accessibilityHint", "value", "title"]) {
     expect(() => host.setProp(list, key, undefined)).toThrow("unsupported property")
   }
   for (const style of [{ spacing: 4 }, { alignment: "leading" }, { tint: "accent" }]) {

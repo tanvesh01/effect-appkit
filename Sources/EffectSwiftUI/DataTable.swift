@@ -33,11 +33,11 @@ struct NodeDataTable: View {
     @State private var pendingSort: DataTableSort?
 
     var body: some View {
-        let selected = pendingSelection ?? node.tableSelection, primarySort = pendingSort ?? node.tableSort
+        let selected = pendingSelection ?? node.rowSelection, primarySort = pendingSort ?? node.tableSort
         let selection = Binding<String?>(get: { selected }, set: { id in
             guard id != selected else { return }
             pendingSelection = .some(id)
-            node.requestTableSelection(id)
+            node.requestRowSelection(id)
         })
         let sort = Binding<[DataTableSort]>(get: { primarySort.map { [$0] } ?? [] }, set: { order in
             guard let first = order.first, first != primarySort else { return }

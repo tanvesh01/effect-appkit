@@ -44,6 +44,10 @@ For each implementation batch, select a family and a specific declaration. Resol
 
 **Gauge marked-value labels are intentionally not exposed.** In both the [current-value overload](https://developer.apple.com/documentation/swiftui/gauge/init(value:in:label:currentvaluelabel:markedvaluelabels:)) and the [endpoint overload](https://developer.apple.com/documentation/swiftui/gauge/init(value:in:label:currentvaluelabel:minimumvaluelabel:maximumvaluelabel:markedvaluelabels:)), Apple says of `markedValueLabels`: “The method ignores this parameter.” The documented `GaugeStyleConfiguration` has no property for reading these labels. Both paths have `notExposed` evidence: they remain in the inventory and the queue, are not bound, and are not implementation work. This decision is based on the documented API, not a runtime observation.
 
+## Layout values
+
+Run `bun run catalog:refresh` and then `node scripts/layout-controls.mjs --refresh` to refresh the grid, grid-row, spacer and scroll snapshot. The script checks each constructor or modifier against the pinned SDK inventories and selects named `Alignment`, `VerticalAlignment` and `ScrollIndicatorVisibility` members present on both platforms. The snapshot feeds the TypeScript builders, wire checks and history. `bun run generate:style` emits the native decoder offline; `bun run generate:reference` updates the prop tables. Cell spans use the shared style schema. Row identity and selection events need a native list implementation; they are not generated from SDK names.
+
 ## Button inventory
 
 For the six stock button control families, `node scripts/button-controls.mjs --refresh` reads the pinned SDK symbol inventories from `dist/swiftui-catalog/` and updates `schema/button-controls.json`. The TypeScript builder, wire validation and visual history consume that file. `bun run generate:style` regenerates native decoding, role mapping, and SwiftUI modifier application offline; `bun run generate:reference` updates the public prop table. Review availability on SDK upgrades: platform membership alone does not identify the minimum OS or a safe fallback.

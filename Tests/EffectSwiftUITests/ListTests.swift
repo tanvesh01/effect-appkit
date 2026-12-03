@@ -17,15 +17,54 @@ final class ListTests: XCTestCase {
         let list = try XCTUnwrap(runtime.root.children.first)
         XCTAssertEqual(list.kind, "list")
         XCTAssertEqual(list.children.map(\.text), ["Alpha", "Beta"])
-        // A list sends no events and has no list-specific properties in this slice.
-        XCTAssertThrowsError(try EffectSwiftUIRuntime(script: "__suListen(__suCreate('list', ''), () => {});"))
-        for key in ["followBottom", "selection", "accessibilityHint"] {
+        XCTAssertThrowsError(try EffectSwiftUIRuntime(script: "__suSet(__suCreate('list', ''), 'rowIDs', '[\"a\",\"a\"]');"))
+        for key in ["followBottom", "accessibilityHint"] {
             XCTAssertThrowsError(try EffectSwiftUIRuntime(script: "__suSet(__suCreate('list', ''), '\(key)', 'true');"), key)
         }
         XCTAssertThrowsError(try EffectSwiftUIRuntime(script: "__suSet(__suCreate('list', ''), 'style', '{\"spacing\":4}');"))
     }
 
     #if os(macOS)
+    func testNativeSelectionFollowsKeyedEffectRows() async throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let runtime = try EffectSwiftUIRuntime(script: String(contentsOf: root.appendingPathComponent("dist/keyed-list.js"), encoding: .utf8))
+        defer { runtime.close() }
+        let stack = try XCTUnwrap(runtime.root.children.first), list = try XCTUnwrap(stack.children.first { $0.kind == "list" })
+        let cedar = try XCTUnwrap(list.children.first), buttons = try XCTUnwrap(stack.children.last).children
+        let grid = try XCTUnwrap(stack.children.first), count = try XCTUnwrap(grid.children.last?.children.last)
+        _ = NSApplication.shared
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 360, height: 320), styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentViewController = NSHostingController(rootView: NodeView(node: stack))
+        window.setContentSize(NSSize(width: 360, height: 320))
+        window.makeKeyAndOrderFront(nil)
+        defer { window.close() }
+        func table(_ view: NSView) -> NSTableView? {
+            (view as? NSTableView) ?? view.subviews.lazy.compactMap(table).first
+        }
+        func wait(_ condition: () -> Bool, line: UInt = #line) async throws {
+            let deadline = ContinuousClock.now + .seconds(3)
+            while !condition(), ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(10)) }
+            XCTAssertTrue(condition(), line: line)
+        }
+        let host = try XCTUnwrap(window.contentView)
+        try await wait { table(host)?.numberOfRows == 3 }
+        let native = try XCTUnwrap(table(host))
+        native.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false)
+        try await wait { list.rowSelection == "Cedar" && count.text == "1" }
+        buttons[0].press()
+        try await wait { native.selectedRow == 2 && list.children.last === cedar }
+        buttons[2].press()
+        try await wait { native.numberOfRows == 2 && native.selectedRow == -1 }
+        buttons[2].press()
+        try await wait { native.numberOfRows == 3 && native.selectedRow == 2 }
+        XCTAssertEqual(count.text, "1", "Model writes must not echo selection events")
+        native.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false)
+        try await wait { count.text == "2" && native.selectedRow == 2 } // Effect rejected Birch.
+        native.deselectAll(nil)
+        try await wait { list.rowSelection == nil && count.text == "3" }
+    }
+
     func testOneNativeListDisplaysInsertedRemovedAndRenamedRows() async throws {
         let runtime = try EffectSwiftUIRuntime(script: """
             const list = __suCreate('list', ''), next = __suCreate('button', 'Next');

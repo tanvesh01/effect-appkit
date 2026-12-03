@@ -56,7 +56,10 @@ final class NativeNode: NSObject, EffectSwiftUINodeExport {
     fileprivate(set) var tabSelection = ""
     fileprivate(set) var tableRows: [DataTableRow] = []
     fileprivate(set) var tableColumns: [DataTableColumn] = []
-    fileprivate(set) var tableSelection: String?
+    // table and list: one selected row ID. A list's rows are its children, identified by listRowIDs in order.
+    fileprivate(set) var rowSelection: String?
+    fileprivate(set) var listRowIDs: [String]?
+    fileprivate(set) var layoutControls = LayoutControls()
     fileprivate(set) var tableSort: DataTableSort?
     fileprivate(set) var value = 0.0
     // stepper: Stepper(_:value:in:step:) over Int. The default range is the safe-integer range, so every value
@@ -170,10 +173,11 @@ final class NativeNode: NSObject, EffectSwiftUINodeExport {
         runtime.send(self, [checked])
     }
 
-    func requestTableSelection(_ id: String?) {
-        guard id != tableSelection else { return }
-        // Hiding a selected row through search is not a user deselection.
-        guard let visible = id ?? tableSelection, tableRows.contains(where: { $0.id == visible }) else { return }
+    func requestRowSelection(_ id: String?) {
+        guard id != rowSelection else { return }
+        // Hiding or removing a selected row is not a user deselection: only a displayed row can be selected or cleared.
+        guard let visible = id ?? rowSelection,
+              kind == "list" ? listRowIDs?.contains(visible) == true : tableRows.contains(where: { $0.id == visible }) else { return }
         runtime?.send(self, [id as Any? ?? NSNull()])
     }
 
@@ -431,7 +435,7 @@ final class EffectSwiftUIRuntime {
     }
 
     private func set(_ node: NativeNode, key: String, value: String) {
-        guard node.kind != "gridRow" else { return bridgeError("gridRow takes children, not properties") }
+        guard node.kind != "gridRow" || key == "alignment" else { return bridgeError("gridRow takes only an alignment property") }
         if key == "style" {
             guard node.registration == nil && node.kind != "root" && node.kind != "text" && !node.isPresentation && !node.isSection else {
                 return rendererError("Unsupported style on <\(node.kind)>")
@@ -502,8 +506,19 @@ final class EffectSwiftUIRuntime {
             }
             node.tableSort = sort
         case (_, "selection") where NodePropControls.selection.contains(node.kind):
-            guard value.isEmpty || isPageID(value) else { return bridgeError("Invalid table selection") }
-            node.tableSelection = value.isEmpty ? nil : value
+            guard value.isEmpty || isPageID(value) else { return bridgeError("Invalid row selection") }
+            node.rowSelection = value.isEmpty ? nil : value
+        case ("list", "rowIDs"):
+            if value.isEmpty { node.listRowIDs = nil; return }
+            guard let ids = try? JSONDecoder().decode([String].self, from: Data(value.utf8)),
+                  ids.allSatisfy(isPageID), Set(ids).count == ids.count else { return bridgeError("Invalid list row IDs") }
+            if node.listRowIDs != ids { node.listRowIDs = ids }
+        case (_, _) where LayoutControls.keys.contains(key):
+            var controls = node.layoutControls
+            guard controls.set(kind: node.kind, key: key, wire: value) else {
+                return bridgeError("Invalid or unsupported \(node.kind) \(key): \(value)")
+            }
+            if controls != node.layoutControls { node.layoutControls = controls }
         case (_, "message") where NodePropControls.message.contains(node.kind):
             if node.dialogMessage != value { node.dialogMessage = value }
         case (_, "title") where NodePropControls.title.contains(node.kind):
@@ -830,7 +845,7 @@ final class EffectSwiftUIRuntime {
         bind("__suListen", { [weak self] (node: NativeNode, callback: JSValue) in
             guard let self else { return }
             guard node.registration != nil || SingleLineFields.kinds.contains(node.kind) || node.isPresentation ||
-                  ["button", "checkbox", "disclosureGroup", "navigationStack", "tabView", "table", "slider", "stepper", "textEditor"].contains(node.kind) else {
+                  ["button", "checkbox", "disclosureGroup", "navigationStack", "tabView", "table", "list", "slider", "stepper", "textEditor"].contains(node.kind) else {
                 return bridgeError("Unsupported events on \(node.kind)")
             }
             if callback.isNull || callback.isUndefined { self.listeners.removeValue(forKey: node) }
