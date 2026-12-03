@@ -21,8 +21,7 @@ function fieldTypes(h: (Elements & { Msg: string })["Tags"]) {
   h.secureField.prop("submitLabel", "done").prop("textFieldStyle", "roundedBorder").prop("disabled", true)
   // @ts-expect-error Submit carries the full string, not a key code.
   h.textField.on("submit", (value: number) => value)
-  // @ts-expect-error The multiline editor has no placeholder.
-  h.textEditor.prop("placeholder", "Draft")
+  h.textEditor.prop("placeholder", "Draft").prop("accessibilityLabel", "Message")
 }
 void fieldTypes
 
@@ -108,5 +107,4 @@ test.each(["textField", "secureField"] as const)("%s keeps accepted edits, resto
   listeners.get(field)!("typing")
   listeners.get(field)!("typing", "submit")
   expect(events).toEqual([["submit", "typing"]])
-  expect(() => host.setProp(host.createElement("textEditor"), "placeholder", "x")).toThrow("unsupported property")
 })

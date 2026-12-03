@@ -72,6 +72,7 @@ private final class EditorTextView: PlatformTextView {
     private var appliedFocusRevision: UInt = 0
     private var lastCommitted = ""
     private var insideInput = false
+    private var prompt = ""
 
     func update(from node: NativeNode, isEnabled: Bool) {
         if self.node !== node { appliedFocusRevision = 0 }
@@ -79,7 +80,37 @@ private final class EditorTextView: PlatformTextView {
         // A representable can remain first responder while the inspector blocks SwiftUI hits.
         if isEditable != isEnabled { isEditable = isEnabled }
         reconcile(node.text)
+        if !prompt.utf8.elementsEqual(node.placeholder.utf8) {
+            prompt = node.placeholder
+            invalidatePrompt()
+        }
         applyFocus(revision: node.focusRevision)
+    }
+
+    // Paint the prompt outside text storage so selection, IME and accessibility value see only the draft.
+    override func draw(_ rect: CGRect) {
+        super.draw(rect)
+        guard contents.isEmpty, !prompt.isEmpty, let font else { return }
+        #if os(macOS)
+        let origin = textContainerOrigin
+        let padding = textContainer?.lineFragmentPadding ?? 0
+        let color = NSColor.placeholderTextColor
+        #else
+        let origin = CGPoint(x: textContainerInset.left, y: textContainerInset.top)
+        let padding = textContainer.lineFragmentPadding
+        let color = UIColor.placeholderText
+        #endif
+        let x = origin.x + padding
+        let area = CGRect(x: x, y: origin.y, width: max(0, bounds.width - 2 * x), height: bounds.height)
+        (prompt as NSString).draw(in: area, withAttributes: [.font: font, .foregroundColor: color])
+    }
+
+    private func invalidatePrompt() {
+        #if os(macOS)
+        needsDisplay = true
+        #else
+        setNeedsDisplay()
+        #endif
     }
 
     private func reconcile(_ value: String) {
@@ -99,6 +130,7 @@ private final class EditorTextView: PlatformTextView {
         text = value
         selectedRange = range
         #endif
+        if !prompt.isEmpty { invalidatePrompt() }
     }
 
     private func applyFocus(revision: UInt) {
@@ -126,6 +158,7 @@ private final class EditorTextView: PlatformTextView {
     }
 
     private func publishCommittedEdit() {
+        if !prompt.isEmpty { invalidatePrompt() }
         guard !insideInput, !isComposing, let node else { return }
         let value = contents
         if !value.utf8.elementsEqual(lastCommitted.utf8) {

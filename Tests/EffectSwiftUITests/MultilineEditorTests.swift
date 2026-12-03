@@ -13,6 +13,49 @@ final class MultilineEditorTests: XCTestCase {
     }
 
     #if DEBUG
+    func testPlaceholderChangesOnlyEmptyEditorPixels() async throws {
+        let runtime = try EffectSwiftUIRuntime(script: """
+            const editor = __suCreate('textEditor', ''); __suInsert(__suRoot, editor, null);
+            __suSet(editor, 'accessibilityLabel', 'Draft');
+            """)
+        defer { runtime.close() }
+        let node = try XCTUnwrap(runtime.root.children.first)
+        _ = NSApplication.shared
+        let host = NSHostingView(rootView: NodeView(node: node))
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 240, height: 100),
+                              styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        window.orderFront(nil)
+        defer { window.close() }
+        func editor(in view: NSView) -> NSTextView? {
+            if let input = view as? NSTextView { return input }
+            return view.subviews.lazy.compactMap { editor(in: $0) }.first
+        }
+        try await settle { editor(in: host)?.accessibilityLabel() == "Draft" }
+        let input = try XCTUnwrap(editor(in: host))
+        // Exclude the insertion point. Compare states of this editor, not SDK-specific golden pixels.
+        func pixels() -> Data? {
+            let rect = CGRect(x: 16, y: 0, width: 160, height: 20)
+            guard let bitmap = input.bitmapImageRepForCachingDisplay(in: rect) else { return nil }
+            input.cacheDisplay(in: rect, to: bitmap)
+            return bitmap.representation(using: .png, properties: [:])
+        }
+        let empty = try XCTUnwrap(pixels())
+        runtime.evaluateDevelopmentScript("__suSet(editor, 'placeholder', 'Write a message…')")
+        try await settle { pixels() != empty }
+        let prompt = try XCTUnwrap(pixels())
+        XCTAssertEqual(input.string, "")
+        XCTAssertEqual(input.accessibilityLabel(), "Draft")
+        input.insertText("A draft", replacementRange: NSRange(location: 0, length: 0))
+        try await settle { node.text == "A draft" && pixels() != prompt }
+        runtime.evaluateDevelopmentScript("__suSet(editor, 'value', '')")
+        try await settle { input.string.isEmpty && pixels() == prompt }
+        runtime.evaluateDevelopmentScript("__suSet(editor, 'placeholder', '')")
+        try await settle { pixels() == empty }
+        XCTAssertEqual(input.accessibilityLabel(), "Draft")
+    }
+
     func testPickingProtectsTheEditorWhileAHotUpdateChangesItsStyleAndIdentifier() async throws {
         let runtime = try EffectSwiftUIRuntime(script: """
             const scroll = __suCreate('scroll', ''), editor = __suCreate('textEditor', 'live draft');

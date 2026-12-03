@@ -57,7 +57,7 @@
     "boundsLabels": { "gauge": true },
     "bounds": { "slider": true, "gauge": true },
     "step": { "slider": true },
-    "placeholder": { "textField": true, "secureField": true },
+    "placeholder": { "textField": true, "secureField": true, "textEditor": true },
     "submitLabel": {
       "textField": { "continue": true, "done": true, "go": true, "join": true, "next": true, "return": true, "route": true, "search": true, "send": true },
       "secureField": { "continue": true, "done": true, "go": true, "join": true, "next": true, "return": true, "route": true, "search": true, "send": true }
