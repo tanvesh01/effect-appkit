@@ -107,6 +107,7 @@ final class NativeNode: NSObject, EffectSwiftUINodeExport {
     // Both image kinds: nil leaves the image unmodified.
     fileprivate(set) var resizing: ImageResizing?
     fileprivate(set) var controlLabel = ""
+    fileprivate(set) var placeholder = ""
     fileprivate(set) var fieldAccessibilityLabel = ""
     fileprivate(set) var buttonControls = ButtonControls()
     fileprivate(set) var presentationControls = PresentationControls()
@@ -578,7 +579,7 @@ final class EffectSwiftUIRuntime {
         case ("button", "title"), ("checkbox", "title"), ("stepper", "title"), ("progress", "title"), ("gauge", "title"), ("labeledContent", "title"), ("symbolLabel", "title"), ("groupBox", "title"), ("disclosureGroup", "title"), ("section", "title"), ("sectionWithFooter", "title"), ("label", "value"), ("text", "value"):
             if node.text != value { node.text = value }
         case (_, "placeholder") where NodePropControls.placeholder.contains(node.kind):
-            if !node.controlLabel.utf8.elementsEqual(value.utf8) { node.controlLabel = value }
+            if !node.placeholder.utf8.elementsEqual(value.utf8) { node.placeholder = value }
         case (_, "accessibilityLabel") where SingleLineFields.kinds.contains(node.kind):
             node.fieldAccessibilityLabel = value
         case (_, _) where InputControls.key(key, kind: node.kind) != nil:

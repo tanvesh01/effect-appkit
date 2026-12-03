@@ -29,7 +29,7 @@ enum NodePropControls {
     static let boundsLabels: Set<String> = ["gauge"]
     static let bounds: Set<String> = ["slider", "gauge"]
     static let step: Set<String> = ["slider"]
-    static let placeholder: Set<String> = ["textField", "secureField"]
+    static let placeholder: Set<String> = ["textField", "secureField", "textEditor"]
     static let submitLabel: Set<String> = ["textField", "secureField"]
     static let value: Set<String> = ["labeledContent", "textField", "secureField"]
     static let lineLimit: Set<String> = ["label"]

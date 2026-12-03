@@ -30,7 +30,7 @@ final class NativeInspector {
             case "tag": return query == "*" || query == node.kind
             case "id": return !query.isEmpty && node.accessibilityIdentifier == query
             case "label" where SingleLineFields.kinds.contains(node.kind):
-                return (node.fieldAccessibilityLabel.isEmpty ? node.controlLabel : node.fieldAccessibilityLabel) == query
+                return (node.fieldAccessibilityLabel.isEmpty ? node.placeholder : node.fieldAccessibilityLabel) == query
             case "label" where node.kind == "slider" || node.kind == "textEditor" || node.kind == "symbolImage":
                 return node.controlLabel == query
             case "label", "text":

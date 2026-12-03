@@ -674,8 +674,8 @@ private struct SingleLineField: View {
         })
         // Both fields share the submit label, accessibility label, style and size modifiers.
         Group {
-            if node.kind == "secureField" { SecureField(node.controlLabel, text: text) }
-            else { TextField(node.controlLabel, text: text, prompt: Text(verbatim: node.controlLabel)) }
+            if node.kind == "secureField" { SecureField(node.placeholder, text: text) }
+            else { TextField(node.placeholder, text: text, prompt: Text(verbatim: node.placeholder)) }
         }
             .submitLabel(node.submitLabel.native)
             .nodeLabel(node.fieldAccessibilityLabel)

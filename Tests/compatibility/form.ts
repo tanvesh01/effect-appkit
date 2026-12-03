@@ -20,6 +20,8 @@ const Form = component({
     h.checkbox.prop("title", "Agree").prop("checked", model.checked)
       .on("change", checked => Message.Checked({ checked })),
     h.textEditor.prop("value", model.draft)
+      .prop("placeholder", "Write a message…")
+      .prop("accessibilityLabel", "Message draft")
       .on("change", text => Message.Edited({ text }))
       .on("submit", text => Message.Submitted({ text })),
     h.label.prop("value", model.lastSubmission)
