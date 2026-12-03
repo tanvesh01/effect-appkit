@@ -4,6 +4,7 @@ import type { Bridge, NativeNode } from "./swiftui.js"
 import { encodeResizable, encodeStyle } from "./style.js"
 import schema from "../schema/style.schema.json" with { type: "json" }
 import buttonControls from "../schema/button-controls.json" with { type: "json" }
+import inputControls from "../schema/input-controls.json" with { type: "json" }
 
 export type Outcome = { _tag: "Updated" | "Failed"; seq: number } | { _tag: "Ignored"; reason: string } | { _tag: "Unknown" }
 
@@ -44,7 +45,9 @@ type Display = { style?: string; disabled?: true; labelsHidden?: true; modifiers
   | { kind: "disclosureGroup"; value: string; isExpanded: boolean; children: Display[] }
   | { kind: "sectionWithFooter"; value: string; footer: string; children: Display[] }
   | { kind: "label"; value: string; lineLimit?: number | null }
-  | { kind: "text" | "slider"; value: string }
+  | { kind: "text"; value: string }
+  // bounds is the bridge wire: "" for the default, otherwise its JSON. step is "" without a step.
+  | { kind: "slider"; value: string; bounds: string; step: string }
   | { kind: "button"; value: string; children: Display[] }
   | { kind: "checkbox"; value: string; checked: boolean }
   // value is the title. range is the bridge wire: "" for the default, otherwise its JSON. step defaults to 1.
@@ -185,7 +188,8 @@ export function visualHistory(bridge: Bridge & InspectionBridge) {
           break
         }
         case "checkbox": display = { kind, value: String(props?.title ?? ""), checked: props?.checked === true }; break
-        case "slider": display = { kind, value: String(props?.value ?? 0) }; break
+        case "slider": display = { kind, value: String(props?.value ?? 0), bounds: rangeWire(props?.bounds),
+          step: typeof props?.step === "number" ? String(props.step) : "" }; break
         case "stepper": display = { kind, value: String(props?.title ?? ""), stepValue: typeof props?.value === "number" ? props.value : 0,
           range: rangeWire(props?.range), step: typeof props?.step === "number" ? props.step : 1 }; break
         case "gauge": display = { kind, value: String(props?.title ?? ""), gaugeValue: typeof props?.value === "number" ? props.value : 0,
@@ -238,6 +242,9 @@ export function visualHistory(bridge: Bridge & InspectionBridge) {
           if (props?.[key] !== undefined) (display.modifiers ??= {})[key] = String(props[key])
         }
       }
+      for (const [key, kinds] of Object.entries(inputControls)) {
+        if (kind === display.kind && Object.hasOwn(kinds, kind) && typeof props?.[key] === "string") (display.modifiers ??= {})[key] = props[key]
+      }
       for (const key of ["disabled", "labelsHidden"] as const) {
         if (kind === display.kind && Object.hasOwn(schema["x-node-props"][key], kind) && props?.[key] === true) display[key] = true
       }
@@ -266,7 +273,11 @@ export function visualHistory(bridge: Bridge & InspectionBridge) {
     if (item.kind === "label" && item.lineLimit !== undefined) bridge.__suSet(node, "lineLimit", String(item.lineLimit))
     if (item.modifiers) for (const [key, wire] of Object.entries(item.modifiers)) bridge.__suSet(node, key, wire)
     if (item.kind === "sectionWithFooter") bridge.__suSet(node, "footer", item.footer)
-    if (item.kind === "slider") bridge.__suSet(node, "value", item.value)
+    if (item.kind === "slider") {
+      if (item.bounds !== "") bridge.__suSet(node, "bounds", item.bounds)
+      if (item.step !== "") bridge.__suSet(node, "step", item.step)
+      bridge.__suSet(node, "value", item.value)
+    }
     if (item.kind === "checkbox") bridge.__suSet(node, "checked", String(item.checked))
     if (item.kind === "disclosureGroup") bridge.__suSet(node, "isExpanded", String(item.isExpanded))
     if (item.kind === "stepper") {

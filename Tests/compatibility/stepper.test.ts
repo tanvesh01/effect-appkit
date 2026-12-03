@@ -61,8 +61,7 @@ test("stepper forwards title, integer value, range and step, and rejects values 
   }
   expect(() => host.setEvents(node, { press: () => undefined }, () => false, {})).toThrow("unsupported 'press' event")
   expect(() => host.insertBefore(node, host.createText("Guests"), undefined)).toThrow("cannot contain children")
-  // range and step belong to the stepper only.
-  for (const kind of ["slider", "progress", "button"]) {
+  for (const kind of ["progress", "button"]) {
     expect(() => host.setProp(host.createElement(kind), "step", 1)).toThrow("unsupported property")
   }
   expect(writes).toEqual([])

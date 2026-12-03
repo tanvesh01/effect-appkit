@@ -29,7 +29,9 @@ final class NativeInspector {
             switch key {
             case "tag": return query == "*" || query == node.kind
             case "id": return !query.isEmpty && node.accessibilityIdentifier == query
-            case "label" where node.kind == "slider" || node.kind == "textEditor" || node.kind == "textField" || node.kind == "secureField" || node.kind == "symbolImage":
+            case "label" where SingleLineFields.kinds.contains(node.kind):
+                return (node.fieldAccessibilityLabel.isEmpty ? node.controlLabel : node.fieldAccessibilityLabel) == query
+            case "label" where node.kind == "slider" || node.kind == "textEditor" || node.kind == "symbolImage":
                 return node.controlLabel == query
             case "label", "text":
                 switch node.kind {

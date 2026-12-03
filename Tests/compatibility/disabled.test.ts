@@ -101,7 +101,9 @@ test("history draws the committed disabled state of each render, not the live on
     update: ({ model }) => model + 1,
     view: (h, step) => h.stack.prop("disabled", states[step]!.stack).children(
       h.button.prop("title", `Step ${step}`).prop("disabled", states[step]!.button).on("press", "Press"),
-      h.slider.prop("value", 0.5).prop("disabled", states[step]!.slider),
+      h.slider.prop("value", 0.5).prop("disabled", states[step]!.slider)
+        .prop("bounds", step === 2 ? { lower: -1, upper: 2 } : undefined)
+        .prop("step", step === 2 ? 0.25 : undefined).prop("controlSize", step === 2 ? "small" : undefined),
       h.textEditor.prop("value", "draft").prop("disabled", true))
   })
   const scope = Scope.makeUnsafe()
@@ -139,6 +141,9 @@ test("history draws the committed disabled state of each render, not the live on
     expect(drawn()).toEqual(expected(1, "true"))
     history.show(2)
     expect(drawn()).toEqual(expected(2, undefined, "true", "true"))
+    const replayedStack = nodes.get(nodes.get(preview!)!.children[0]!)!
+    expect(nodes.get(replayedStack.children[1]!)!.props).toEqual({ value: "0.5", bounds: '{"lower":-1,"upper":2}',
+      step: "0.25", controlSize: "small", disabled: "true" })
     for (const step of [0, 3]) {
       history.show(step)
       expect(drawn()).toEqual(expected(step))

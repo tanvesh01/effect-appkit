@@ -23,7 +23,7 @@ jobs:
         run: |
           bun run generate:style
           bun run generate:chrome
-          set -- src/style-wire.ts Sources/EffectSwiftUI/StyleWire.swift Sources/EffectSwiftUI/StyleBounds.swift Sources/EffectSwiftUI/StyleControls.swift Sources/EffectSwiftUI/LabelModifiers.swift Sources/EffectSwiftUI/ButtonControls.swift src/chrome-wire.ts Sources/EffectSwiftUI/ChromeWire.swift
+          set -- src/style-wire.ts Sources/EffectSwiftUI/StyleWire.swift Sources/EffectSwiftUI/StyleBounds.swift Sources/EffectSwiftUI/StyleControls.swift Sources/EffectSwiftUI/LabelModifiers.swift Sources/EffectSwiftUI/ButtonControls.swift Sources/EffectSwiftUI/InputControls.swift src/chrome-wire.ts Sources/EffectSwiftUI/ChromeWire.swift
           git ls-files --error-unmatch -- "$@" >/dev/null
           git diff --exit-code HEAD -- "$@"
       - run: bun run test

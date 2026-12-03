@@ -13,13 +13,12 @@ function fieldTypes(h: (Elements & { Msg: string })["Tags"]) {
   h.secureField.prop("focused", "password")
   // @ts-expect-error The label is a semantic choice, not custom text.
   h.textField.prop("submitLabel", "Continue shopping")
-  // @ts-expect-error Only textField exposes the label.
+  // @ts-expect-error Only single-line fields expose the label.
   h.textEditor.prop("submitLabel", "done")
   // @ts-expect-error The field edits a string, not a formatted number.
   h.textField.prop("value", 3)
   h.textField.on("submit", (value: string) => value)
-  // @ts-expect-error The label modifier is not part of the secure binding.
-  h.secureField.prop("submitLabel", "done")
+  h.secureField.prop("submitLabel", "done").prop("textFieldStyle", "roundedBorder").prop("disabled", true)
   // @ts-expect-error Submit carries the full string, not a key code.
   h.textField.on("submit", (value: number) => value)
   // @ts-expect-error The multiline editor has no placeholder.
@@ -48,7 +47,7 @@ test.each(["textField", "secureField"] as const)("%s keeps accepted edits, resto
   const Field = component({ name: "Field", model: Schema.String, message: Schema.String }).make({
     init: () => "seed",
     update: ({ model }, edit) => { messages.push(edit); return edit.includes("!") || edit.startsWith("submit:") ? model : edit },
-    view: (h, value) => (kind === "textField" ? h.textField.prop("submitLabel", value === "seed" ? "search" : undefined) : h.secureField)
+    view: (h, value) => h[kind].prop("submitLabel", value === "seed" ? "search" : undefined)
       .prop("focused", value === "seed")
       .prop("value", value).prop("placeholder", value === "seed" ? "**Draft** %@" : "New prompt")
       .on("change", (edit: string) => edit).on("submit", (text: string) => `submit:${text}`)
@@ -59,7 +58,7 @@ test.each(["textField", "secureField"] as const)("%s keeps accepted edits, resto
       Effect.provideService(MessageLog.MessageLog, { enabled: true, record() {} }), Scope.provide(scope)))
     const root = liveRoot(mounted)!, history = visualHistory(bridge)
     const [live, field] = [...nodes].find(([, entry]) => entry.kind === kind)!
-    expect(field.props).toEqual({ focused: "true", placeholder: "**Draft** %@", value: "seed", ...(kind === "textField" && { submitLabel: "search" }) })
+    expect(field.props).toEqual({ focused: "true", placeholder: "**Draft** %@", value: "seed", submitLabel: "search" })
     const accepted = " e\u0301🧪 "
     const edit = async (value: string) => {
       field.props.value = value // The native binding changes before the event reaches the host.
@@ -67,7 +66,7 @@ test.each(["textField", "secureField"] as const)("%s keeps accepted edits, resto
       await Bun.sleep(0)
     }
     await edit(accepted)
-    expect(field.props).toEqual({ focused: "false", placeholder: "New prompt", value: accepted, ...(kind === "textField" && { submitLabel: "" }) })
+    expect(field.props).toEqual({ focused: "false", placeholder: "New prompt", value: accepted, submitLabel: "" })
     await edit("no!")
     expect(field.props.value).toBe(accepted)
     history.capture(root, 2)
@@ -93,10 +92,8 @@ test.each(["textField", "secureField"] as const)("%s keeps accepted edits, resto
   host.setProp(field, "focused", undefined)
   expect(nodes.get(field)!.props.focused).toBe("false")
   if (kind === "secureField") {
-    expect(() => host.setProp(field, "submitLabel", "done")).toThrow("unsupported property")
     const invalid = { value: "dummy-diagnostic-marker" }
     expect(() => host.setProp(field, "value", invalid)).toThrow(new TypeError("SwiftUI: 'value' must be a string"))
-    return
   }
   for (const label of ["continue", "done", "go", "join", "next", "return", "route", "search", "send"] satisfies SubmitLabel[]) {
     host.setProp(field, "submitLabel", label)

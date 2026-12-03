@@ -21,13 +21,14 @@ enum NodePropControls {
     static let sort: Set<String> = ["table"]
     static let axis: Set<String> = ["scroll"]
     static let ignoresSafeArea: Set<String> = ["zStack"]
-    static let accessibilityLabel: Set<String> = ["button", "checkbox", "slider", "textEditor", "textField", "symbolImage"]
+    static let accessibilityLabel: Set<String> = ["button", "checkbox", "slider", "textEditor", "textField", "secureField", "symbolImage"]
     static let accessibilityAction: Set<String> = ["button", "checkbox", "slider"]
     static let currentValueLabel: Set<String> = ["gauge"]
     static let boundsLabels: Set<String> = ["gauge"]
+    static let bounds: Set<String> = ["slider", "gauge"]
+    static let step: Set<String> = ["slider"]
     static let placeholder: Set<String> = ["textField", "secureField"]
-    static let textFieldStyle: Set<String> = ["textField"]
-    static let submitLabel: Set<String> = ["textField"]
+    static let submitLabel: Set<String> = ["textField", "secureField"]
     static let value: Set<String> = ["labeledContent", "textField", "secureField"]
     static let lineLimit: Set<String> = ["label"]
     static let labelsHidden: Set<String> = ["labeledContent"]
@@ -35,7 +36,7 @@ enum NodePropControls {
     static let isPresented: Set<String> = ["sheet", "popover", "alert", "confirmationDialog"]
     static let message: Set<String> = ["alert", "confirmationDialog"]
     static let title: Set<String> = ["alert", "confirmationDialog"]
-    static let disabled: Set<String> = ["button", "checkbox", "slider", "stepper", "textEditor", "stack", "row", "zStack", "scroll", "list", "form", "groupBox", "untitledGroupBox", "disclosureGroup"]
+    static let disabled: Set<String> = ["button", "checkbox", "slider", "stepper", "textEditor", "textField", "secureField", "stack", "row", "zStack", "scroll", "list", "form", "groupBox", "untitledGroupBox", "disclosureGroup"]
     static let symbolRenderingMode: Set<String> = ["symbolImage"]
 }
 
@@ -45,10 +46,6 @@ enum AxisNodeValue: String, CaseIterable {
 
 enum IgnoresSafeAreaNodeValue: String, CaseIterable {
     case `all`, `top`, `bottom`, `leading`, `trailing`, `horizontal`, `vertical`
-}
-
-enum TextFieldStyleNodeValue: String, CaseIterable {
-    case `plain`, `roundedBorder`
 }
 
 enum SubmitLabelNodeValue: String, CaseIterable {

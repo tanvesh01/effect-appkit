@@ -39,13 +39,17 @@
     "sort": { "table": true },
     "axis": { "scroll": { "vertical": true, "horizontal": true } },
     "ignoresSafeArea": { "zStack": { "all": true, "top": true, "bottom": true, "leading": true, "trailing": true, "horizontal": true, "vertical": true } },
-    "accessibilityLabel": { "button": true, "checkbox": true, "slider": true, "textEditor": true, "textField": true, "symbolImage": true },
+    "accessibilityLabel": { "button": true, "checkbox": true, "slider": true, "textEditor": true, "textField": true, "secureField": true, "symbolImage": true },
     "accessibilityAction": { "button": true, "checkbox": true, "slider": true },
     "currentValueLabel": { "gauge": true },
     "boundsLabels": { "gauge": true },
+    "bounds": { "slider": true, "gauge": true },
+    "step": { "slider": true },
     "placeholder": { "textField": true, "secureField": true },
-    "textFieldStyle": { "textField": { "plain": true, "roundedBorder": true } },
-    "submitLabel": { "textField": { "continue": true, "done": true, "go": true, "join": true, "next": true, "return": true, "route": true, "search": true, "send": true } },
+    "submitLabel": {
+      "textField": { "continue": true, "done": true, "go": true, "join": true, "next": true, "return": true, "route": true, "search": true, "send": true },
+      "secureField": { "continue": true, "done": true, "go": true, "join": true, "next": true, "return": true, "route": true, "search": true, "send": true }
+    },
     "value": { "labeledContent": true, "textField": true, "secureField": true },
     "lineLimit": { "label": true },
     "labelsHidden": { "labeledContent": true },
@@ -53,7 +57,7 @@
     "isPresented": { "sheet": true, "popover": true, "alert": true, "confirmationDialog": true },
     "message": { "alert": true, "confirmationDialog": true },
     "title": { "alert": true, "confirmationDialog": true },
-    "disabled": { "button": true, "checkbox": true, "slider": true, "stepper": true, "textEditor": true, "stack": true, "row": true, "zStack": true, "scroll": true, "list": true, "form": true, "groupBox": true, "untitledGroupBox": true, "disclosureGroup": true },
+    "disabled": { "button": true, "checkbox": true, "slider": true, "stepper": true, "textEditor": true, "textField": true, "secureField": true, "stack": true, "row": true, "zStack": true, "scroll": true, "list": true, "form": true, "groupBox": true, "untitledGroupBox": true, "disclosureGroup": true },
     "symbolRenderingMode": { "symbolImage": { "monochrome": true, "hierarchical": true, "multicolor": true } }
   },
   "x-style-controls": {

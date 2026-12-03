@@ -18,8 +18,7 @@ final class StepperTests: XCTestCase {
                 __suSet(__suCreate('stepper', ''), '\(key)', '\(value)');
                 """), "\(key)=\(value)")
         }
-        // range and step belong to the stepper only.
-        for kind in ["slider", "progress", "button"] {
+        for kind in ["progress", "button"] {
             XCTAssertThrowsError(try EffectSwiftUIRuntime(script: "__suSet(__suCreate('\(kind)', ''), 'step', '1');"), kind)
         }
     }
