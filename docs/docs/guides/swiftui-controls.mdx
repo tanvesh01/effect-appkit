@@ -146,13 +146,33 @@ By default, a `zStack` respects the host's safe area. Set `ignoresSafeArea` to `
 
 ## Size and style a button
 
+Return this row from your component’s `view`. Both buttons send the same `Create` message and use the same prominent glass style. Only `controlSize` changes: small on the left, large on the right.
+
 ```ts
-h.button
-  .prop("buttonStyle", "glassProminent")
-  .prop("controlSize", "large")
-  .on("press", Message.Create())
-  .children(h.symbolLabel.prop("systemImage", "plus").prop("title", "Create"))
+h.row.prop("style", { spacing: 16 }).children(
+  (["small", "large"] as const).map((size) =>
+    h.button
+      .key(size)
+      .prop("buttonStyle", "glassProminent")
+      .prop("controlSize", size)
+      .on("press", Message.Create())
+      .children(h.symbolLabel.prop("systemImage", "plus").prop("title", "Create")),
+  ),
+);
 ```
+
+<Tabs sync ariaLabel="Button sizes by platform">
+  <Tab title="iOS">
+    <Frame caption="iOS 26.1 · Small and large">
+      <img width="308" src="/images/button-sizes-ios.webp" alt="Two iOS Create buttons with plus icons; the right button is larger." />
+    </Frame>
+  </Tab>
+  <Tab title="macOS">
+    <Frame caption="macOS 27.2 · Small and large">
+      <img width="308" src="/images/button-sizes-macos.webp" alt="Two macOS Create buttons with plus icons; the right button is larger." />
+    </Frame>
+  </Tab>
+</Tabs>
 
 `controlSize` changes the native control size, not its outer frame. `buttonBorderShape` selects a stock outline, `buttonSizing` controls how the button uses available width, and `buttonRepeatBehavior` controls what happens when someone holds the button. Clear a property with `undefined` to restore the inherited setting. Supply a `title` for alert and confirmation-dialog actions, where the system controls the label.
 
