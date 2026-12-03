@@ -15,6 +15,7 @@ import type { ChromeItem, ChromeMenu, ChromePicker, ChromeToolbar } from "./chro
 import schema from "../schema/style.schema.json" with { type: "json" }
 import buttonControls from "../schema/button-controls.json" with { type: "json" }
 import presentationControls from "../schema/presentation-controls.json" with { type: "json" }
+import symbolLabelControls from "../schema/symbol-label-controls.json" with { type: "json" }
 
 export { defineStyles, type ImageResizable } from "./style.js"
 export type { StyleColor, StyleWire } from "./style-wire.js"
@@ -96,7 +97,7 @@ type ButtonProps = FocusProps & HintProps & { title: string; keyboardShortcut: K
 // this host's check and Swift's NodePropControls all derive from that list. SwiftUI owns what the prop does.
 // View.disabled(_:). SwiftUI combines it with every ancestor, so `false` cannot re-enable inside a disabled
 // container or host; undefined is false.
-type NodeProps = typeof schema["x-node-props"] & typeof buttonControls & typeof presentationControls
+type NodeProps = typeof schema["x-node-props"] & typeof buttonControls & typeof presentationControls & typeof symbolLabelControls
 export type TableColumn<Key extends string = string> = { readonly id: Key; readonly title: string }
 export type TableRow<Key extends string = string> = { readonly id: string; readonly cells: Readonly<Record<Key, string>> }
 export type TableSort<Key extends string = string> = { readonly column: Key; readonly ascending: boolean }
@@ -118,7 +119,7 @@ type BuiltInProps<Kind extends string, Axis extends StyleAlignment = never> = St
   { [P in keyof NodeProps as Kind extends keyof NodeProps[P] ? P : never]:
     (P extends keyof NodeValues ? NodeValues[P] : keyof NodeProps[P][Kind & keyof NodeProps[P]]) | undefined }
 // Enumerated node props: each eligible kind maps to its { value: true } set; undefined clears to the empty wire.
-const nodeProps: Record<string, Record<string, unknown>> = { ...schema["x-node-props"], ...buttonControls, ...presentationControls }
+const nodeProps: Record<string, Record<string, unknown>> = { ...schema["x-node-props"], ...buttonControls, ...presentationControls, ...symbolLabelControls }
 function enumValues(kind: string, key: string): object | undefined {
   if (!Object.hasOwn(nodeProps, key) || !Object.hasOwn(nodeProps[key]!, kind)) return undefined
   const values = nodeProps[key]![kind]
@@ -181,7 +182,9 @@ const symbolKeys: Partial<Record<string, string>> = { symbolLabel: "systemImage"
 // `stroke` is Shape.stroke(_:lineWidth:): centered on the shape's path, so half of it lies outside the shape,
 // unlike style.border (an inset strokeBorder of the box). A stroke without a fill draws no fill, as in SwiftUI;
 // with both, the fill is drawn first and the stroke over it.
-type ShapeProps<K extends ShapeKind> = BuiltInProps<K> & { fill: StyleColor | undefined; stroke: { color: StyleColor; lineWidth: number } | undefined }
+export type ShapeStroke = { color: StyleColor; lineWidth: number; lineCap?: keyof typeof schema["x-shape-stroke"]["lineCap"];
+  lineJoin?: keyof typeof schema["x-shape-stroke"]["lineJoin"]; miterLimit?: number; dash?: readonly number[]; dashPhase?: number }
+type ShapeProps<K extends ShapeKind> = BuiltInProps<K> & { fill: StyleColor | undefined; stroke: ShapeStroke | undefined; strokeBorder: ShapeStroke | undefined }
 // The cases of SwiftUI's RoundedCornerStyle. `style` already names the box style prop.
 type CornerStyleProps = { cornerStyle: "circular" | "continuous" | undefined }
 const shapeKinds = ["rectangle", "roundedRectangle", "capsule", "circle", "ellipse"] as const
@@ -651,7 +654,7 @@ export function makeHost(bridge: Bridge): Renderer.Host<NativeNode> {
       if (Object.hasOwn(schema["x-text-label-kinds"], kind) && Object.hasOwn(schema["x-label-modifiers"], key)) {
         const rule = schema["x-label-modifiers"][key as keyof LabelModifiers]
         if (value !== undefined && ("number" in rule
-          ? typeof value !== "number" || !Number.isFinite(value) || value < rule.number.minimum ||
+          ? typeof value !== "number" || !Number.isFinite(value) || ("minimum" in rule.number && value < rule.number.minimum) ||
             ("maximum" in rule.number && value > rule.number.maximum)
           : "cases" in rule ? typeof value !== "string" || !Object.hasOwn(rule.cases, value) : typeof value !== "boolean")) {
           throw new TypeError(`SwiftUI: invalid '${key}' value`)
@@ -759,9 +762,9 @@ export function makeHost(bridge: Bridge): Renderer.Host<NativeNode> {
         bridge.__suSet(node, key, value === undefined ? "" : JSON.stringify(value))
         return
       }
-      if (key === "stroke" && isShape(kind)) {
+      if ((key === "stroke" || key === "strokeBorder") && isShape(kind)) {
         if (value !== undefined && !shapeStroke(value)) {
-          throw new TypeError(`SwiftUI: 'stroke' on <${kind}> must be undefined or { color, lineWidth } with a lineWidth > 0`)
+          throw new TypeError(`SwiftUI: invalid '${key}' paint on <${kind}>`)
         }
         bridge.__suSet(node, key, value === undefined ? "" : JSON.stringify(value))
         return

@@ -32,8 +32,16 @@ const containers = Object.entries(schema["x-containers"]).map(([kind, acceptsTex
   if (!identifier.test(kind) || typeof acceptsText !== "boolean") throw Error(`Invalid container: ${kind}`)
   return JSON.stringify(kind)
 })
+// StrokeStyle's CoreGraphics line cap and join: each wire name is the Swift case name.
+const strokes = Object.entries(schema["x-shape-stroke"]).map(([field, cases]) => {
+  const names = Object.keys(cases), type = `ShapeStroke${field[0].toUpperCase()}${field.slice(1)}`
+  const native = { lineCap: "CGLineCap", lineJoin: "CGLineJoin" }[field]
+  if (!native || !names.length || names.some(n => !identifier.test(n) || cases[n] !== true)) throw Error(`Invalid stroke field: ${field}`)
+  return `enum ${type}: String, Decodable {\n    case ${names.map(n => `\`${n}\``).join(", ")}\n    var native: ${native} {\n        switch self {\n` +
+    names.map(n => `        case .${n}: .${n}`).join("\n") + `\n        }\n    }\n}`
+})
 writeFileSync("Sources/EffectSwiftUI/StyleControls.swift",
-  `// Generated from schema/style.schema.json by scripts/style-controls.mjs.\nenum StyleControls {\n${style.join("\n")}\n}\n\n` +
+  `// Generated from schema/style.schema.json by scripts/style-controls.mjs.\nimport CoreGraphics\n\nenum StyleControls {\n${style.join("\n")}\n}\n\n` +
   `enum NodePropControls {\n${node.join("\n")}\n}\n` + values.map(v => `\n${v}\n`).join("") +
   `\nenum SingleLineFields {\n${fields.join("\n")}\n}\n\nenum TextLabelControls {\n${labels.join("\n")}\n}\n` +
-  `\nenum NativeContainers {\n    static let kinds: Set<String> = [${containers.join(", ")}]\n}\n`)
+  `\nenum NativeContainers {\n    static let kinds: Set<String> = [${containers.join(", ")}]\n}\n` + strokes.map(v => `\n${v}\n`).join(""))

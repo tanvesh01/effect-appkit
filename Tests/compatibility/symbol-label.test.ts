@@ -114,7 +114,8 @@ test("history redraws committed symbol labels while find and the live label foll
     view: (h, step) => {
       const { title, systemImage, style } = states[step] as { title: string; systemImage: string; style?: { textStyle: "headline" } }
       return h.stack.children(
-        h.symbolLabel.prop("title", title).prop("systemImage", systemImage).prop("style", style),
+        h.symbolLabel.prop("title", title).prop("systemImage", systemImage).prop("style", style)
+          .prop("labelStyle", step === 1 ? "iconOnly" : undefined),
         h.button.prop("title", "Next").on("press", "Next"))
     }
   })
@@ -147,7 +148,7 @@ test("history redraws committed symbol labels while find and the live label foll
     const before = { listened: listened.length, updates, live: structuredClone(nodes.get(live)) }
 
     expect(history.show(1).skipped).toEqual([])
-    expect(drawn()).toEqual({ kind: "symbolLabel", text: "Archive", systemImage: "archivebox.fill" })
+    expect(drawn()).toEqual({ kind: "symbolLabel", text: "Archive", systemImage: "archivebox.fill", labelStyle: "iconOnly" })
     history.show(0)
     expect(drawn()).toEqual({ kind: "symbolLabel", text: "Inbox", systemImage: "tray", style: JSON.stringify({ textStyle: "headline" }) })
 

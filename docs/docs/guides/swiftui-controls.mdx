@@ -130,7 +130,19 @@ On a rounded rectangle, `cornerSize: { width: 30, height: 10 }` uses different h
 
 On either image builder, `.prop("resizable", {})` stretches the image to the proposed size. Set `resizingMode: "tile"` to request tiling, or set `capInsets` to protect named edges. Insets use finite, nonnegative points. Omit `resizable` to keep the original image.
 
-A shape's `stroke: { color: "accent", lineWidth: 2 }` draws an outline centered on its path. `lineWidth` must be finite and positive. A stroke alone leaves the interior clear. Add `fill` to color the interior, or omit both to inherit the foreground. `style.fill` and `style.border` still paint the enclosing box.
+A shape's `stroke` draws an outline centered on its path. `strokeBorder` draws the outline inside the same shape. Both accept `color`, a finite positive `lineWidth` in points, and optional `lineCap` (`butt`, `round`, `square`), `lineJoin` (`miter`, `round`, `bevel`), `miterLimit`, `dash`, and `dashPhase`. Use finite nonnegative numbers for the miter limit and dash lengths; the phase can be negative. An omitted field uses SwiftUI's `StrokeStyle` default.
+
+```ts
+h.ellipse.prop("strokeBorder", { color: "accent", lineWidth: 4, lineCap: "round", dash: [8, 6] })
+```
+
+The renderer draws fill first, inside border second, and centered stroke last. An outline alone leaves the interior clear. Omit both outlines and the fill to inherit the foreground. `style.fill` and `style.border` still paint the enclosing box.
+
+On `h.label`, use `kerning`, `tracking`, or `baselineOffset` with a finite signed distance in points. `fontDesign`, `fontWidth`, and `textScale` select named SwiftUI values. `underline` and `strikethrough` accept booleans. The same modifiers apply to fallback button titles and checkbox titles, not a button's child view. Use `undefined` to remove a modifier.
+
+`h.symbolLabel.prop("labelStyle", "iconOnly")` keeps the native Label and its title. Choose `automatic`, `iconOnly`, `titleOnly`, or `titleAndIcon`. Clearing the prop restores the parent's style; it does not force `automatic`.
+
+These bindings do not represent attributed text runs or custom Label title/icon slots. A custom `h.labeledContent` value also needs a child slot. Triggered effects on `h.symbolImage` need update and repeat rules. Loading `h.assetImage` outside the main bundle needs a host resource lookup API. None of these behaviors is inferred from a string prop.
 
 Use `accessibilityHint` on `button`, `checkbox`, `stepper`, `slider`, `label`, `symbolLabel`, `symbolImage`, `gauge`, or `progress` for a plain-text hint. For example: `h.button.prop("title", "Details").prop("accessibilityHint", "Shows the full itinerary")`. Pass `undefined` or `""` to remove the Effect hint. The editor and containers do not expose this prop.
 

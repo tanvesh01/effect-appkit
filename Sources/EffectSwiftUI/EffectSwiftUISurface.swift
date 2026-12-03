@@ -369,6 +369,7 @@ struct NodeView: View {
         case "symbolLabel":
             // A String title selects the StringProtocol overload: verbatim, like h.label.
             Label(node.text, systemImage: node.systemImage)
+                .modifier(node.symbolLabelControls)
                 .modifier(NodeTextStyle(style: node.style))
                 .nodeHint(node.hintText)
         case "assetImage":
@@ -384,39 +385,38 @@ struct NodeView: View {
                 .nodeLabel(node.controlLabel)
                 .nodeHint(node.hintText)
         case "rectangle", "roundedRectangle", "capsule", "circle", "ellipse":
-            // One view type in every state, so adding or removing a fill or stroke never remounts the shape.
-            // Shape.stroke(_:lineWidth:) is centered on the path and the overlay does not clip it. A stroked shape
-            // without a fill draws no fill, as that overload does; an explicit fill is drawn under the stroke.
-            // A clear, zero-width stroke draws nothing.
-            shape
-                .fill(node.shapeFill.map { AnyShapeStyle($0) } ??
-                      (node.shapeStroke == nil ? AnyShapeStyle(ForegroundStyle()) : AnyShapeStyle(Color.clear)))
-                .overlay { shape.stroke(node.shapeStroke?.color ?? .clear, lineWidth: node.shapeStroke?.lineWidth ?? 0) }
-                .modifier(NodeAspectRatio(value: node.style?.aspectRatio))
+            // One view type in every state, so adding or removing a fill, stroke or border never remounts the shape.
+            // Shape.stroke(_:style:) is centered on the path and the overlay does not clip it.
+            // InsettableShape.strokeBorder(_:style:antialiased:) insets the same shape by half the line width, so the
+            // border lies wholly inside it. A shape with only a stroke or border draws no fill, as those overloads do;
+            // an explicit fill is drawn first, then the border, then the stroke. A clear, zero-width stroke draws nothing.
+            stockShape.modifier(NodeAspectRatio(value: node.style?.aspectRatio))
         default: EmptyView()
         }
     }
 
-    // One fill path for every stock shape. AnyShape (macOS 13, iOS 16) keeps each shape's own
-    // path and sizing; the package's macOS 14 / iOS 17 floor needs no availability check.
-    private var shape: AnyShape {
+    private func painted(_ shape: some InsettableShape) -> some View {
+        let stroke = node.shapeStroke, border = node.shapeStrokeBorder
+        return shape.fill(node.shapeFill.map { AnyShapeStyle($0) } ??
+                (stroke == nil && border == nil ? AnyShapeStyle(ForegroundStyle()) : AnyShapeStyle(Color.clear)))
+            .overlay { if let border { shape.strokeBorder(border.color, style: border.style) } }
+            .overlay { if let stroke { shape.stroke(stroke.color, style: stroke.style) } }
+    }
+
+    @ViewBuilder private var stockShape: some View {
         switch node.kind {
-        // Without a cornerStyle, call the initializers without `style:` so the SDK's default applies.
-        // A set cornerSize takes precedence over cornerRadius.
         case "roundedRectangle":
-            if let size = node.cornerSize {
-                if let style = node.cornerStyle { AnyShape(RoundedRectangle(cornerSize: size, style: style)) }
-                else { AnyShape(RoundedRectangle(cornerSize: size)) }
-            } else if let style = node.cornerStyle {
-                AnyShape(RoundedRectangle(cornerRadius: node.cornerRadius, style: style))
-            } else {
-                AnyShape(RoundedRectangle(cornerRadius: node.cornerRadius))
+            let shape = switch (node.cornerSize, node.cornerStyle) {
+            case let (size?, style?): RoundedRectangle(cornerSize: size, style: style)
+            case let (size?, nil): RoundedRectangle(cornerSize: size)
+            case let (nil, style?): RoundedRectangle(cornerRadius: node.cornerRadius, style: style)
+            case (nil, nil): RoundedRectangle(cornerRadius: node.cornerRadius)
             }
-        case "capsule":
-            if let style = node.cornerStyle { AnyShape(Capsule(style: style)) } else { AnyShape(Capsule()) }
-        case "circle": AnyShape(Circle())
-        case "ellipse": AnyShape(Ellipse())
-        default: AnyShape(Rectangle())
+            painted(shape)
+        case "capsule": painted(node.cornerStyle.map { Capsule(style: $0) } ?? Capsule())
+        case "circle": painted(Circle())
+        case "ellipse": painted(Ellipse())
+        default: painted(Rectangle())
         }
     }
 

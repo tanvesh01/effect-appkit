@@ -8,5 +8,5 @@ qt=./node_modules/.bin/quicktype
 node scripts/style-bounds.mjs schema/style.schema.json Sources/EffectSwiftUI/StyleBounds.swift
 node scripts/style-controls.mjs
 node scripts/label-modifiers.mjs
-node scripts/button-controls.mjs
 node scripts/presentation-controls.mjs
+node scripts/node-controls.mjs
