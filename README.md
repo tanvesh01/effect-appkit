@@ -31,7 +31,7 @@ Try **Quick Note** below the reader. Type a title, press Return, then type a bod
 
 The desktop notebook shares TypeScript style recipes across built-in controls. In the watched window, leave an unsent draft, then change a shared fill in the notebook’s tokens. Both consumers should repaint without moving the insertion point. Use **View → Appearance** to switch light/dark without another edit. See [supported style fields and drawing order](docs/docs/guides/swiftui-controls.mdx#style-built-ins-from-typescript).
 
-To try the shared checklist, run `bun run trip:server` in a second terminal, then check “Reserve a bunk near Courmayeur”. Both the queue and the reader reflect the change. TypeScript edits to the notebook can reload without restarting its Swift-owned sync client.
+To try the shared checklist, run `bun run trip:server` in a second terminal, then check “Reserve a bunk near Courmayeur”. Both the queue and the reader reflect the change. The Mac and iPhone examples use the [TypeScript trip client](examples/sync/trip-client.ts) with the Swift host’s HTTP transport.
 
 **Work Brief is an embedding example**, not the template for a TypeScript-authored app: TypeScript drives a registered whole-screen SwiftUI view. To try it, install its backend with `bun install --cwd apps/work-brief/backend --frozen-lockfile --ignore-scripts`, then `bun run work-brief` (Node.js 22.19+). The run script defaults its data directory to `.build/work-brief-home` rather than the original app’s saved briefs.
 
