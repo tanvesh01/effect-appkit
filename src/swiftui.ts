@@ -14,6 +14,9 @@ import type { StyleAlignment, StyleColor } from "./style-wire.js"
 import type { ChromeItem, ChromeMenu, ChromePicker, ChromeToolbar } from "./chrome-wire.js"
 import schema from "../schema/style.schema.json" with { type: "json" }
 import buttonControls from "../schema/button-controls.json" with { type: "json" }
+import presentationControls from "../schema/presentation-controls.json" with { type: "json" }
+import symbolLabelControls from "../schema/symbol-label-controls.json" with { type: "json" }
+import inputControls from "../schema/input-controls.json" with { type: "json" }
 import layoutControls from "../schema/layout-controls.json" with { type: "json" }
 
 export { defineStyles, type ImageResizable } from "./style.js"
@@ -96,7 +99,7 @@ type ButtonProps = FocusProps & HintProps & { title: string; keyboardShortcut: K
 // this host's check and Swift's NodePropControls all derive from that list. SwiftUI owns what the prop does.
 // View.disabled(_:). SwiftUI combines it with every ancestor, so `false` cannot re-enable inside a disabled
 // container or host; undefined is false.
-type NodeProps = typeof schema["x-node-props"] & typeof buttonControls & typeof layoutControls
+type NodeProps = typeof schema["x-node-props"] & typeof buttonControls & typeof presentationControls & typeof symbolLabelControls & typeof schema["x-node-props"] & typeof inputControls & typeof layoutControls
 export type TableColumn<Key extends string = string> = { readonly id: Key; readonly title: string }
 export type TableRow<Key extends string = string> = { readonly id: string; readonly cells: Readonly<Record<Key, string>> }
 export type TableSort<Key extends string = string> = { readonly column: Key; readonly ascending: boolean }
@@ -105,11 +108,13 @@ type ScrollRequest = { readonly anchor: string; readonly sequence: number }
 // A true entry specifies eligibility only; these node props carry different wire types.
 // Older kinds own their `value` by hand; x-node-props lists only the kinds whose value is a contract prop.
 type NodeValues = { disabled: boolean; labelsHidden: boolean; isExpanded: boolean; isPresented: boolean; title: string; message: string; lineLimit: number | null; currentValueLabel: string; boundsLabels: GaugeBoundsLabels; placeholder: string; value: string
+  bounds: GaugeBounds; step: number
   accessibilityLabel: string; accessibilityAction: string
   accessibilityHeading: boolean; textSelectable: boolean; fontSize: number
   horizontalSpacing: number; verticalSpacing: number; minLength: number
   relativeFrame: RelativeFrame; scrollTo: ScrollRequest; scrollAnchor: string
-  columns: readonly TableColumn[]; rows: readonly TableRow[]; sort: TableSort; selection: string }
+  columns: readonly TableColumn[]; rows: readonly TableRow[]; sort: TableSort; selection: string
+  presentationDetents: readonly PresentationDetent[] }
 type LabelModifiers = typeof schema["x-label-modifiers"]
 type LabelProps = { [K in keyof LabelModifiers]: (LabelModifiers[K] extends { cases: infer Cases } ? keyof Cases :
   LabelModifiers[K] extends { number: unknown } ? number : boolean) | undefined }
@@ -118,7 +123,9 @@ type BuiltInProps<Kind extends string, Axis extends StyleAlignment = never> = St
   { [P in keyof NodeProps as Kind extends keyof NodeProps[P] ? P : never]:
     (P extends keyof NodeValues ? NodeValues[P] : keyof NodeProps[P][Kind & keyof NodeProps[P]]) | undefined }
 // Enumerated node props: each eligible kind maps to its { value: true } set; undefined clears to the empty wire.
-const nodeProps: Record<string, Record<string, unknown>> = { ...schema["x-node-props"], ...buttonControls, ...layoutControls }
+const nodeProps: Record<string, Record<string, unknown>> = { ...schema["x-node-props"], ...buttonControls, ...presentationControls, ...symbolLabelControls, ...layoutControls }
+// Generated input values; a prop such as controlSize may also list button, so merge the kinds of a shared key.
+for (const [key, kinds] of Object.entries(inputControls)) nodeProps[key] = { ...nodeProps[key], ...kinds }
 function enumValues(kind: string, key: string): object | undefined {
   if (!Object.hasOwn(nodeProps, key) || !Object.hasOwn(nodeProps[key]!, kind)) return undefined
   const values = nodeProps[key]![kind]
@@ -130,6 +137,8 @@ function enumValues(kind: string, key: string): object | undefined {
 export type ButtonRole = keyof NodeProps["role"]["button"]
 /** SwiftUI submitLabel(_:). Clearing selects the stock Return label; the submit event is independent. */
 export type SubmitLabel = keyof NodeProps["submitLabel"]["textField"]
+/** A stock PresentationDetent. A sheet takes a nonempty set; undefined restores the system's large detent. */
+export type PresentationDetent = keyof NodeProps["presentationDetents"]["sheet"]
 /**
  * Stepper(_:value:in:step:onEditingChanged:) with a verbatim String title (the StringProtocol overload) and Int values.
  * `range` is the ClosedRange bounds; undefined is the whole safe-integer range, so every value the stepper reports is
@@ -145,19 +154,25 @@ function stepperRange(value: unknown): value is StepperRange {
 }
 // SwiftUI ProgressView(value:total:label:). An undefined value is indeterminate; SwiftUI pins a value above total.
 type ProgressProps = HintProps & BuiltInProps<"progress"> & { title: string; value: number | undefined; total: number }
-/** Bounds for Gauge(value:in:label:). Omit to use SwiftUI's default range of 0...1. */
+/** Bounds for Gauge(value:in:label:) and Slider(value:in:). Omit to use SwiftUI's default range of 0...1. */
 export type GaugeBounds = { readonly lower: number; readonly upper: number }
 /**
  * Verbatim minimumValueLabel and maximumValueLabel text. Apple takes both slots together, as one BoundsLabel type, in
  * Gauge(value:in:label:currentValueLabel:minimumValueLabel:maximumValueLabel:) (macOS 13, iOS 16).
  */
 export type GaugeBoundsLabels = { readonly minimum: string; readonly maximum: string }
-type GaugeProps = HintProps & BuiltInProps<"gauge"> & { title: string; value: number; bounds: GaugeBounds | undefined }
+type GaugeProps = HintProps & BuiltInProps<"gauge"> & { title: string; value: number }
 function gaugeBounds(value: unknown): value is GaugeBounds {
   return value !== null && typeof value === "object" && "lower" in value && "upper" in value &&
     typeof value.lower === "number" && typeof value.upper === "number" &&
     Number.isFinite(value.lower) && Number.isFinite(value.upper) && value.lower < value.upper
 }
+/**
+ * Slider(value:in:), or Slider(value:in:step:) while `step` is set. `bounds` defaults to SwiftUI's 0...1; `step` is a
+ * finite number > 0. Value, bounds and step are checked alone, so a patch may write them in any order. Setting or
+ * clearing `step` selects the other initializer.
+ */
+type SliderProps = FocusProps & HintProps & BuiltInProps<"slider"> & { value: number }
 // SwiftUI Label(_:systemImage:) with a verbatim title. systemImage names an SF Symbol, not an asset.
 type SymbolLabelProps = HintProps & BuiltInProps<"symbolLabel"> & { title: string; systemImage: string }
 // SwiftUI Image(systemName:). accessibilityLabel replaces the label SwiftUI derives from the symbol.
@@ -179,7 +194,9 @@ const symbolKeys: Partial<Record<string, string>> = { symbolLabel: "systemImage"
 // `stroke` is Shape.stroke(_:lineWidth:): centered on the shape's path, so half of it lies outside the shape,
 // unlike style.border (an inset strokeBorder of the box). A stroke without a fill draws no fill, as in SwiftUI;
 // with both, the fill is drawn first and the stroke over it.
-type ShapeProps<K extends ShapeKind> = BuiltInProps<K> & { fill: StyleColor | undefined; stroke: { color: StyleColor; lineWidth: number } | undefined }
+export type ShapeStroke = { color: StyleColor; lineWidth: number; lineCap?: keyof typeof schema["x-shape-stroke"]["lineCap"];
+  lineJoin?: keyof typeof schema["x-shape-stroke"]["lineJoin"]; miterLimit?: number; dash?: readonly number[]; dashPhase?: number }
+type ShapeProps<K extends ShapeKind> = BuiltInProps<K> & { fill: StyleColor | undefined; stroke: ShapeStroke | undefined; strokeBorder: ShapeStroke | undefined }
 // The cases of SwiftUI's RoundedCornerStyle. `style` already names the box style prop.
 type CornerStyleProps = { cornerStyle: "circular" | "continuous" | undefined }
 const shapeKinds = ["rectangle", "roundedRectangle", "capsule", "circle", "ellipse"] as const
@@ -222,12 +239,12 @@ type Tags<Msg> = {
   readonly navigationStack: Layout<Msg, BuiltInProps<"navigationStack"> & { path: readonly string[] | undefined }, { back: readonly string[] }>
   /** One keyed child per tab, in descriptor order. Only model writes change the selected ID. */
   readonly tabView: Layout<Msg, BuiltInProps<"tabView"> & {
-    tabs: ReadonlyArray<{ readonly id: string; readonly title: string }> | undefined; selection: string | undefined
+    tabs: ReadonlyArray<{ readonly id: string; readonly title: string; readonly systemImage?: string }> | undefined; selection: string | undefined
   }, { select: string }>
   readonly scroll: Layout<Msg, BuiltInProps<"scroll"> & { followBottom: boolean }>
   /** Without rowIDs, a plain list of rows or sections. For single selection, key each direct row by its corresponding ID. */
   readonly list: Layout<Msg, BuiltInProps<"list"> & { rowIDs: readonly string[] | undefined }, { select: string | null }>
-  /** Form(content:): SwiftUI lays out the Effect-owned children using the platform's form style. */
+  /** Form(content:): SwiftUI lays out the Effect-owned children with formStyle, or the inherited style when it is undefined. */
   readonly form: Layout<Msg, BuiltInProps<"form">>
   /** GroupBox(_:content:) with a verbatim StringProtocol title and Effect-owned children. */
   readonly groupBox: Layout<Msg, BuiltInProps<"groupBox"> & { title: string }>
@@ -247,7 +264,7 @@ type Tags<Msg> = {
   readonly button: Layout<Msg, ButtonProps & BuiltInProps<"button">, { press: undefined; accessibilityAction: string }>
   readonly checkbox: Control<Msg, ButtonProps & BuiltInProps<"checkbox"> & { checked: boolean }, { change: boolean }>
   readonly stepper: Control<Msg, StepperProps, { change: number }>
-  readonly slider: Control<Msg, FocusProps & HintProps & BuiltInProps<"slider"> & { value: number }, { change: number }>
+  readonly slider: Control<Msg, SliderProps, { change: number }>
   readonly label: Control<Msg, HintProps & BuiltInProps<"label"> & { value: string }, {}>
   readonly progress: Control<Msg, ProgressProps, {}>
   readonly gauge: Control<Msg, GaugeProps, {}>
@@ -390,7 +407,7 @@ function isTextInput(kind: Kind) {
 
 function isControlValue(kind: Kind, value: unknown): value is ControlValue {
   return isTextInput(kind) && typeof value === "string" ||
-    kind === "checkbox" && typeof value === "boolean" || kind === "slider" && isNormalized(value) ||
+    kind === "checkbox" && typeof value === "boolean" || kind === "slider" && typeof value === "number" && Number.isFinite(value) ||
     kind === "stepper" && Number.isSafeInteger(value)
 }
 
@@ -592,10 +609,11 @@ export function makeHost(bridge: Bridge): Renderer.Host<NativeNode> {
       }
       if (kind === "tabView" && key === "tabs") {
         const tabs = value === undefined ? [] : Array.isArray(value) ? [...value] : null
-        if (!tabs || !tabs.every(t => t && isPageID(t.id) && typeof t.title === "string") || new Set(tabs.map(t => t.id)).size !== tabs.length) {
-          throw new TypeError("SwiftUI: 'tabs' needs distinct nonempty NFC IDs and string titles")
+        if (!tabs || !tabs.every(t => t && isPageID(t.id) && typeof t.title === "string" &&
+          (t.systemImage === undefined || typeof t.systemImage === "string" && t.systemImage !== "")) || new Set(tabs.map(t => t.id)).size !== tabs.length) {
+          throw new TypeError("SwiftUI: 'tabs' needs distinct nonempty NFC IDs, string titles and optional nonempty systemImage names")
         }
-        bridge.__suSet(node, key, JSON.stringify(tabs.map(({ id, title }) => ({ id, title }))))
+        bridge.__suSet(node, key, JSON.stringify(tabs.map(({ id, title, systemImage }) => ({ id, title, systemImage }))))
         return
       }
       if (kind === "tabView" && key === "selection") {
@@ -630,7 +648,7 @@ export function makeHost(bridge: Bridge): Renderer.Host<NativeNode> {
           s.wanted = value
         } else {
           throw new TypeError(`SwiftUI: '${key}' must be ${kind === "checkbox" ? "a boolean" : textValue ? "a string" :
-            kind === "stepper" ? "a safe integer" : "a number in [0, 1]"}`)
+            kind === "stepper" ? "a safe integer" : "a finite number"}`)
         }
         writeControl(node, s, s.wanted ?? (kind === "checkbox" ? false : textValue ? "" : 0))
         updateListener(node, s)
@@ -653,7 +671,7 @@ export function makeHost(bridge: Bridge): Renderer.Host<NativeNode> {
       if (Object.hasOwn(schema["x-text-label-kinds"], kind) && Object.hasOwn(schema["x-label-modifiers"], key)) {
         const rule = schema["x-label-modifiers"][key as keyof LabelModifiers]
         if (value !== undefined && ("number" in rule
-          ? typeof value !== "number" || !Number.isFinite(value) || value < rule.number.minimum ||
+          ? typeof value !== "number" || !Number.isFinite(value) || ("minimum" in rule.number && value < rule.number.minimum) ||
             ("maximum" in rule.number && value > rule.number.maximum)
           : "cases" in rule ? typeof value !== "string" || !Object.hasOwn(rule.cases, value) : typeof value !== "boolean")) {
           throw new TypeError(`SwiftUI: invalid '${key}' value`)
@@ -668,6 +686,13 @@ export function makeHost(bridge: Bridge): Renderer.Host<NativeNode> {
         bridge.__suSet(node, key, String(value ?? 1))
         return
       }
+      if (key === "step" && Object.hasOwn(nodeProps.step!, kind)) {
+        if (value !== undefined && !(typeof value === "number" && Number.isFinite(value) && value > 0)) {
+          throw new TypeError("SwiftUI: slider 'step' must be undefined or a finite number > 0")
+        }
+        bridge.__suSet(node, key, value === undefined ? "" : String(value))
+        return
+      }
       if (kind === "gauge" && key === "value") {
         if (value !== undefined && !(typeof value === "number" && Number.isFinite(value))) {
           throw new TypeError("SwiftUI: gauge 'value' must be a finite number")
@@ -679,9 +704,9 @@ export function makeHost(bridge: Bridge): Renderer.Host<NativeNode> {
         bridge.__suSet(node, key, wire)
         return
       }
-      if (kind === "gauge" && key === "bounds") {
-        if (value !== undefined && !gaugeBounds(value)) {
-          throw new TypeError("SwiftUI: gauge 'bounds' must be undefined or { lower, upper } of finite numbers with lower < upper")
+      if (key === "bounds" && Object.hasOwn(nodeProps.bounds!, kind)) {
+        if (value !== undefined && (!gaugeBounds(value) || kind === "slider" && !Number.isFinite(value.upper - value.lower))) {
+          throw new TypeError(`SwiftUI: ${kind} 'bounds' must be undefined or { lower, upper } of finite numbers with lower < upper`)
         }
         bridge.__suSet(node, key, value === undefined ? "" : JSON.stringify({ lower: value.lower, upper: value.upper }))
         return
@@ -712,6 +737,16 @@ export function makeHost(bridge: Bridge): Renderer.Host<NativeNode> {
           s.actual = wire
         }
         bridge.__suSet(node, key, wire)
+        return
+      }
+      if (key === "presentationDetents" && Object.hasOwn(nodeProps[key]!, kind)) {
+        // A set: order and repeats carry no meaning, so the wire is sorted and distinct.
+        const allowed = enumValues(kind, key)!
+        if (value !== undefined && !(Array.isArray(value) && value.length > 0 && new Set(value).size === value.length &&
+          [...value].every(v => typeof v === "string" && Object.hasOwn(allowed, v)))) {
+          throw new TypeError(`SwiftUI: ${kind} 'presentationDetents' must be undefined or distinct ${Object.keys(allowed).map(n => JSON.stringify(n)).join(" or ")} values`)
+        }
+        bridge.__suSet(node, key, value === undefined ? "" : JSON.stringify([...value].sort()))
         return
       }
       const allowed = enumValues(kind, key)
@@ -751,9 +786,9 @@ export function makeHost(bridge: Bridge): Renderer.Host<NativeNode> {
         bridge.__suSet(node, key, value === undefined ? "" : JSON.stringify(value))
         return
       }
-      if (key === "stroke" && isShape(kind)) {
+      if ((key === "stroke" || key === "strokeBorder") && isShape(kind)) {
         if (value !== undefined && !shapeStroke(value)) {
-          throw new TypeError(`SwiftUI: 'stroke' on <${kind}> must be undefined or { color, lineWidth } with a lineWidth > 0`)
+          throw new TypeError(`SwiftUI: invalid '${key}' paint on <${kind}>`)
         }
         bridge.__suSet(node, key, value === undefined ? "" : JSON.stringify(value))
         return

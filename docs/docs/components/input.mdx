@@ -20,6 +20,43 @@ h.row.children(
 
 Handle `Edited` by updating `title`. To reject an edit, keep the old value. Use `h.textEditor` for multiline text or `h.secureField` for masked input. Masking does not redact the string from your model or DevTools.
 
-Set `.prop("textFieldStyle", "roundedBorder")` on `h.textField` for a bordered field, or use `"plain"` for an unadorned field. This changes appearance, not the `change` or `submit` payload.
+Set `.prop("textFieldStyle", "roundedBorder")` on `h.textField` or `h.secureField` for a bordered field. Use `"plain"` for an unadorned field. Both accept `.prop("disabled", true)`. Neither setting changes the `change` or `submit` payload.
 
 Use `h.checkbox` for a boolean choice, `h.slider` for a numeric value, or `h.stepper` for integer steps. Each sends `change`; the model decides what to commit. See [focus and shortcuts](../interface/keyboard.mdx) for keyboard input.
+
+## Fit a toggle beside a stepped slider
+
+Give the toggle its natural width and let the slider fill the rest of the row. This volume control moves in steps of 10. The previews show `model.muted` set to `false` and `model.volume` set to `60`.
+
+```ts
+h.row.prop("style", { spacing: 12, padding: 12 }).children(
+  h.checkbox
+    .prop("title", "Mute")
+    .prop("toggleStyle", "switch")
+    .prop("controlSize", "small")
+    .prop("style", { fixedSize: { horizontal: true, vertical: false } })
+    .prop("checked", model.muted)
+    .on("change", (muted) => Message.Mute({ muted })),
+  h.slider
+    .prop("accessibilityLabel", "Volume")
+    .prop("bounds", { lower: 0, upper: 100 })
+    .prop("step", 10)
+    .prop("value", model.volume)
+    .prop("disabled", model.muted)
+    .prop("style", { maxWidth: "fill" })
+    .on("change", (volume) => Message.SetVolume({ volume })),
+);
+```
+
+<Tabs sync ariaLabel="Volume controls by platform">
+  <Tab title="iOS">
+    <Frame caption="iOS · Light appearance">
+      <img width="393" src="/images/volume-controls-ios.webp" alt="Mute switch off beside a volume slider set to 60 on iOS" />
+    </Frame>
+  </Tab>
+  <Tab title="macOS">
+    <Frame caption="macOS · Dark appearance">
+      <img width="393" src="/images/volume-controls-macos.webp" alt="Compact Mute switch off beside a volume slider set to 60 on macOS" />
+    </Frame>
+  </Tab>
+</Tabs>

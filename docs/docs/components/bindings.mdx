@@ -34,6 +34,7 @@ These builders target macOS 14+ and iOS 17+. Dynamic table columns need macOS 14
 | Prop | `accessibilityIdentifier` | `string` |
 | Prop | `accessibilityLabel` | `string \| undefined` |
 | Prop | `allowsTightening` | `boolean \| undefined` |
+| Prop | `baselineOffset` | `number \| undefined` |
 | Prop | `bold` | `boolean \| undefined` |
 | Prop | `buttonBorderShape` | `"automatic" \| "capsule" \| "circle" \| "roundedRectangle" \| undefined` |
 | Prop | `buttonRepeatBehavior` | `"automatic" \| "disabled" \| "enabled" \| undefined` |
@@ -42,18 +43,25 @@ These builders target macOS 14+ and iOS 17+. Dynamic table columns need macOS 14
 | Prop | `controlSize` | `"extraLarge" \| "large" \| "mini" \| "regular" \| "small" \| undefined` |
 | Prop | `disabled` | `boolean \| undefined` |
 | Prop | `focused` | `boolean` |
+| Prop | `fontDesign` | `"default" \| "monospaced" \| "rounded" \| "serif" \| undefined` |
 | Prop | `fontWeight` | `"black" \| "bold" \| "heavy" \| "light" \| "medium" \| "regular" \| "semibold" \| "thin" \| "ultraLight" \| undefined` |
+| Prop | `fontWidth` | `"compressed" \| "condensed" \| "expanded" \| "standard" \| undefined` |
 | Prop | `italic` | `boolean \| undefined` |
+| Prop | `kerning` | `number \| undefined` |
 | Prop | `keyboardShortcut` | `KeyboardShortcut` |
 | Prop | `lineSpacing` | `number \| undefined` |
 | Prop | `minimumScaleFactor` | `number \| undefined` |
 | Prop | `monospaced` | `boolean \| undefined` |
 | Prop | `multilineTextAlignment` | `"center" \| "leading" \| "trailing" \| undefined` |
 | Prop | `role` | `"cancel" \| "close" \| "confirm" \| "destructive" \| undefined` |
+| Prop | `strikethrough` | `boolean \| undefined` |
 | Prop | `style` | `style object \| undefined` |
 | Prop | `textCase` | `"lowercase" \| "uppercase" \| undefined` |
+| Prop | `textScale` | `"default" \| "secondary" \| undefined` |
 | Prop | `title` | `string` |
+| Prop | `tracking` | `number \| undefined` |
 | Prop | `truncationMode` | `"head" \| "middle" \| "tail" \| undefined` |
+| Prop | `underline` | `boolean \| undefined` |
 | Event | `accessibilityAction` | `string` |
 | Event | `press` | `undefined` |
 
@@ -64,7 +72,8 @@ These builders target macOS 14+ and iOS 17+. Dynamic table columns need macOS 14
 | Prop | `accessibilityIdentifier` | `string` |
 | Prop | `cornerStyle` | `"circular" \| "continuous" \| undefined` |
 | Prop | `fill` | `StyleColor \| undefined` |
-| Prop | `stroke` | `{ color: StyleColor; lineWidth: number; } \| undefined` |
+| Prop | `stroke` | `ShapeStroke \| undefined` |
+| Prop | `strokeBorder` | `ShapeStroke \| undefined` |
 | Prop | `style` | `style object \| undefined` |
 
 ## h.checkbox
@@ -76,21 +85,31 @@ These builders target macOS 14+ and iOS 17+. Dynamic table columns need macOS 14
 | Prop | `accessibilityIdentifier` | `string` |
 | Prop | `accessibilityLabel` | `string \| undefined` |
 | Prop | `allowsTightening` | `boolean \| undefined` |
+| Prop | `baselineOffset` | `number \| undefined` |
 | Prop | `bold` | `boolean \| undefined` |
 | Prop | `checked` | `boolean` |
+| Prop | `controlSize` | `"extraLarge" \| "large" \| "mini" \| "regular" \| "small" \| undefined` |
 | Prop | `disabled` | `boolean \| undefined` |
 | Prop | `focused` | `boolean` |
+| Prop | `fontDesign` | `"default" \| "monospaced" \| "rounded" \| "serif" \| undefined` |
 | Prop | `fontWeight` | `"black" \| "bold" \| "heavy" \| "light" \| "medium" \| "regular" \| "semibold" \| "thin" \| "ultraLight" \| undefined` |
+| Prop | `fontWidth` | `"compressed" \| "condensed" \| "expanded" \| "standard" \| undefined` |
 | Prop | `italic` | `boolean \| undefined` |
+| Prop | `kerning` | `number \| undefined` |
 | Prop | `keyboardShortcut` | `KeyboardShortcut` |
 | Prop | `lineSpacing` | `number \| undefined` |
 | Prop | `minimumScaleFactor` | `number \| undefined` |
 | Prop | `monospaced` | `boolean \| undefined` |
 | Prop | `multilineTextAlignment` | `"center" \| "leading" \| "trailing" \| undefined` |
+| Prop | `strikethrough` | `boolean \| undefined` |
 | Prop | `style` | `style object \| undefined` |
 | Prop | `textCase` | `"lowercase" \| "uppercase" \| undefined` |
+| Prop | `textScale` | `"default" \| "secondary" \| undefined` |
 | Prop | `title` | `string` |
+| Prop | `toggleStyle` | `"automatic" \| "button" \| "checkbox" \| "switch" \| undefined` |
+| Prop | `tracking` | `number \| undefined` |
 | Prop | `truncationMode` | `"head" \| "middle" \| "tail" \| undefined` |
+| Prop | `underline` | `boolean \| undefined` |
 | Event | `accessibilityAction` | `string` |
 | Event | `change` | `boolean` |
 
@@ -100,7 +119,8 @@ These builders target macOS 14+ and iOS 17+. Dynamic table columns need macOS 14
 | --- | --- | --- |
 | Prop | `accessibilityIdentifier` | `string` |
 | Prop | `fill` | `StyleColor \| undefined` |
-| Prop | `stroke` | `{ color: StyleColor; lineWidth: number; } \| undefined` |
+| Prop | `stroke` | `ShapeStroke \| undefined` |
+| Prop | `strokeBorder` | `ShapeStroke \| undefined` |
 | Prop | `style` | `style object \| undefined` |
 
 ## h.confirmationDialog
@@ -110,6 +130,7 @@ These builders target macOS 14+ and iOS 17+. Dynamic table columns need macOS 14
 | Prop | `isPresented` | `boolean \| undefined` |
 | Prop | `message` | `string \| undefined` |
 | Prop | `title` | `string \| undefined` |
+| Prop | `titleVisibility` | `"automatic" \| "hidden" \| "visible" \| undefined` |
 | Event | `dismissed` | `undefined` |
 
 ## h.disclosureGroup
@@ -136,7 +157,8 @@ These builders target macOS 14+ and iOS 17+. Dynamic table columns need macOS 14
 | --- | --- | --- |
 | Prop | `accessibilityIdentifier` | `string` |
 | Prop | `fill` | `StyleColor \| undefined` |
-| Prop | `stroke` | `{ color: StyleColor; lineWidth: number; } \| undefined` |
+| Prop | `stroke` | `ShapeStroke \| undefined` |
+| Prop | `strokeBorder` | `ShapeStroke \| undefined` |
 | Prop | `style` | `style object \| undefined` |
 
 ## h.form
@@ -145,6 +167,7 @@ These builders target macOS 14+ and iOS 17+. Dynamic table columns need macOS 14
 | --- | --- | --- |
 | Prop | `accessibilityIdentifier` | `string` |
 | Prop | `disabled` | `boolean \| undefined` |
+| Prop | `formStyle` | `"automatic" \| "columns" \| "grouped" \| undefined` |
 | Prop | `style` | `style object \| undefined` |
 
 ## h.gauge
@@ -156,6 +179,7 @@ These builders target macOS 14+ and iOS 17+. Dynamic table columns need macOS 14
 | Prop | `bounds` | `GaugeBounds \| undefined` |
 | Prop | `boundsLabels` | `GaugeBoundsLabels \| undefined` |
 | Prop | `currentValueLabel` | `string \| undefined` |
+| Prop | `gaugeStyle` | `"accessoryCircular" \| "accessoryCircularCapacity" \| "accessoryLinear" \| "accessoryLinearCapacity" \| "automatic" \| "linearCapacity" \| undefined` |
 | Prop | `style` | `style object \| undefined` |
 | Prop | `title` | `string` |
 | Prop | `value` | `number` |
@@ -193,20 +217,28 @@ These builders target macOS 14+ and iOS 17+. Dynamic table columns need macOS 14
 | Prop | `accessibilityHint` | `string \| undefined` |
 | Prop | `accessibilityIdentifier` | `string` |
 | Prop | `allowsTightening` | `boolean \| undefined` |
+| Prop | `baselineOffset` | `number \| undefined` |
 | Prop | `bold` | `boolean \| undefined` |
+| Prop | `fontDesign` | `"default" \| "monospaced" \| "rounded" \| "serif" \| undefined` |
 | Prop | `fontSize` | `number \| undefined` |
 | Prop | `fontWeight` | `"black" \| "bold" \| "heavy" \| "light" \| "medium" \| "regular" \| "semibold" \| "thin" \| "ultraLight" \| undefined` |
+| Prop | `fontWidth` | `"compressed" \| "condensed" \| "expanded" \| "standard" \| undefined` |
 | Prop | `italic` | `boolean \| undefined` |
+| Prop | `kerning` | `number \| undefined` |
 | Prop | `lineLimit` | `number \| null \| undefined` |
 | Prop | `lineSpacing` | `number \| undefined` |
 | Prop | `minimumScaleFactor` | `number \| undefined` |
 | Prop | `monospaced` | `boolean \| undefined` |
 | Prop | `multilineTextAlignment` | `"center" \| "leading" \| "trailing" \| undefined` |
 | Prop | `scrollAnchor` | `string \| undefined` |
+| Prop | `strikethrough` | `boolean \| undefined` |
 | Prop | `style` | `style object \| undefined` |
 | Prop | `textCase` | `"lowercase" \| "uppercase" \| undefined` |
+| Prop | `textScale` | `"default" \| "secondary" \| undefined` |
 | Prop | `textSelectable` | `boolean \| undefined` |
+| Prop | `tracking` | `number \| undefined` |
 | Prop | `truncationMode` | `"head" \| "middle" \| "tail" \| undefined` |
+| Prop | `underline` | `boolean \| undefined` |
 | Prop | `value` | `string` |
 
 ## h.labeledContent
@@ -243,6 +275,8 @@ These builders target macOS 14+ and iOS 17+. Dynamic table columns need macOS 14
 
 | Binding | Name | Value or payload |
 | --- | --- | --- |
+| Prop | `arrowEdge` | `"bottom" \| "leading" \| "top" \| "trailing" \| undefined` |
+| Prop | `attachmentAnchor` | `"bottom" \| "bottomLeading" \| "bottomTrailing" \| "bounds" \| "center" \| "leading" \| "top" \| "topLeading" \| "topTrailing" \| "trailing" \| undefined` |
 | Prop | `isPresented` | `boolean \| undefined` |
 | Event | `dismissed` | `undefined` |
 
@@ -252,6 +286,8 @@ These builders target macOS 14+ and iOS 17+. Dynamic table columns need macOS 14
 | --- | --- | --- |
 | Prop | `accessibilityHint` | `string \| undefined` |
 | Prop | `accessibilityIdentifier` | `string` |
+| Prop | `controlSize` | `"extraLarge" \| "large" \| "mini" \| "regular" \| "small" \| undefined` |
+| Prop | `progressViewStyle` | `"automatic" \| "circular" \| "linear" \| undefined` |
 | Prop | `style` | `style object \| undefined` |
 | Prop | `title` | `string` |
 | Prop | `total` | `number` |
@@ -263,7 +299,8 @@ These builders target macOS 14+ and iOS 17+. Dynamic table columns need macOS 14
 | --- | --- | --- |
 | Prop | `accessibilityIdentifier` | `string` |
 | Prop | `fill` | `StyleColor \| undefined` |
-| Prop | `stroke` | `{ color: StyleColor; lineWidth: number; } \| undefined` |
+| Prop | `stroke` | `ShapeStroke \| undefined` |
+| Prop | `strokeBorder` | `ShapeStroke \| undefined` |
 | Prop | `style` | `style object \| undefined` |
 
 ## h.roundedRectangle
@@ -275,7 +312,8 @@ These builders target macOS 14+ and iOS 17+. Dynamic table columns need macOS 14
 | Prop | `cornerSize` | `{ width: number; height: number; } \| undefined` |
 | Prop | `cornerStyle` | `"circular" \| "continuous" \| undefined` |
 | Prop | `fill` | `StyleColor \| undefined` |
-| Prop | `stroke` | `{ color: StyleColor; lineWidth: number; } \| undefined` |
+| Prop | `stroke` | `ShapeStroke \| undefined` |
+| Prop | `strokeBorder` | `ShapeStroke \| undefined` |
 | Prop | `style` | `style object \| undefined` |
 
 ## h.row
@@ -317,9 +355,14 @@ These builders target macOS 14+ and iOS 17+. Dynamic table columns need macOS 14
 | Binding | Name | Value or payload |
 | --- | --- | --- |
 | Prop | `accessibilityIdentifier` | `string` |
+| Prop | `accessibilityLabel` | `string \| undefined` |
+| Prop | `controlSize` | `"extraLarge" \| "large" \| "mini" \| "regular" \| "small" \| undefined` |
+| Prop | `disabled` | `boolean \| undefined` |
 | Prop | `focused` | `boolean` |
 | Prop | `placeholder` | `string \| undefined` |
 | Prop | `style` | `style object \| undefined` |
+| Prop | `submitLabel` | `"continue" \| "done" \| "go" \| "join" \| "next" \| "return" \| "route" \| "search" \| "send" \| undefined` |
+| Prop | `textFieldStyle` | `"automatic" \| "plain" \| "roundedBorder" \| "squareBorder" \| undefined` |
 | Prop | `value` | `string \| undefined` |
 | Event | `change` | `string` |
 | Event | `submit` | `string` |
@@ -329,6 +372,7 @@ These builders target macOS 14+ and iOS 17+. Dynamic table columns need macOS 14
 | Binding | Name | Value or payload |
 | --- | --- | --- |
 | Prop | `isPresented` | `boolean \| undefined` |
+| Prop | `presentationDetents` | `readonly ("large" \| "medium")[] \| undefined` |
 | Event | `dismissed` | `undefined` |
 
 ## h.slider
@@ -339,8 +383,11 @@ These builders target macOS 14+ and iOS 17+. Dynamic table columns need macOS 14
 | Prop | `accessibilityHint` | `string \| undefined` |
 | Prop | `accessibilityIdentifier` | `string` |
 | Prop | `accessibilityLabel` | `string \| undefined` |
+| Prop | `bounds` | `GaugeBounds \| undefined` |
+| Prop | `controlSize` | `"extraLarge" \| "large" \| "mini" \| "regular" \| "small" \| undefined` |
 | Prop | `disabled` | `boolean \| undefined` |
 | Prop | `focused` | `boolean` |
+| Prop | `step` | `number \| undefined` |
 | Prop | `style` | `style object \| undefined` |
 | Prop | `value` | `number` |
 | Event | `accessibilityAction` | `string` |
@@ -370,6 +417,7 @@ These builders target macOS 14+ and iOS 17+. Dynamic table columns need macOS 14
 | --- | --- | --- |
 | Prop | `accessibilityHint` | `string \| undefined` |
 | Prop | `accessibilityIdentifier` | `string` |
+| Prop | `controlSize` | `"extraLarge" \| "large" \| "mini" \| "regular" \| "small" \| undefined` |
 | Prop | `disabled` | `boolean \| undefined` |
 | Prop | `range` | `StepperRange \| undefined` |
 | Prop | `step` | `number \| undefined` |
@@ -398,6 +446,7 @@ These builders target macOS 14+ and iOS 17+. Dynamic table columns need macOS 14
 | --- | --- | --- |
 | Prop | `accessibilityHint` | `string \| undefined` |
 | Prop | `accessibilityIdentifier` | `string` |
+| Prop | `labelStyle` | `"automatic" \| "iconOnly" \| "titleAndIcon" \| "titleOnly" \| undefined` |
 | Prop | `style` | `style object \| undefined` |
 | Prop | `systemImage` | `string` |
 | Prop | `title` | `string` |
@@ -409,7 +458,7 @@ These builders target macOS 14+ and iOS 17+. Dynamic table columns need macOS 14
 | Prop | `accessibilityIdentifier` | `string` |
 | Prop | `selection` | `string \| undefined` |
 | Prop | `style` | `style object \| undefined` |
-| Prop | `tabs` | `readonly { readonly id: string; readonly title: string; }[] \| undefined` |
+| Prop | `tabs` | `readonly { readonly id: string; readonly title: string; readonly systemImage?: string; }[] \| undefined` |
 | Event | `select` | `string` |
 
 ## h.table
@@ -444,11 +493,13 @@ These builders target macOS 14+ and iOS 17+. Dynamic table columns need macOS 14
 | --- | --- | --- |
 | Prop | `accessibilityIdentifier` | `string` |
 | Prop | `accessibilityLabel` | `string \| undefined` |
+| Prop | `controlSize` | `"extraLarge" \| "large" \| "mini" \| "regular" \| "small" \| undefined` |
+| Prop | `disabled` | `boolean \| undefined` |
 | Prop | `focused` | `boolean` |
 | Prop | `placeholder` | `string \| undefined` |
 | Prop | `style` | `style object \| undefined` |
 | Prop | `submitLabel` | `"continue" \| "done" \| "go" \| "join" \| "next" \| "return" \| "route" \| "search" \| "send" \| undefined` |
-| Prop | `textFieldStyle` | `"plain" \| "roundedBorder" \| undefined` |
+| Prop | `textFieldStyle` | `"automatic" \| "plain" \| "roundedBorder" \| "squareBorder" \| undefined` |
 | Prop | `value` | `string \| undefined` |
 | Event | `change` | `string` |
 | Event | `submit` | `string` |

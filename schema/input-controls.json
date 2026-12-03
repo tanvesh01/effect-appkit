@@ -1,0 +1,85 @@
+{
+  "toggleStyle": {
+    "checkbox": {
+      "automatic": "ios+macos",
+      "button": "ios+macos",
+      "checkbox": "macos",
+      "switch": "ios+macos"
+    }
+  },
+  "progressViewStyle": {
+    "progress": {
+      "automatic": "ios+macos",
+      "circular": "ios+macos",
+      "linear": "ios+macos"
+    }
+  },
+  "gaugeStyle": {
+    "gauge": {
+      "accessoryCircular": "ios+macos",
+      "accessoryCircularCapacity": "ios+macos",
+      "accessoryLinear": "ios+macos",
+      "accessoryLinearCapacity": "ios+macos",
+      "automatic": "ios+macos",
+      "linearCapacity": "ios+macos"
+    }
+  },
+  "textFieldStyle": {
+    "textField": {
+      "automatic": "ios+macos",
+      "plain": "ios+macos",
+      "roundedBorder": "ios+macos",
+      "squareBorder": "macos"
+    },
+    "secureField": {
+      "automatic": "ios+macos",
+      "plain": "ios+macos",
+      "roundedBorder": "ios+macos",
+      "squareBorder": "macos"
+    }
+  },
+  "controlSize": {
+    "checkbox": {
+      "extraLarge": "ios+macos",
+      "large": "ios+macos",
+      "mini": "ios+macos",
+      "regular": "ios+macos",
+      "small": "ios+macos"
+    },
+    "slider": {
+      "extraLarge": "ios+macos",
+      "large": "ios+macos",
+      "mini": "ios+macos",
+      "regular": "ios+macos",
+      "small": "ios+macos"
+    },
+    "stepper": {
+      "extraLarge": "ios+macos",
+      "large": "ios+macos",
+      "mini": "ios+macos",
+      "regular": "ios+macos",
+      "small": "ios+macos"
+    },
+    "progress": {
+      "extraLarge": "ios+macos",
+      "large": "ios+macos",
+      "mini": "ios+macos",
+      "regular": "ios+macos",
+      "small": "ios+macos"
+    },
+    "textField": {
+      "extraLarge": "ios+macos",
+      "large": "ios+macos",
+      "mini": "ios+macos",
+      "regular": "ios+macos",
+      "small": "ios+macos"
+    },
+    "secureField": {
+      "extraLarge": "ios+macos",
+      "large": "ios+macos",
+      "mini": "ios+macos",
+      "regular": "ios+macos",
+      "small": "ios+macos"
+    }
+  }
+}

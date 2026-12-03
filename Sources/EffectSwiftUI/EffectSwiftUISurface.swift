@@ -288,7 +288,7 @@ struct NodeView: View {
                 .clipInspectionTargets()
                 #endif
         case "form":
-            Form { children }
+            node.presentationControls.applyFormStyle(Form { children })
                 #if DEBUG
                 .clipInspectionTargets()
                 #endif
@@ -320,7 +320,9 @@ struct NodeView: View {
                 .keyboardShortcut(node.shortcut)
                 .nativeControl(node)
         case "checkbox":
+            // The generated style is closer to the Toggle, so it replaces the builder's macOS checkbox default.
             Toggle(isOn: Binding(get: { node.checked }, set: { node.change(checked: $0) })) { node.labelModifiers.apply(to: label) }
+                .modifier(node.inputControls)
                 #if os(macOS)
                 .toggleStyle(.checkbox)
                 #endif
@@ -331,10 +333,22 @@ struct NodeView: View {
             // One initializer in every state, so title, range, step and value writes update the same stepper.
             Stepper(node.text, value: Binding(get: { node.stepperValue }, set: { node.change(stepper: $0) }),
                     in: node.stepperRange, step: node.stepperStep)
+                .modifier(node.inputControls)
                 .nodeHint(node.hintText)
         case "slider":
-            Slider(value: Binding(get: { node.value }, set: { node.change(value: $0) }), in: 0...1)
-                .frame(width: 160)
+            // SwiftUI sizes the slider; style width and frame props set a fixed width. Adding or removing a step
+            // selects the other initializer.
+            let range = node.sliderBounds
+            let value = Binding(get: { min(max(node.value, range.lowerBound), range.upperBound) }, set: { node.change(value: $0) })
+            Group {
+                // SwiftUI traps if the range contains no whole stride or the stride count overflows Int.
+                // Keep independent writes safe: cap an oversized step and use continuous input below index precision.
+                let span = range.upperBound - range.lowerBound
+                if let step = node.sliderStep, span / step <= Double(NativeNode.safeIntegers.upperBound) {
+                    Slider(value: value, in: range, step: min(span, step))
+                } else { Slider(value: value, in: range) }
+            }
+                .modifier(node.inputControls)
                 .nativeControl(node)
         case "progress":
             // One initializer and label type for every state: value, total and title changes
@@ -342,6 +356,7 @@ struct NodeView: View {
             ProgressView(value: node.progress, total: node.total) {
                 if !node.text.isEmpty { Text(verbatim: node.text) }
             }
+            .modifier(node.inputControls)
             .nodeHint(node.hintText)
         case "gauge":
             // One Apple overload per set of label slots, all macOS 13 / iOS 16, with verbatim Text in each slot. Within
@@ -368,6 +383,7 @@ struct NodeView: View {
                         maximumValueLabel: { Text(verbatim: bounds.maximum) }
                 }
             }
+            .modifier(node.inputControls)
             .nodeHint(node.hintText)
         case "labeledContent":
             // LabeledContent(_:value:) with String title and value: the StringProtocol overload (macOS 13, iOS 16), so
@@ -377,6 +393,7 @@ struct NodeView: View {
         case "symbolLabel":
             // A String title selects the StringProtocol overload: verbatim, like h.label.
             Label(node.text, systemImage: node.systemImage)
+                .modifier(node.symbolLabelControls)
                 .modifier(NodeTextStyle(style: node.style))
                 .nodeHint(node.hintText)
         case "assetImage":
@@ -392,39 +409,38 @@ struct NodeView: View {
                 .nodeLabel(node.controlLabel)
                 .nodeHint(node.hintText)
         case "rectangle", "roundedRectangle", "capsule", "circle", "ellipse":
-            // One view type in every state, so adding or removing a fill or stroke never remounts the shape.
-            // Shape.stroke(_:lineWidth:) is centered on the path and the overlay does not clip it. A stroked shape
-            // without a fill draws no fill, as that overload does; an explicit fill is drawn under the stroke.
-            // A clear, zero-width stroke draws nothing.
-            shape
-                .fill(node.shapeFill.map { AnyShapeStyle($0) } ??
-                      (node.shapeStroke == nil ? AnyShapeStyle(ForegroundStyle()) : AnyShapeStyle(Color.clear)))
-                .overlay { shape.stroke(node.shapeStroke?.color ?? .clear, lineWidth: node.shapeStroke?.lineWidth ?? 0) }
-                .modifier(NodeAspectRatio(value: node.style?.aspectRatio))
+            // One view type in every state, so adding or removing a fill, stroke or border never remounts the shape.
+            // Shape.stroke(_:style:) is centered on the path and the overlay does not clip it.
+            // InsettableShape.strokeBorder(_:style:antialiased:) insets the same shape by half the line width, so the
+            // border lies wholly inside it. A shape with only a stroke or border draws no fill, as those overloads do;
+            // an explicit fill is drawn first, then the border, then the stroke. A clear, zero-width stroke draws nothing.
+            stockShape.modifier(NodeAspectRatio(value: node.style?.aspectRatio))
         default: EmptyView()
         }
     }
 
-    // One fill path for every stock shape. AnyShape (macOS 13, iOS 16) keeps each shape's own
-    // path and sizing; the package's macOS 14 / iOS 17 floor needs no availability check.
-    private var shape: AnyShape {
+    private func painted(_ shape: some InsettableShape) -> some View {
+        let stroke = node.shapeStroke, border = node.shapeStrokeBorder
+        return shape.fill(node.shapeFill.map { AnyShapeStyle($0) } ??
+                (stroke == nil && border == nil ? AnyShapeStyle(ForegroundStyle()) : AnyShapeStyle(Color.clear)))
+            .overlay { if let border { shape.strokeBorder(border.color, style: border.style) } }
+            .overlay { if let stroke { shape.stroke(stroke.color, style: stroke.style) } }
+    }
+
+    @ViewBuilder private var stockShape: some View {
         switch node.kind {
-        // Without a cornerStyle, call the initializers without `style:` so the SDK's default applies.
-        // A set cornerSize takes precedence over cornerRadius.
         case "roundedRectangle":
-            if let size = node.cornerSize {
-                if let style = node.cornerStyle { AnyShape(RoundedRectangle(cornerSize: size, style: style)) }
-                else { AnyShape(RoundedRectangle(cornerSize: size)) }
-            } else if let style = node.cornerStyle {
-                AnyShape(RoundedRectangle(cornerRadius: node.cornerRadius, style: style))
-            } else {
-                AnyShape(RoundedRectangle(cornerRadius: node.cornerRadius))
+            let shape = switch (node.cornerSize, node.cornerStyle) {
+            case let (size?, style?): RoundedRectangle(cornerSize: size, style: style)
+            case let (size?, nil): RoundedRectangle(cornerSize: size)
+            case let (nil, style?): RoundedRectangle(cornerRadius: node.cornerRadius, style: style)
+            case (nil, nil): RoundedRectangle(cornerRadius: node.cornerRadius)
             }
-        case "capsule":
-            if let style = node.cornerStyle { AnyShape(Capsule(style: style)) } else { AnyShape(Capsule()) }
-        case "circle": AnyShape(Circle())
-        case "ellipse": AnyShape(Ellipse())
-        default: AnyShape(Rectangle())
+            painted(shape)
+        case "capsule": painted(node.cornerStyle.map { Capsule(style: $0) } ?? Capsule())
+        case "circle": painted(Circle())
+        case "ellipse": painted(Ellipse())
+        default: painted(Rectangle())
         }
     }
 
@@ -527,9 +543,11 @@ private struct SheetAnchor: View {
                 node.sheetDismissed()
                 closing = false
             }) {
+                // Always applied: the omitted value is the system's [.large], so setting or clearing detents keeps this content.
                 VStack(alignment: .leading) {
                     ForEach(node.children, id: \.self) { child in NodeView(node: child) }
                 }
+                .presentationDetents(node.presentationControls.presentationDetentsValue)
             }
     }
 }
@@ -545,7 +563,14 @@ private struct AnchoredPresentation: View {
             let presented = Binding(get: { node.isPresented }, set: { if !$0 { node.dismissFromSystem() } })
             switch node.kind {
             case "popover":
-                anchor.popover(isPresented: presented) {
+                let controls = node.presentationControls
+                #if compiler(>=6.0.2)
+                // The SDK maps nil to any edge on macOS 15.1/iOS 18.1+, ignores the edge on 15.0/18.0 and uses top earlier.
+                let arrowEdge = controls.arrowEdgeValue
+                #else
+                let arrowEdge = controls.arrowEdgeValue ?? .top
+                #endif
+                anchor.popover(isPresented: presented, attachmentAnchor: controls.attachmentAnchorValue, arrowEdge: arrowEdge) {
                     VStack(alignment: .leading) {
                         ForEach(node.children.dropFirst(), id: \.self) { NodeView(node: $0) }
                     }
@@ -553,7 +578,7 @@ private struct AnchoredPresentation: View {
             case "alert":
                 anchor.alert(node.text, isPresented: presented) { actions } message: { message }
             default:
-                anchor.confirmationDialog(node.text, isPresented: presented, titleVisibility: .visible) { actions } message: { message }
+                anchor.confirmationDialog(node.text, isPresented: presented, titleVisibility: node.presentationControls.titleVisibilityValue) { actions } message: { message }
             }
         } else {
             Text(verbatim: "\(node.kind) needs an anchor child")
@@ -582,7 +607,10 @@ private struct NodeTabView: View {
             TabView(selection: Binding(get: { node.tabSelection }, set: { node.requestTab(from: selection, to: $0) })) {
                 ForEach(Array(tabs.enumerated()), id: \.element.id) { index, tab in
                     NodeView(node: pages[index]).id(ObjectIdentifier(pages[index]))
-                        .tabItem { Text(verbatim: tab.title) }
+                        .tabItem {
+                            if let systemImage = tab.systemImage { Label { Text(verbatim: tab.title) } icon: { Image(systemName: systemImage) } }
+                            else { Text(verbatim: tab.title) }
+                        }
                         .tag(tab.id)
                 }
             }
@@ -644,18 +672,14 @@ private struct SingleLineField: View {
             editRevision &+= 1
             node.editText(value)
         })
-        if node.kind == "secureField" {
-            SecureField(node.controlLabel, text: text)
-        } else {
-            let field = TextField(node.controlLabel, text: text, prompt: Text(verbatim: node.controlLabel))
-                .submitLabel(node.submitLabel.native)
-                .nodeLabel(node.fieldAccessibilityLabel)
-            switch node.textFieldStyle {
-            case .plain: field.textFieldStyle(.plain)
-            case .roundedBorder: field.textFieldStyle(.roundedBorder)
-            case nil: field
-            }
+        // Both fields share the submit label, accessibility label, style and size modifiers.
+        Group {
+            if node.kind == "secureField" { SecureField(node.controlLabel, text: text) }
+            else { TextField(node.controlLabel, text: text, prompt: Text(verbatim: node.controlLabel)) }
         }
+            .submitLabel(node.submitLabel.native)
+            .nodeLabel(node.fieldAccessibilityLabel)
+            .modifier(node.inputControls)
     }
 }
 

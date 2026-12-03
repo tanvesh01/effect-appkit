@@ -77,10 +77,25 @@ export function cornerSize(value: unknown): boolean {
   return record(value, (k, v) => (k === "width" || k === "height") && number(numberRule("cornerRadius")!, v), 2)
 }
 
-// Shape.stroke(_:lineWidth:): a solid color and a positive width. Not style.border, which is an inset strokeBorder.
+// Both shape stroke props accept the same StrokeStyle fields. Reject fields that JSON would omit or coerce.
 export function shapeStroke(value: unknown): boolean {
-  return record(value, (k, v) => k === "color" ? color(v) :
-    k === "lineWidth" && typeof v === "number" && Number.isFinite(v) && v > 0, 2)
+  return record(value, (k, v) => {
+    switch (k) {
+      case "color": return color(v)
+      case "lineWidth": return typeof v === "number" && Number.isFinite(v) && v > 0
+      case "lineCap": case "lineJoin": return typeof v === "string" && Object.hasOwn(schema["x-shape-stroke"][k], v)
+      case "miterLimit": return typeof v === "number" && Number.isFinite(v) && v >= 0
+      case "dashPhase": return typeof v === "number" && Number.isFinite(v)
+      case "dash":
+        if (!Array.isArray(v) || Object.getPrototypeOf(v) !== Array.prototype || Reflect.ownKeys(v).length !== v.length + 1) return false
+        for (let i = 0; i < v.length; i++) {
+          const d = Object.getOwnPropertyDescriptor(v, i)
+          if (!d?.enumerable || typeof d.value !== "number" || !Number.isFinite(d.value) || d.value < 0) return false
+        }
+        return true
+      default: return false
+    }
+  }) && Object.hasOwn(value as object, "color") && Object.hasOwn(value as object, "lineWidth")
 }
 
 // aspectRatio has no inert value, so adding or removing it changes the view type and remounts the view.

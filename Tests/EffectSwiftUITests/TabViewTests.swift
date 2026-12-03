@@ -44,7 +44,7 @@ final class TabViewTests: XCTestCase {
         let runtime = try EffectSwiftUIRuntime(script: """
             const tabs = __suCreate('tabView', ''), step = __suCreate('button',''), log = __suCreate('label','');
             for (const n of [tabs, step, log]) __suInsert(__suRoot,n,null);
-            const items = [{id:'inbox',title:'Inbox tab'}, {id:'map',title:'Map tab'}];
+            const items = [{id:'inbox',title:'Inbox tab'}, {id:'map',title:'Map tab',systemImage:'map'}];
             for (const {id} of items) {
               const page = __suCreate('custom:TabProbe',''); __suSet(page,'props',JSON.stringify(id)); __suInsert(tabs,page,null);
             }

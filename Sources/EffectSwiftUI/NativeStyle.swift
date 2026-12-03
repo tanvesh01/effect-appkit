@@ -229,13 +229,28 @@ private struct ResizableValue: Decodable {
 }
 
 extension NativeStyle {
-    /// A shape's {"color", "lineWidth"} stroke. The width must be finite and greater than 0.
-    static func stroke(_ json: String) throws -> (color: Color, lineWidth: CGFloat) {
+    /// A shape's StrokeStyle: {"color", "lineWidth"} with optional lineCap, lineJoin, miterLimit, dash and dashPhase.
+    /// The width must be finite and greater than 0; the miter limit and each dash length finite and at least 0.
+    /// An omitted field keeps StrokeStyle's default.
+    static func stroke(_ json: String) throws -> (color: Color, style: StrokeStyle) {
         let stroke = try JSONDecoder().decode(StrokeValue.self, from: Data(json.utf8))
         guard stroke.lineWidth.isFinite && stroke.lineWidth > 0 else {
             throw InvalidStyle("stroke.lineWidth must be a finite number greater than 0")
         }
-        return (try stroke.color.color(at: "stroke.color"), CGFloat(stroke.lineWidth))
+        guard stroke.miterLimit.map({ $0.isFinite && $0 >= 0 }) ?? true else {
+            throw InvalidStyle("stroke.miterLimit must be a finite number >= 0")
+        }
+        guard stroke.dash?.allSatisfy({ $0.isFinite && $0 >= 0 }) ?? true else {
+            throw InvalidStyle("stroke.dash must be finite numbers >= 0")
+        }
+        guard stroke.dashPhase?.isFinite ?? true else { throw InvalidStyle("stroke.dashPhase must be a finite number") }
+        var style = StrokeStyle(lineWidth: CGFloat(stroke.lineWidth))
+        if let cap = stroke.lineCap { style.lineCap = cap.native }
+        if let join = stroke.lineJoin { style.lineJoin = join.native }
+        if let limit = stroke.miterLimit { style.miterLimit = CGFloat(limit) }
+        if let dash = stroke.dash { style.dash = dash.map { CGFloat($0) } }
+        if let phase = stroke.dashPhase { style.dashPhase = CGFloat(phase) }
+        return (try stroke.color.color(at: "stroke.color"), style)
     }
 }
 
@@ -264,15 +279,27 @@ private struct CornerSizeValue: Decodable {
 }
 
 private struct StrokeValue: Decodable {
-    enum CodingKeys: String, CodingKey { case color, lineWidth }
+    enum CodingKeys: String, CodingKey { case color, lineWidth, lineCap, lineJoin, miterLimit, dash, dashPhase }
     let color: StyleColor
     let lineWidth: Double
+    let lineCap: ShapeStrokeLineCap?
+    let lineJoin: ShapeStrokeLineJoin?
+    let miterLimit, dashPhase: Double?
+    let dash: [Double]?
     init(from decoder: Decoder) throws {
         // checkFields also checks a palette nested under "color".
         try checkFields(decoder.container(keyedBy: Field.self), permitted: CodingKeys.self)
         let fields = try decoder.container(keyedBy: CodingKeys.self)
         color = try fields.decode(StyleColor.self, forKey: .color)
         lineWidth = try fields.decode(Double.self, forKey: .lineWidth)
+        func optional<T: Decodable>(_ key: CodingKeys) throws -> T? {
+            fields.contains(key) ? try fields.decode(T.self, forKey: key) : nil
+        }
+        lineCap = try optional(.lineCap)
+        lineJoin = try optional(.lineJoin)
+        miterLimit = try optional(.miterLimit)
+        dash = try optional(.dash)
+        dashPhase = try optional(.dashPhase)
     }
 }
 

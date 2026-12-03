@@ -4,6 +4,10 @@ import type { Bridge, NativeNode } from "./swiftui.js"
 import { encodeResizable, encodeStyle } from "./style.js"
 import schema from "../schema/style.schema.json" with { type: "json" }
 import buttonControls from "../schema/button-controls.json" with { type: "json" }
+import symbolLabelControls from "../schema/symbol-label-controls.json" with { type: "json" }
+
+const nodeControls: Partial<Record<string, string[]>> = { button: Object.keys(buttonControls), symbolLabel: Object.keys(symbolLabelControls) }
+import inputControls from "../schema/input-controls.json" with { type: "json" }
 import layoutControls from "../schema/layout-controls.json" with { type: "json" }
 
 export type Outcome = { _tag: "Updated" | "Failed"; seq: number } | { _tag: "Ignored"; reason: string } | { _tag: "Unknown" }
@@ -46,7 +50,9 @@ type Display = { style?: string; disabled?: true; labelsHidden?: true; modifiers
   | { kind: "disclosureGroup"; value: string; isExpanded: boolean; children: Display[] }
   | { kind: "sectionWithFooter"; value: string; footer: string; children: Display[] }
   | { kind: "label"; value: string; lineLimit?: number | null }
-  | { kind: "text" | "slider"; value: string }
+  | { kind: "text"; value: string }
+  // bounds is the bridge wire: "" for the default, otherwise its JSON. step is "" without a step.
+  | { kind: "slider"; value: string; bounds: string; step: string }
   | { kind: "button"; value: string; children: Display[] }
   | { kind: "checkbox"; value: string; checked: boolean }
   // value is the title. range is the bridge wire: "" for the default, otherwise its JSON. step defaults to 1.
@@ -65,10 +71,10 @@ type Display = { style?: string; disabled?: true; labelsHidden?: true; modifiers
       symbolRenderingMode: string; foregroundStyles: string }
   // fill and stroke are bridge wires: "" when unset, otherwise their JSON.
   // cornerStyle is "" for SwiftUI's default.
-  | { kind: "rectangle" | "circle" | "ellipse"; fill: string; stroke: string }
-  | { kind: "capsule"; fill: string; stroke: string; cornerStyle: string }
+  | { kind: "rectangle" | "circle" | "ellipse"; fill: string; stroke: string; strokeBorder: string }
+  | { kind: "capsule"; fill: string; stroke: string; strokeBorder: string; cornerStyle: string }
   // cornerSize is "" when unset, otherwise its JSON; when set it takes precedence over cornerRadius.
-  | { kind: "roundedRectangle"; fill: string; stroke: string; cornerStyle: string; cornerRadius: number; cornerSize: string })
+  | { kind: "roundedRectangle"; fill: string; stroke: string; strokeBorder: string; cornerStyle: string; cornerRadius: number; cornerSize: string })
 export type Match = { tag: string; instance: number; path: string; component: string }
 export interface InspectionBridge {
   __suDevToolsMatch(node: NativeNode, key: string, value: string): boolean
@@ -156,6 +162,7 @@ export function visualHistory(bridge: Bridge & InspectionBridge) {
           const children: Display[] = []
           for (const kid of rec.kids ?? []) displays(kid, children)
           display = { kind, children }
+          if (kind === "form" && typeof props?.formStyle === "string") display.modifiers = { formStyle: props.formStyle }
           if (kind === "list" && Array.isArray(props?.rowIDs)) {
             display.modifiers = { rowIDs: JSON.stringify(props.rowIDs), selection: String(props.selection ?? "") }
           }
@@ -185,14 +192,11 @@ export function visualHistory(bridge: Bridge & InspectionBridge) {
           const children: Display[] = []
           for (const kid of rec.kids ?? []) displays(kid, children)
           display = { kind, value: String(props?.title ?? ""), children }
-          for (const key of Object.keys(buttonControls)) {
-            const wire = props?.[key]
-            if (typeof wire === "string") (display.modifiers ??= {})[key] = wire
-          }
           break
         }
         case "checkbox": display = { kind, value: String(props?.title ?? ""), checked: props?.checked === true }; break
-        case "slider": display = { kind, value: String(props?.value ?? 0) }; break
+        case "slider": display = { kind, value: String(props?.value ?? 0), bounds: rangeWire(props?.bounds),
+          step: typeof props?.step === "number" ? String(props.step) : "" }; break
         case "stepper": display = { kind, value: String(props?.title ?? ""), stepValue: typeof props?.value === "number" ? props.value : 0,
           range: rangeWire(props?.range), step: typeof props?.step === "number" ? props.step : 1 }; break
         case "gauge": display = { kind, value: String(props?.title ?? ""), gaugeValue: typeof props?.value === "number" ? props.value : 0,
@@ -223,7 +227,7 @@ export function visualHistory(bridge: Bridge & InspectionBridge) {
         // Committed props already passed the host's checks; the drawing replays the same bridge writes.
         case "rectangle": case "capsule": case "circle": case "ellipse": case "roundedRectangle": {
           const wire = (value: unknown) => value === undefined ? "" : JSON.stringify(value)
-          const shape = { fill: wire(props?.fill), stroke: wire(props?.stroke) }
+          const shape = { fill: wire(props?.fill), stroke: wire(props?.stroke), strokeBorder: wire(props?.strokeBorder) }
           const cornerStyle = typeof props?.cornerStyle === "string" ? props.cornerStyle : ""
           display = kind === "roundedRectangle"
             ? { kind, ...shape, cornerStyle, cornerRadius: typeof props?.cornerRadius === "number" ? props.cornerRadius : 0,
@@ -245,6 +249,16 @@ export function visualHistory(bridge: Bridge & InspectionBridge) {
           if (props?.[key] !== undefined) (display.modifiers ??= {})[key] = String(props[key])
         }
       }
+      // SDK-snapshot controls: each wire is its string value.
+      if (kind === display.kind && Object.hasOwn(nodeControls, kind)) {
+        for (const key of nodeControls[kind]!) {
+          const wire = props?.[key]
+          if (typeof wire === "string") (display.modifiers ??= {})[key] = wire
+        }
+      }
+      for (const [key, kinds] of Object.entries(inputControls)) {
+        if (kind === display.kind && Object.hasOwn(kinds, kind) && typeof props?.[key] === "string") (display.modifiers ??= {})[key] = props[key]
+      }
       for (const [key, kinds] of Object.entries(layoutControls)) {
         if (kind === display.kind && Object.hasOwn(kinds, kind) && props?.[key] !== undefined) {
           (display.modifiers ??= {})[key] = String(props[key])
@@ -253,7 +267,7 @@ export function visualHistory(bridge: Bridge & InspectionBridge) {
       for (const key of ["disabled", "labelsHidden"] as const) {
         if (kind === display.kind && Object.hasOwn(schema["x-node-props"][key], kind) && props?.[key] === true) display[key] = true
       }
-      units += "value" in display ? display.value.length : "fill" in display ? display.fill.length + display.stroke.length +
+      units += "value" in display ? display.value.length : "fill" in display ? display.fill.length + display.stroke.length + display.strokeBorder.length +
         ("cornerSize" in display ? display.cornerSize.length : 0) : 0
       output.push(display)
       if (kind.startsWith("custom:") && rec.kids) for (const kid of rec.kids) displays(kid, output)
@@ -278,7 +292,11 @@ export function visualHistory(bridge: Bridge & InspectionBridge) {
     if (item.kind === "label" && item.lineLimit !== undefined) bridge.__suSet(node, "lineLimit", String(item.lineLimit))
     if (item.modifiers) for (const [key, wire] of Object.entries(item.modifiers)) bridge.__suSet(node, key, wire)
     if (item.kind === "sectionWithFooter") bridge.__suSet(node, "footer", item.footer)
-    if (item.kind === "slider") bridge.__suSet(node, "value", item.value)
+    if (item.kind === "slider") {
+      if (item.bounds !== "") bridge.__suSet(node, "bounds", item.bounds)
+      if (item.step !== "") bridge.__suSet(node, "step", item.step)
+      bridge.__suSet(node, "value", item.value)
+    }
     if (item.kind === "checkbox") bridge.__suSet(node, "checked", String(item.checked))
     if (item.kind === "disclosureGroup") bridge.__suSet(node, "isExpanded", String(item.isExpanded))
     if (item.kind === "stepper") {
@@ -312,6 +330,7 @@ export function visualHistory(bridge: Bridge & InspectionBridge) {
     }
     if ("fill" in item && item.fill !== "") bridge.__suSet(node, "fill", item.fill)
     if ("stroke" in item && item.stroke !== "") bridge.__suSet(node, "stroke", item.stroke)
+    if ("strokeBorder" in item && item.strokeBorder !== "") bridge.__suSet(node, "strokeBorder", item.strokeBorder)
     if (item.kind === "roundedRectangle") {
       bridge.__suSet(node, "cornerRadius", String(item.cornerRadius))
       if (item.cornerSize !== "") bridge.__suSet(node, "cornerSize", item.cornerSize)

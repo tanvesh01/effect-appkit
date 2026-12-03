@@ -1,6 +1,6 @@
 ---
-title: Text and images
-description: Display a title, an SF Symbol, or an image from the app bundle.
+title: Text, images and shapes
+description: Display text and images, and compare centered strokes with inside borders on native shapes.
 ---
 
 Use `h.symbolLabel` to pair an SF Symbol with text. Return this expression from your component’s `view`. The `style` prop gives the label its padding, rounded background, and light and dark colors.
@@ -48,3 +48,34 @@ For an icon alone, use `h.symbolImage.prop("systemName", "map")`. For an image y
 Set `.prop("lineLimit", 1)` on a label to keep a title on one line. See the [control reference](../guides/swiftui-controls.mdx) for truncation, alignment, font weight, and symbol rendering.
 
 On `h.label`, set `textSelectable` to `true` so a reader can select text, or `accessibilityHeading` to `true` to mark a heading for assistive technology. Neither changes the wording. Use `fontSize` for an explicit system font size in positive points; use `style.textStyle` for a semantic size instead.
+
+## Compare an inside border with a centered stroke
+
+Both rounded rectangles have a 96 × 56 pt frame, a 14 pt corner radius, and an 8 pt outline. `strokeBorder` stays inside the frame. `stroke` extends 4 pt beyond each edge, so the right rectangle looks larger even though its frame is the same size.
+
+```ts
+h.row.prop("style", { spacing: 32, padding: 16 }).children(
+  ...(["strokeBorder", "stroke"] as const).map((outline) =>
+    h.stack.prop("style", { alignment: "center", spacing: 12 }).children(
+      h.roundedRectangle
+        .prop("cornerRadius", 14)
+        .prop("style", { width: 96, height: 56 })
+        .prop(outline, { color: "accent", lineWidth: 8 }),
+      h.label.prop("value", outline),
+    ),
+  ),
+);
+```
+
+<Tabs sync ariaLabel="Rounded rectangle strokes by platform">
+  <Tab title="iOS">
+    <Frame caption="iOS · Inside border (left), centered stroke (right)">
+      <img width="272" src="/images/rounded-strokes-ios.webp" alt="Two rounded rectangles on iOS. The right outline extends beyond the shared frame size." />
+    </Frame>
+  </Tab>
+  <Tab title="macOS">
+    <Frame caption="macOS · Inside border (left), centered stroke (right)">
+      <img width="272" src="/images/rounded-strokes-macos.webp" alt="Two rounded rectangles on macOS. The left outline stays inside the frame; the right extends outside." />
+    </Frame>
+  </Tab>
+</Tabs>
