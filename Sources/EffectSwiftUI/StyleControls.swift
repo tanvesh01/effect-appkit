@@ -20,6 +20,8 @@ enum NodePropControls {
     static let fontSize: Set<String> = ["label"]
     static let fontFamily: Set<String> = ["label"]
     static let relativeFrame: Set<String> = ["stack", "row"]
+    static let contextMenu: Set<String> = ["row"]
+    static let help: Set<String> = ["button"]
     static let columns: Set<String> = ["table"]
     static let rows: Set<String> = ["table"]
     static let selection: Set<String> = ["table", "list"]

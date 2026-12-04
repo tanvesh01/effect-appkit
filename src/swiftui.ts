@@ -120,6 +120,7 @@ type NodeValues = { disabled: boolean; labelsHidden: boolean; isExpanded: boolea
   accessibilityHeading: boolean; textSelectable: boolean; fontSize: number; fontFamily: string
   horizontalSpacing: number; verticalSpacing: number; minLength: number
   relativeFrame: RelativeFrame; scrollTo: ScrollRequest; scrollAnchor: string
+  contextMenu: ReadonlyArray<{ readonly id: string; readonly title: string }>; help: string
   columns: readonly TableColumn[]; rows: readonly TableRow[]; sort: TableSort; selection: string
   presentationDetents: readonly PresentationDetent[] }
 type LabelModifiers = typeof schema["x-label-modifiers"]
@@ -236,7 +237,9 @@ type Tags<Msg> = {
   readonly spacer: Control<Msg, BuiltInProps<"spacer">, {}>
   readonly divider: Control<Msg, BuiltInProps<"divider">, {}>
   readonly stack: Layout<Msg, BuiltInProps<"stack", "leading" | "center" | "trailing">>
-  readonly row: Layout<Msg, BuiltInProps<"row", "top" | "center" | "bottom">, { drop: readonly LocalFileReference[] }>
+  readonly row: Layout<Msg, BuiltInProps<"row", "top" | "center" | "bottom">, {
+    mouseenter: undefined; mouseleave: undefined; contextAction: string; drop: readonly LocalFileReference[]
+  }>
   readonly zStack: Layout<Msg, BuiltInProps<"zStack", StyleAlignment>>
   readonly grid: Layout<Msg, BuiltInProps<"grid">>
   readonly gridRow: GridRowBuilder<Msg>
@@ -492,6 +495,13 @@ export function makeHost(bridge: Bridge): Renderer.Host<NativeNode> {
         s.send?.(event)
         return
       }
+      if (s.kind === "row") {
+        if (typeof payload === "boolean") s.send?.(payload ? "mouseenter" : "mouseleave")
+        else if (isPageID(payload)) s.send?.("contextAction", payload)
+        else if (Array.isArray(payload) && payload.length && payload.every(isLocalFileReference)) s.send?.("drop", payload)
+        else throw new TypeError("SwiftUI: expected a hover state, context action ID or dropped files")
+        return
+      }
       if (s.kind === "disclosureGroup") {
         if (typeof payload !== "boolean") throw new TypeError("SwiftUI: expected a boolean expansion request")
         s.send?.("change", payload)
@@ -500,11 +510,6 @@ export function makeHost(bridge: Bridge): Renderer.Host<NativeNode> {
       if (s.kind === "fileImporter") {
         if (!isLocalFileReference(payload)) throw new TypeError("SwiftUI: expected a selected file")
         s.send?.("select", payload)
-        return
-      }
-      if (s.kind === "row") {
-        if (!Array.isArray(payload) || !payload.length || !payload.every(isLocalFileReference)) throw new TypeError("SwiftUI: expected dropped files")
-        s.send?.("drop", payload)
         return
       }
       if (s.kind === "navigationStack") {
@@ -594,18 +599,18 @@ export function makeHost(bridge: Bridge): Renderer.Host<NativeNode> {
         bridge.__suSet(node, key, value === undefined ? "" : String(value))
         return
       }
-      if ((key === "columns" || key === "rows") && Object.hasOwn(nodeProps[key]!, kind)) {
+      if ((key === "contextMenu" || key === "columns" || key === "rows") && Object.hasOwn(nodeProps[key]!, kind)) {
         const items = value === undefined ? [] : Array.isArray(value) ? [...value] : null
         if (!items || !items.every(item => item && isPageID(item.id)) || new Set(items.map(item => item.id)).size !== items.length) {
           throw new TypeError(`SwiftUI: '${key}' needs distinct nonempty NFC IDs`)
         }
         const wire = items.map(item => {
-          if (key === "columns" && typeof item.title === "string") return { id: item.id, title: item.title }
+          if (key !== "rows" && typeof item.title === "string") return { id: item.id, title: item.title }
           if (key === "rows" && item.cells && typeof item.cells === "object" && !Array.isArray(item.cells)) {
             const cells = Object.entries(item.cells)
             if (cells.every(([id, text]) => isPageID(id) && typeof text === "string")) return { id: item.id, cells: Object.fromEntries(cells) }
           }
-          throw new TypeError(`SwiftUI: invalid table ${key} descriptor`)
+          throw new TypeError(`SwiftUI: invalid ${kind} ${key} descriptor`)
         })
         bridge.__suSet(node, key, JSON.stringify(wire))
         return
@@ -844,6 +849,7 @@ export function makeHost(bridge: Bridge): Renderer.Host<NativeNode> {
         return
       }
       if (!(key === "accessibilityIdentifier" && !isSection(kind) && !isPresentation(kind) ||
+        key === "help" && Object.hasOwn(nodeProps.help!, kind) ||
         key === "scrollAnchor" && Object.hasOwn(nodeProps.scrollAnchor!, kind) ||
         (key === "title" || key === "message") && Object.hasOwn(schema["x-node-props"][key], kind) ||
         key === "placeholder" && Object.hasOwn(schema["x-node-props"].placeholder, kind) ||
@@ -903,12 +909,16 @@ export function makeHost(bridge: Bridge): Renderer.Host<NativeNode> {
         const supported = singleLine ? Object.hasOwn(fields.stringEvents, name) : name === event || (s.kind === "textEditor" && name === "submit") ||
           (s.kind === "table" && (name === "select" || name === "sort")) ||
           (s.kind === "list" && name === "select") ||
+          (s.kind === "row" && (name === "contextAction" || name === "mouseenter" || name === "mouseleave")) ||
           (name === "accessibilityAction" && Object.hasOwn(nodeProps[name]!, s.kind))
         if (!supported) throw new Error(`SwiftUI: unsupported '${name}' event on <${s.kind}>`)
         if (options[name]?.preventDefault) throw new Error(`SwiftUI: ${s.kind} ${name} is not cancellable`)
         if (handlers[name]) listening = true
       }
-      if (s.kind === "row") bridge.__suSet(node, "acceptsFileDrops", String(handlers.drop !== undefined))
+      if (s.kind === "row") {
+        bridge.__suSet(node, "acceptsFileDrops", String(handlers.drop !== undefined))
+        bridge.__suSet(node, "listensForHover", String(handlers.mouseenter !== undefined || handlers.mouseleave !== undefined))
+      }
       if (listening) s.send = (name, payload) => {
         const handler = handlers[name]
         if (handler !== undefined) dispatch(name, handler, payload)

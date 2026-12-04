@@ -46,6 +46,8 @@
     "fontSize": { "label": true },
     "fontFamily": { "label": true },
     "relativeFrame": { "stack": true, "row": true },
+    "contextMenu": { "row": true },
+    "help": { "button": true },
     "columns": { "table": true },
     "rows": { "table": true },
     "selection": { "table": true, "list": true },

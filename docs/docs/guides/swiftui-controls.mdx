@@ -181,6 +181,22 @@ Use distinct, nonempty NFC strings. Derive IDs and children from the same ordere
 
 These bindings cover eager grid layout and flat single selection. Lazy stacks need child-lifetime rules. `zStack` does not define overlay or background sizing. Grids do not expose custom alignment guides, cell anchors or unsized axes. A divider still uses the native constructor. Live scroll positions need a feedback contract. Section selection, delete/move requests, rich table cells, multiple selection and secondary sort descriptors need separate native designs. Compact-width table presentation is not part of this contract.
 
+## Attach actions to a row
+
+Give each context action a distinct, nonempty NFC ID and a title. The row that opens the menu receives the chosen ID. Capture that row's ID in the handler; the selected row can be different. Escape dismisses the menu without sending an action. An empty or omitted `contextMenu` removes the menu.
+
+```ts
+h.row.key(id).prop("contextMenu", [{ id: "pin", title: "Pin" }])
+  .on("contextAction", action => Message.Menu({ id, action }))
+  .on("mouseenter", Message.Enter({ id })).on("mouseleave", Message.Leave({ id }))
+  .children(h.label.prop("value", id), h.spacer,
+    ...(model.hovered === id ? [h.button.prop("accessibilityLabel", "Pin")
+      .prop("help", model.pinned ? "Unpin thread" : "Pin thread")
+      .on("press", Message.Pin()).children(h.symbolImage.prop("systemName", "pin"))] : []))
+```
+
+Hover tracks the row's frame, including its children. It needs a pointer. On macOS, `help` shows a native tooltip after the system delay. Set it to `undefined` to remove it. See the [two-row fixture](https://github.com/tanvesh01/effect-swiftui/blob/main/Tests/compatibility/sidebar.ts) for a complete model and keyed list.
+
 ## Size and style a button
 
 Return this row from your component’s `view`. Both buttons send the same `Create` message and use the same prominent glass style. Only `controlSize` changes: small on the left, large on the right.
