@@ -7,6 +7,8 @@ bin=$(swift build --show-bin-path)
 app="$PWD/.build/apps/$product.app"
 contents="$app/Contents"
 mkdir -p "$contents/MacOS"
+mkdir -p "$contents/Resources"
+for bundle in "$bin"/*.bundle; do ditto "$bundle" "$contents/Resources/$(basename "$bundle")"; done
 cp -f "$bin/$product" "$contents/MacOS/$product.new"
 mv -f "$contents/MacOS/$product.new" "$contents/MacOS/$product"
 cat > "$contents/Info.plist" <<EOF

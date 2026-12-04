@@ -266,6 +266,7 @@ type Tags<Msg> = {
   readonly stepper: Control<Msg, StepperProps, { change: number }>
   readonly slider: Control<Msg, SliderProps, { change: number }>
   readonly label: Control<Msg, HintProps & BuiltInProps<"label"> & { value: string }, {}>
+  readonly markdown: Control<Msg, BuiltInProps<"markdown"> & { source: string | undefined }, {}>
   readonly progress: Control<Msg, ProgressProps, {}>
   readonly gauge: Control<Msg, GaugeProps, {}>
   /**
@@ -309,6 +310,7 @@ export const vocabulary: View.Vocabulary<Elements> = {
     slider: new View.ElementBuilder("slider"),
     stepper: new View.ElementBuilder("stepper"),
     label: new View.ElementBuilder("label"),
+    markdown: new View.ElementBuilder("markdown"),
     progress: new View.ElementBuilder("progress"),
     gauge: new View.ElementBuilder("gauge"),
     labeledContent: new View.ElementBuilder("labeledContent"),
@@ -829,7 +831,7 @@ export function makeHost(bridge: Bridge): Renderer.Host<NativeNode> {
         key === "accessibilityHint" && (kind === "button" || kind === "checkbox" || kind === "slider" || kind === "stepper" || kind === "label" || kind === "progress" || kind === "gauge" || kind === "symbolLabel" || kind === "symbolImage") ||
         (kind === "button" || kind === "checkbox" || kind === "stepper" || kind === "progress" || kind === "gauge" || kind === "labeledContent" || kind === "symbolLabel" || kind === "groupBox" || kind === "disclosureGroup" || isSection(kind)) && key === "title" ||
         kind === "label" && key === "value" || key === "value" && Object.hasOwn(schema["x-node-props"].value, kind) || symbolKeys[kind] === key ||
-        kind === "assetImage" && key === "name" ||
+        kind === "assetImage" && key === "name" || kind === "markdown" && key === "source" ||
         (key === "accessibilityLabel" || key === "accessibilityAction") && Object.hasOwn(nodeProps[key]!, kind))) {
         throw new Error(`SwiftUI: unsupported property '${key}' on <${kind}>`)
       }

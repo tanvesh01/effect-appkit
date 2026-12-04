@@ -8,7 +8,9 @@ For the SwiftUI API inventory, run `bun run catalog:refresh`. See [catalog input
 
 **Migrating from Effect AppKit?** The `effect-appkit` npm package and `EffectAppKit` Swift product are deprecated. Existing apps can use the [archived 0.2.x guides](https://tanvesh01.github.io/effect-swiftui/archive/appkit-0.2.x/) and [AppKit 0.2.1 release](https://github.com/tanvesh01/effect-swiftui/releases/tag/0.2.1). SwiftUI is a different renderer: its controls, native registration API and development tools are not drop-in replacements.
 
-To run the examples from a source checkout on macOS 14+ with Xcode and Bun:
+This checkout includes built-in Textual Markdown rendering and requires macOS 15+ or iOS 18+. Apps that still target macOS 14 or iOS 17 can stay on 0.6.2.
+
+To run the examples from a source checkout on macOS 15+ with Xcode and Bun:
 
 ```sh
 bun install --frozen-lockfile --ignore-scripts

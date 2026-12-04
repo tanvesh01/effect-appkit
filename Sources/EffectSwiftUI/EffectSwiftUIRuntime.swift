@@ -580,6 +580,8 @@ final class EffectSwiftUIRuntime {
             if node.text != value { node.text = value }
         case (_, "placeholder") where NodePropControls.placeholder.contains(node.kind):
             if !node.placeholder.utf8.elementsEqual(value.utf8) { node.placeholder = value }
+        case ("markdown", "source"):
+            if !node.text.utf8.elementsEqual(value.utf8) { node.text = value }
         case (_, "accessibilityLabel") where SingleLineFields.kinds.contains(node.kind):
             node.fieldAccessibilityLabel = value
         case (_, _) where InputControls.key(key, kind: node.kind) != nil:
@@ -853,7 +855,7 @@ final class EffectSwiftUIRuntime {
             case _ where SingleLineFields.kinds.contains(kind) || NativeContainers.kinds.contains(kind):
                 node = NativeNode(kind, text: value)
             case "spacer", "divider", "textEditor", "checkbox", "slider", "stepper", "label", "progress", "gauge", "labeledContent", "symbolLabel", "symbolImage", "text",
-                 "assetImage", "rectangle", "roundedRectangle", "capsule", "circle", "ellipse", "table":
+                 "assetImage", "rectangle", "roundedRectangle", "capsule", "circle", "ellipse", "table", "markdown":
                 node = NativeNode(kind, text: value)
             case _ where kind.hasPrefix("custom:"):
                 guard let registration = registrations[String(kind.dropFirst("custom:".count))] else {

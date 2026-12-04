@@ -75,9 +75,9 @@
   "x-style-controls": {
     "aspectRatio": { "symbolImage": true, "assetImage": true, "rectangle": true, "roundedRectangle": true, "capsule": true, "circle": true, "ellipse": true },
     "clipped": { "symbolImage": true, "assetImage": true, "rectangle": true, "roundedRectangle": true, "capsule": true, "circle": true, "ellipse": true },
-    "foreground": { "label": true, "symbolLabel": true, "symbolImage": true },
+    "foreground": { "label": true, "markdown": true, "symbolLabel": true, "symbolImage": true },
     "spacing": { "stack": true, "row": true, "grid": true },
-    "textStyle": { "label": true, "symbolLabel": true, "symbolImage": true },
+    "textStyle": { "label": true, "markdown": true, "symbolLabel": true, "symbolImage": true },
     "tint": { "button": true, "checkbox": true, "slider": true }
   },
   "properties": {

@@ -1,4 +1,5 @@
 import SwiftUI
+import Textual
 
 /// Runs one trusted, self-mounting JavaScriptCore bundle for the lifetime of this surface.
 @MainActor
@@ -301,6 +302,10 @@ struct NodeView: View {
             MultilineEditor(node: node)
         case "textField", "secureField":
             SingleLineField(node: node)
+        case "markdown":
+            StructuredText(node.text, parser: DocumentMarkdownParser())
+                .textual.textSelection(.enabled)
+                .modifier(NodeTextStyle(style: node.style))
         case "label":
             let text = node.labelModifiers.apply(to: label).nodeHint(node.hintText)
                 .accessibilityAddTraits(node.accessibilityHeading ? .isHeader : [])

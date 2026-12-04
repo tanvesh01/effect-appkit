@@ -111,7 +111,7 @@ Set `.prop("disabled", true)` on a button, checkbox, slider, stepper, or text ed
 
 Only read-only `h.labeledContent` accepts `.prop("labelsHidden", true)`. It hides the visual title, not the value. Keep the title for accessibility. `false` or `undefined` removes only the local modifier: an ancestor or the native style can still hide the label.
 
-SwiftUI also supports hiding Toggle and Stepper labels. This renderer defers those bindings: conditionally adding `labelsHidden()` can replace a focused checkbox or interrupt a held stepper. The writable `labelsVisibility` environment value requires macOS 15 or iOS 18, above the package minimums of macOS 14 and iOS 17.
+SwiftUI also supports hiding Toggle and Stepper labels. This renderer does not yet expose those bindings: conditionally adding `labelsHidden()` can replace a focused checkbox or interrupt a held stepper.
 
 Symbol names pass directly to SwiftUI. The running OS determines which symbols exist. Neither symbol builder loads image assets.
 

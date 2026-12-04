@@ -71,6 +71,38 @@ final class EffectSwiftUITests: XCTestCase {
         try await settle { !box.checked }
     }
 
+    func testMarkdownReplyUpdatesClearsAndRestoresWithoutParsingLabels() async throws {
+        let runtime = try EffectSwiftUIRuntime(script: fixture("markdown"))
+        defer { runtime.close() }
+        let document = try XCTUnwrap(child("markdown", in: runtime.root))
+        let next = try XCTUnwrap(child("button", in: runtime.root))
+        let label = try XCTUnwrap(child("label", in: runtime.root))
+        let parser = DocumentMarkdownParser()
+        let original = document.text
+        XCTAssertTrue(original.hasSuffix("\n```"))
+        for (title, expected) in [("Append text", "```"), ("Clear", String(original.dropLast(4))), ("Restore", ""), ("Start stream", original)] {
+            next.press()
+            try await settle { next.text == title }
+            XCTAssertEqual(document.text, expected)
+            XCTAssertEqual(document.style != nil, expected == original)
+            let rendered = try parser.attributedString(for: document.text)
+            let text = String(rendered.characters)
+            if expected.hasPrefix("##") {
+                XCTAssertTrue(text.contains("const answer = 42"))
+                XCTAssertFalse(text.contains("**native**"))
+                XCTAssertTrue(rendered.runs.contains { $0.inlinePresentationIntent?.contains(.stronglyEmphasized) == true })
+            } else { XCTAssertEqual(text, expected) }
+            XCTAssertEqual(label.text, "Literal label: **native**")
+        }
+    }
+
+    func testMarkdownKeepsAltTextButNotExternalImagesOrCustomSchemeActions() throws {
+        let value = try DocumentMarkdownParser().attributedString(for: "![diagram](https://example.org/chart.png) [site](https://example.org) [local](file:///tmp/example)")
+        XCTAssertEqual(String(value.characters), "diagram site local")
+        XCTAssertTrue(value.runs.allSatisfy { $0.imageURL == nil })
+        XCTAssertEqual(value.runs.compactMap(\.link).map(\.absoluteString), ["https://example.org"])
+    }
+
     func testControlledEditorRestoresRejectedDraftAndSubmitsCurrentText() async throws {
         let runtime = try EffectSwiftUIRuntime(script: fixture("compat-form"))
         defer { runtime.close() }
