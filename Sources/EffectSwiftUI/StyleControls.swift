@@ -2,6 +2,8 @@
 import CoreGraphics
 
 enum StyleControls {
+    static let editorBackgroundHidden: Set<String> = ["textEditor"]
+    static let textInset: Set<String> = ["textEditor"]
     static let aspectRatio: Set<String> = ["symbolImage", "assetImage", "rectangle", "roundedRectangle", "capsule", "circle", "ellipse"]
     static let clipped: Set<String> = ["symbolImage", "assetImage", "rectangle", "roundedRectangle", "capsule", "circle", "ellipse"]
     static let foreground: Set<String> = ["label", "markdown", "symbolLabel", "symbolImage"]

@@ -43,6 +43,9 @@ extension NativeEditor: NSViewRepresentable {
 
     func updateNSView(_ scroll: NSScrollView, context: Context) {
         let input = scroll.documentView as! EditorTextView
+        let draw = node.style?.editorBackgroundHidden != true
+        if scroll.drawsBackground != draw { scroll.drawsBackground = draw }
+        if input.drawsBackground != draw { input.drawsBackground = draw }
         input.setAccessibilityLabel(node.controlLabel)
         input.setAccessibilityIdentifier(node.accessibilityIdentifier)
         input.update(from: node, isEnabled: context.environment.isEnabled)
@@ -73,10 +76,38 @@ private final class EditorTextView: PlatformTextView {
     private var lastCommitted = ""
     private var insideInput = false
     private var prompt = ""
+    private var appliedTextInset: CGFloat?
+    #if os(macOS)
+    private lazy var nativeGeometry = (textContainerInset, textContainer?.lineFragmentPadding ?? 0)
+    #else
+    private lazy var nativeGeometry = (textContainerInset, textContainer.lineFragmentPadding)
+    private lazy var nativeBackground = backgroundColor
+    #endif
+
+    private func updateTextInset(_ points: CGFloat?) {
+        guard points != appliedTextInset else { return }
+        appliedTextInset = points
+        let (nativeInset, nativePadding) = nativeGeometry
+        // Custom points measure to the text, not to TextKit's extra line fragment padding.
+        #if os(macOS)
+        textContainer?.lineFragmentPadding = points == nil ? nativePadding : 0
+        textContainerInset = points.map { NSSize(width: $0, height: $0) } ?? nativeInset
+        #else
+        textContainer.lineFragmentPadding = points == nil ? nativePadding : 0
+        textContainerInset = points.map { UIEdgeInsets(top: $0, left: $0, bottom: $0, right: $0) } ?? nativeInset
+        #endif
+        invalidatePrompt()
+    }
 
     func update(from node: NativeNode, isEnabled: Bool) {
         if self.node !== node { appliedFocusRevision = 0 }
         self.node = node
+        updateTextInset(node.style?.textInset)
+        #if !os(macOS)
+        let systemColor = nativeBackground
+        let color = node.style?.editorBackgroundHidden == true ? UIColor.clear : systemColor
+        if backgroundColor != color { backgroundColor = color }
+        #endif
         // A representable can remain first responder while the inspector blocks SwiftUI hits.
         if isEditable != isEnabled { isEditable = isEnabled }
         reconcile(node.text)

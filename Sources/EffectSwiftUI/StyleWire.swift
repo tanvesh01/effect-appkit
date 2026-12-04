@@ -15,6 +15,7 @@ struct StyleWire: Codable {
     let clipped: StyleClip?
     let contrast: Double?
     let cornerRadius: Double?
+    let editorBackgroundHidden: Bool?
     let fill: StyleColor?
     let fixedSize: FixedSize?
     let foreground: StyleColor?
@@ -33,6 +34,7 @@ struct StyleWire: Codable {
     let padding: Padding?
     let saturation: Double?
     let spacing: Double?
+    let textInset: Double?
     let textStyle: StyleText?
     let tint: StyleColor?
     let width: Double?
@@ -47,6 +49,7 @@ struct StyleWire: Codable {
         case clipped = "clipped"
         case contrast = "contrast"
         case cornerRadius = "cornerRadius"
+        case editorBackgroundHidden = "editorBackgroundHidden"
         case fill = "fill"
         case fixedSize = "fixedSize"
         case foreground = "foreground"
@@ -65,6 +68,7 @@ struct StyleWire: Codable {
         case padding = "padding"
         case saturation = "saturation"
         case spacing = "spacing"
+        case textInset = "textInset"
         case textStyle = "textStyle"
         case tint = "tint"
         case width = "width"

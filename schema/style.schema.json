@@ -73,6 +73,8 @@
     "symbolRenderingMode": { "symbolImage": { "monochrome": true, "hierarchical": true, "multicolor": true } }
   },
   "x-style-controls": {
+    "editorBackgroundHidden": { "textEditor": true },
+    "textInset": { "textEditor": true },
     "aspectRatio": { "symbolImage": true, "assetImage": true, "rectangle": true, "roundedRectangle": true, "capsule": true, "circle": true, "ellipse": true },
     "clipped": { "symbolImage": true, "assetImage": true, "rectangle": true, "roundedRectangle": true, "capsule": true, "circle": true, "ellipse": true },
     "foreground": { "label": true, "markdown": true, "symbolLabel": true, "symbolImage": true },
@@ -81,6 +83,8 @@
     "tint": { "button": true, "checkbox": true, "slider": true }
   },
   "properties": {
+    "editorBackgroundHidden": { "type": "boolean" },
+    "textInset": { "$ref": "#/definitions/Dimension" },
     "width": { "$ref": "#/definitions/Dimension" },
     "height": { "$ref": "#/definitions/Dimension" },
     "minWidth": { "$ref": "#/definitions/Dimension" },
