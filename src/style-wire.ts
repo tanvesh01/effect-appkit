@@ -18,6 +18,7 @@ export interface StyleWire {
     idealHeight?:            number;
     idealWidth?:             number;
     layoutPriority?:         number;
+    linearGradient?:         StyleLinearGradient;
     maxHeight?:              FrameLimit;
     maxWidth?:               FrameLimit;
     minHeight?:              number;
@@ -72,6 +73,17 @@ export type FixedSize = boolean | StyleFixedAxes;
 export interface StyleFixedAxes {
     horizontal: boolean;
     vertical:   boolean;
+}
+
+export interface StyleLinearGradient {
+    endPoint:   StyleAlignment;
+    startPoint: StyleAlignment;
+    stops:      [StyleGradientStop, StyleGradientStop, ...StyleGradientStop[]];
+}
+
+export interface StyleGradientStop {
+    color:    StyleColor;
+    location: number;
 }
 
 export type FrameLimit = number | FrameLimitEnum;

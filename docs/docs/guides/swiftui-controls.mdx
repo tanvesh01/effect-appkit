@@ -19,7 +19,7 @@ See the [generated binding reference](../components/bindings.mdx) for each build
 | `h.popover` | First child: the visible anchor. Remaining children: popover content. `attachmentAnchor` and `arrowEdge` request placement; SwiftUI adapts it for compact screens. | `dismissed` when SwiftUI writes the presentation binding to `false`. |
 | `h.alert`, `h.confirmationDialog` | First child: the visible anchor. Remaining children: `h.button` actions. Supply a verbatim `title` and optional `message`. SwiftUI chooses action order and cancellation behavior. | A chosen action sends its own `press`. The presentation sends `dismissed` on native dismissal. |
 | `h.groupBox` | Verbatim `title` and Effect-owned content with `.children(...)` | No event |
-| `h.disclosureGroup` | Verbatim `title`, model-owned `isExpanded` (default `false`), and `.children(...)`. Collapse hides the children but keeps their Effect models mounted. | `change` proposes a boolean; render the accepted value to change expansion. |
+| `h.disclosureGroup` | Verbatim `title`, or `.prop("label", "firstChild")` to use the first child as the native header. `isExpanded` defaults to `false`. Collapse hides the detail children but keeps their Effect models mounted. | `change` proposes a boolean; render the accepted value to change expansion. |
 | `h.untitledGroupBox` | Effect-owned content without a label. An empty `title` on `h.groupBox` still creates a text label. Switching builders replaces the container. | No event |
 | `h.spacer`, `h.divider` | No children; the enclosing stack sets their direction. A spacer accepts `minLength` in nonnegative points. Omit it for the platform minimum; use `0` for no minimum. | No event |
 | `h.label` | Verbatim `value`; optional `lineLimit`, `lineSpacing`, `minimumScaleFactor`, `allowsTightening`, `bold`, `italic`, `monospaced`, `textCase`, `fontWeight`, `truncationMode`, and `multilineTextAlignment`. Use `undefined` to remove a local modifier. | No event |
@@ -247,6 +247,10 @@ Handle `PickedTab` by setting `selectedID`. A model write changes the native sel
 ## Style built-ins from TypeScript
 
 Pass a plain object to `style` for a one-off, or use `defineStyles` to name recipes you reuse. The helper returns the same object; it doesn't register tokens or run a generator. TypeScript checks recipe fields and remembers their names.
+
+For a gradient background, set `style.linearGradient` instead of `fill`. It takes `startPoint` and `endPoint` (for example, `"top"` and `"bottom"`) and at least two `{ color, location }` stops. Use the same colors as a solid fill, with locations from 0 to 1 in ascending order. A gradient takes precedence over `fill`; remove it to show the solid fill again.
+
+On a label, `.prop("fontFamily", "Georgia").prop("fontSize", 18)` requests an installed font at a fixed point size. Without `fontSize`, the named font scales from the platform body size. Clear `fontFamily` with `undefined` to restore the system size or text style. See the [consumer fixture](https://github.com/tanvesh01/effect-swiftui/blob/main/Tests/compatibility/styling.ts) for all three bindings.
 
 ```ts
 import { defineStyles } from "effect-swiftui"

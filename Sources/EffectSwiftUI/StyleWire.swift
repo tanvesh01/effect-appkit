@@ -26,6 +26,7 @@ struct StyleWire: Codable {
     let idealHeight: Double?
     let idealWidth: Double?
     let layoutPriority: Double?
+    let linearGradient: StyleLinearGradient?
     let maxHeight: FrameLimit?
     let maxWidth: FrameLimit?
     let minHeight: Double?
@@ -60,6 +61,7 @@ struct StyleWire: Codable {
         case idealHeight = "idealHeight"
         case idealWidth = "idealWidth"
         case layoutPriority = "layoutPriority"
+        case linearGradient = "linearGradient"
         case maxHeight = "maxHeight"
         case maxWidth = "maxWidth"
         case minHeight = "minHeight"
@@ -244,6 +246,30 @@ struct StyleFixedAxes: Codable {
     enum CodingKeys: String, CodingKey {
         case horizontal = "horizontal"
         case vertical = "vertical"
+    }
+}
+
+// MARK: - StyleLinearGradient
+struct StyleLinearGradient: Codable {
+    let endPoint: StyleAlignment
+    let startPoint: StyleAlignment
+    let stops: [StyleGradientStop]
+
+    enum CodingKeys: String, CodingKey {
+        case endPoint = "endPoint"
+        case startPoint = "startPoint"
+        case stops = "stops"
+    }
+}
+
+// MARK: - StyleGradientStop
+struct StyleGradientStop: Codable {
+    let color: StyleColor
+    let location: Double
+
+    enum CodingKeys: String, CodingKey {
+        case color = "color"
+        case location = "location"
     }
 }
 

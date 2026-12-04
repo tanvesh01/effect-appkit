@@ -26,6 +26,17 @@ test("defining recipes returns the original collection", () => {
   expect(defineStyles(recipes)).toBe(recipes)
 })
 
+test("gradient recipes require ordered locations and keep adaptive colors", () => {
+  const { panel } = defineStyles({ panel: { linearGradient: { startPoint: "top", endPoint: "bottom",
+    stops: [{ color: box.fill, location: 0 }, { color: "accent", location: 0.7 }] } } })
+  const { set, writes } = fixture("row")
+  set(panel)
+  for (const locations of [[0], [0.75, 0.25], [-0.1, 1], [0, 1.1]]) {
+    expect(() => set({ linearGradient: { ...panel.linearGradient, stops: locations.map(location => ({ color: "primary", location })) } })).toThrow(TypeError)
+  }
+  expect(writes).toEqual([JSON.stringify(panel)])
+})
+
 test("sends resolved built-in styles, replaces the whole value, and clears with the bridge sentinel", () => {
   for (const [kind, style] of [
     ["stack", { ...box, spacing: 0, alignment: "trailing" }],

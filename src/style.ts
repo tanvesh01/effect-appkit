@@ -117,6 +117,19 @@ function supported(kind: string, key: string, value: unknown): boolean {
       k === "contentMode" ? contentModes.includes(v as string) : k === "ratio" && number(aspectRatioRule, v)) &&
       Object.hasOwn(value as object, "contentMode"))
     case "fill": return color(value)
+    case "linearGradient": return record(value, (key, v) => {
+      if (key === "startPoint" || key === "endPoint") return typeof v === "string" && schema.definitions.StyleAlignment.enum.includes(v)
+      if (key !== "stops" || !Array.isArray(v) || Object.getPrototypeOf(v) !== Array.prototype ||
+        v.length < 2 || Reflect.ownKeys(v).length !== v.length + 1) return false
+      let previous = 0
+      for (let i = 0; i < v.length; i++) {
+        const item = Object.getOwnPropertyDescriptor(v, i)
+        if (!item?.enumerable || !record(item.value, (k, n) => k === "color" ? color(n) :
+          k === "location" && number(schema.definitions.Fraction as NumberRule, n) && Number(n) >= previous, 2)) return false
+        previous = item.value.location
+      }
+      return true
+    }, 3)
     case "border": return record(value, (k, v) => k === "color" ? color(v) : k === "width" && dimension(v), 2)
     case "blur": return record(value, (k, v) => k === "radius" ? dimension(v) : k === "opaque" && typeof v === "boolean") &&
       Object.hasOwn(value as object, "radius")

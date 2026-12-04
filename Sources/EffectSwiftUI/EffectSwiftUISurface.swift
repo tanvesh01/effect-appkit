@@ -221,7 +221,9 @@ struct NodeView: View {
         sizedBuiltIn
             .modifier(NodeRelativeFrame(frame: node.relativeFrame))
             .background {
-                if let fill = node.style?.fill {
+                if let gradient = node.style?.linearGradient {
+                    outline.fill(gradient).allowsHitTesting(false).accessibilityHidden(true)
+                } else if let fill = node.style?.fill {
                     outline.fill(fill).allowsHitTesting(false).accessibilityHidden(true)
                 }
             }
@@ -283,7 +285,14 @@ struct NodeView: View {
         case "untitledGroupBox":
             GroupBox(content: { children })
         case "disclosureGroup":
-            DisclosureGroup(node.text, isExpanded: Binding(get: { node.isExpanded }, set: { node.requestExpansion($0) })) { children }
+            let expansion = Binding(get: { node.isExpanded }, set: { node.requestExpansion($0) })
+            if node.disclosureLabel == .firstChild, let header = node.children.first {
+                DisclosureGroup(isExpanded: expansion) {
+                    ForEach(node.children.dropFirst(), id: \.self) { NodeView(node: $0) }
+                } label: { NodeView(node: header) }
+            } else {
+                DisclosureGroup(node.text, isExpanded: expansion) { children }
+            }
         case "scroll":
             Group {
                 switch node.scrollAxis {
@@ -482,7 +491,14 @@ struct NodeView: View {
 
     private var label: Text {
         var text = Text(verbatim: node.text)
-        if let size = node.fontSize { text = text.font(.system(size: size)) }
+        if let family = node.fontFamily {
+            #if os(macOS)
+            let bodySize = NSFont.systemFontSize
+            #else
+            let bodySize: CGFloat = 17
+            #endif
+            text = text.font(node.fontSize.map { .custom(family, fixedSize: $0) } ?? .custom(family, size: bodySize))
+        } else if let size = node.fontSize { text = text.font(.system(size: size)) }
         else if let font = node.style?.font { text = text.font(font) }
         if let color = node.style?.foreground { text = text.foregroundStyle(color) }
         return text

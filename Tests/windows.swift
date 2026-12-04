@@ -50,11 +50,26 @@ func checkWindow(_ bundle: String, _ body: (AXUIElement) throws -> Void) async t
     try body(AXUIElementCreateApplication(app.processIdentifier))
 }
 do {
-    let windowNames = ["counter", "workspace", "work-brief", "asset-image", "presentations", "chrome"]
+    let windowNames = ["counter", "workspace", "work-brief", "asset-image", "presentations", "chrome", "styling"]
     guard CommandLine.arguments.dropFirst().allSatisfy(windowNames.contains) else {
         throw Failure("Expected window names: \(windowNames.joined(separator: ", "))")
     }
     guard AXIsProcessTrusted() else { throw Failure("Window checks require Accessibility permission for this terminal.") }
+    if CommandLine.arguments.dropFirst().contains("styling") {
+        try await checkWindow("styling") { app in
+            for (value, receipt) in [(0, "none"), (1, "true"), (0, "true, false")] {
+                let disclosure = try wait("Missing native disclosure state \(value) / \(receipt)") {
+                    guard let group = matching(app, kAXDisclosureTriangleRole, "Thinking, 3 steps").first,
+                          (attribute(group, kAXValueAttribute) as? NSNumber)?.intValue == value,
+                          !matching(app, kAXStaticTextRole, "Events: \(receipt)").isEmpty,
+                          matching(app, kAXStaticTextRole, "Read package manifest").isEmpty == (value == 0) else { return nil as AXUIElement? }
+                    return group
+                }
+                if receipt != "true, false" { try press(disclosure) }
+            }
+            print("PASS: Native disclosure retained its composed label; AXValue 0, 1, 0; Effect received true, false")
+        }
+    }
     if CommandLine.arguments.dropFirst().contains("presentations") {
         try await checkWindow("presentations") { app in
             func find(_ role: String, _ title: String) throws -> AXUIElement {

@@ -187,7 +187,7 @@
   },
   "/documentation/swiftui/disclosuregroup": {
     "status": "partial",
-    "binding": "h.disclosureGroup uses a verbatim title, model-owned expansion and Effect-owned children. No custom label, style or internal expansion state.",
+    "binding": "h.disclosureGroup uses a verbatim title or a composed first-child label, model-owned expansion and Effect-owned detail children. No disclosure style or internal expansion state.",
     "source": "Sources/EffectSwiftUI/EffectSwiftUISurface.swift",
     "test": "Tests/EffectSwiftUITests/DisclosureGroupTests.swift"
   },
