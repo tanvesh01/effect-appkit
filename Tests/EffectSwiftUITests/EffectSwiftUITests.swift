@@ -1,4 +1,7 @@
 import XCTest
+#if os(macOS)
+import SwiftUI
+#endif
 @testable import EffectSwiftUI
 
 @MainActor
@@ -25,6 +28,41 @@ final class EffectSwiftUITests: XCTestCase {
         while !condition(), ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(5)) }
         XCTAssertTrue(condition(), file: file, line: line)
     }
+
+    #if os(macOS)
+    func testWindowTitleBarUsesRemainingWidthAndRestoresWindowTitle() async throws {
+        _ = NSApplication.shared
+        let runtime = try EffectSwiftUIRuntime(script: fixture("window-title-bar"))
+        defer { runtime.close() }
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 640, height: 300), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.title = "Original title"
+        let originalStyle = window.toolbarStyle
+        window.contentView = NSHostingView(rootView: NodeView(node: runtime.root))
+        window.orderFront(nil)
+        defer { window.close() }
+
+        try await settle { window.titlebarAccessoryViewControllers.count == 1 }
+        let slot = try XCTUnwrap(window.titlebarAccessoryViewControllers.first?.view)
+        let zoom = try XCTUnwrap(window.standardWindowButton(.zoomButton))
+        for width in [640, 410] {
+            window.setContentSize(NSSize(width: width, height: 300))
+            try await settle {
+                let rect = slot.convert(slot.bounds, to: nil), button = zoom.convert(zoom.bounds, to: nil)
+                return rect.minX >= button.maxX && rect.minX - button.maxX < 24 && abs(rect.maxX - CGFloat(width)) < 2 && rect.intersects(NSRect(x: rect.minX, y: button.midY, width: 1, height: 1))
+            }
+        }
+        XCTAssertEqual(window.titleVisibility, .hidden)
+        XCTAssertEqual(window.toolbarStyle, .unified)
+        XCTAssertNotNil(window.toolbar)
+        try XCTUnwrap(child("button", text: "Hide header", in: runtime.root)).press()
+        try await settle { window.titlebarAccessoryViewControllers.isEmpty }
+        XCTAssertEqual(window.titleVisibility, .visible)
+        XCTAssertEqual(window.toolbarStyle, originalStyle)
+        XCTAssertNil(window.toolbar)
+        XCTAssertEqual(window.title, "Original title")
+    }
+    #endif
 
     func testTwoSurfacesApplyNativeEventsToIndependentModels() async throws {
         let script = try fixture("counter")

@@ -2,7 +2,21 @@ import SwiftUI
 
 /// Stock native registrations for the TypeScript Picker, Menu, Toolbar and WindowCommands declarations.
 @MainActor enum NativeAppChrome {
-    static let registrations: [NativeViewRegistration] = [
+    #if os(macOS)
+    private struct TitleBarProps: Decodable { var toolbarStyle: WindowTitleBar.Style? }
+    private static let titleBar = [
+        NativeViewRegistration(name: "EffectSwiftUI.WindowTitleBar", container: { (props: TitleBarProps, _: @escaping @MainActor (Never) -> Void, children) in
+            WindowTitleBar(style: props.toolbarStyle, content: AnyView(HStack(spacing: 0) {
+                ForEach(children.indices, id: \.self) { children[$0] }
+            }.frame(maxWidth: .infinity, alignment: .leading)))
+                .frame(width: 0, height: 0)
+        })
+    ]
+    #else
+    private static let titleBar: [NativeViewRegistration] = []
+    #endif
+
+    static let registrations: [NativeViewRegistration] = titleBar + [
         NativeViewRegistration(name: "EffectSwiftUI.Picker", event: .string) { (props: ChromePicker, emit) in
             let picker = Picker(props.title, selection: Binding(get: { props.selection }, set: { id in
                 if id != props.selection, props.items.contains(where: { $0.id == id && $0.disabled != true }) { emit(id) }
