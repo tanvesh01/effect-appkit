@@ -83,6 +83,27 @@ final class EffectSwiftUITests: XCTestCase {
         try await settle { other.text == "Count: 1" }
     }
 
+    func testLocalFilesOnlyReportRegularFilesOncePerDrop() async throws {
+        let runtime = try EffectSwiftUIRuntime(script: fixture("local-files"))
+        defer { runtime.close() }
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".txt")
+        try Data().write(to: file)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let picker = try XCTUnwrap(child("fileImporter", in: runtime.root))
+        let target = try XCTUnwrap(find(in: runtime.root) { $0.kind == "row" && $0.acceptsFileDrops })
+        let ordinary = try XCTUnwrap(child("row", in: runtime.root))
+        let rejected = [file.deletingLastPathComponent(), URL(string: "https://example.com/file.txt")!]
+        for url in rejected { picker.selectFile(url) }
+        XCTAssertFalse(target.dropFiles(rejected))
+        XCTAssertFalse(ordinary.dropFiles([file]))
+        picker.selectFile(file)
+        XCTAssertTrue(target.dropFiles(rejected + [file, file]))
+        try await settle {
+            self.child("label", text: "Events: 2", in: runtime.root) != nil &&
+                self.child("label", text: "\(file.lastPathComponent), \(file.lastPathComponent)", in: runtime.root) != nil
+        }
+    }
+
     #if DEBUG
     func testInstalledBootstrapRetainsCountAndNativeButtonAcrossEdit() async throws {
         let runtime = try EffectSwiftUIRuntime(script: fixture("packed-hot"))

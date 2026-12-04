@@ -12,7 +12,8 @@ See the [generated binding reference](../components/bindings.mdx) for each build
 
 | Builder | What you supply | What comes back |
 | --- | --- | --- |
-| `h.stack`, `h.row` | Lay out children vertically or horizontally with optional spacing. | No event |
+| `h.stack`, `h.row` | Lay out children vertically or horizontally with optional spacing. Register `on("drop", ...)` on a row to accept local files over that row. | The target row receives one `drop` with a `readonly LocalFileReference[]` per accepted drop. |
+| `h.fileImporter` | A button with a verbatim `title` that opens the system single-file picker. | `select` with one `LocalFileReference`. Cancellation sends no event. |
 | `h.zStack` | Overlap children back to front, in declaration order when `style.zIndex` values are equal. `style.alignment` accepts the center (default), four edges, and four corners. `frameAlignment` positions the whole stack inside a frame. No spacing. | No event |
 | `h.sheet` | One direct child of `h.zStack` per surface. `isPresented` is a model boolean (default `false`); `.children(...)` supplies the sheet content. | `dismissed`, without a payload, when SwiftUI finishes a user or model dismissal. |
 | `h.popover` | First child: the visible anchor. Remaining children: popover content. `attachmentAnchor` and `arrowEdge` request placement; SwiftUI adapts it for compact screens. | `dismissed` when SwiftUI writes the presentation binding to `false`. |
@@ -45,6 +46,8 @@ See the [generated binding reference](../components/bindings.mdx) for each build
 | `h.sectionWithFooter` | A direct child of `h.list` or `h.form`, with a verbatim `title` and required string `footer`. Use `""` for an empty footer. Switching tags to remove the footer replaces the section and rows. | No event |
 
 For a checkbox or editor, handle `change` and render the new model value. If the model rejects the change, the control returns to the model value. See the [counter](https://github.com/tanvesh01/effect-swiftui/blob/0.4.0/src/counter.ts) for checkbox, slider and keyboard shortcut examples.
+
+Both file events return metadata only: `LocalFileReference` has a `name` and a `url` (a local file URL string). Neither event reads file contents or grants persistent sandbox access. Directories and remote URLs are not accepted. See `Tests/compatibility/local-files.ts` for a picker and two adjacent rows, only one of which accepts drops. A sandboxed macOS app needs the User Selected File read-only entitlement for the Open panel.
 
 Button and checkbox titles take the same generated typography props as `h.label`, except `lineLimit`. For example, `h.button.prop("title", "Save").prop("fontWeight", "semibold")` changes the title without replacing the button. Pass `undefined` to restore the inherited setting.
 

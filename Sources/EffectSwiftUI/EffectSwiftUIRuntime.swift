@@ -50,6 +50,7 @@ final class NativeNode: NSObject, EffectSwiftUINodeExport {
     fileprivate(set) var checked = false
     fileprivate(set) var isExpanded = false
     fileprivate(set) var isPresented = false
+    fileprivate(set) var acceptsFileDrops = false
     fileprivate(set) var dialogMessage = ""
     var isPresentation: Bool { NodePropControls.isPresented.contains(kind) }
     fileprivate(set) var navigationPath: [String] = []
@@ -149,6 +150,19 @@ final class NativeNode: NSObject, EffectSwiftUINodeExport {
     }
 
     func press() { runtime?.send(self, []) }
+
+    func selectFile(_ url: URL) {
+        if let file = localFileReference(url) { runtime?.send(self, [file]) }
+    }
+
+    func dropFiles(_ urls: [URL]) -> Bool {
+        guard acceptsFileDrops, runtime?.acceptsInput == true else { return false }
+        var seen: Set<URL> = []
+        let files = urls.filter { seen.insert($0).inserted }.compactMap(localFileReference)
+        guard !files.isEmpty else { return false }
+        runtime?.send(self, [files])
+        return true
+    }
 
     func performAccessibilityAction(_ name: String) {
         guard !name.isEmpty, name == actionName else { return }
@@ -478,6 +492,11 @@ final class EffectSwiftUIRuntime {
             return
         }
         switch (node.kind, key) {
+        case ("row", "acceptsFileDrops"):
+            guard let flag = Bool(value) else { return bridgeError("Expected a boolean acceptsFileDrops") }
+            if node.acceptsFileDrops != flag { node.acceptsFileDrops = flag }
+        case ("fileImporter", "title"):
+            if node.text != value { node.text = value }
         case (_, "relativeFrame") where NodePropControls.relativeFrame.contains(node.kind):
             if value.isEmpty { node.relativeFrame = nil; return }
             guard let frame = try? JSONDecoder().decode(RelativeFrame.self, from: Data(value.utf8)),
@@ -855,7 +874,7 @@ final class EffectSwiftUIRuntime {
             case _ where SingleLineFields.kinds.contains(kind) || NativeContainers.kinds.contains(kind):
                 node = NativeNode(kind, text: value)
             case "spacer", "divider", "textEditor", "checkbox", "slider", "stepper", "label", "progress", "gauge", "labeledContent", "symbolLabel", "symbolImage", "text",
-                 "assetImage", "rectangle", "roundedRectangle", "capsule", "circle", "ellipse", "table", "markdown":
+                 "assetImage", "rectangle", "roundedRectangle", "capsule", "circle", "ellipse", "table", "markdown", "fileImporter":
                 node = NativeNode(kind, text: value)
             case _ where kind.hasPrefix("custom:"):
                 guard let registration = registrations[String(kind.dropFirst("custom:".count))] else {
@@ -879,7 +898,7 @@ final class EffectSwiftUIRuntime {
         bind("__suListen", { [weak self] (node: NativeNode, callback: JSValue) in
             guard let self else { return }
             guard node.registration != nil || SingleLineFields.kinds.contains(node.kind) || node.isPresentation ||
-                  ["button", "checkbox", "disclosureGroup", "navigationStack", "tabView", "table", "list", "slider", "stepper", "textEditor"].contains(node.kind) else {
+                  ["button", "checkbox", "disclosureGroup", "navigationStack", "tabView", "table", "list", "slider", "stepper", "textEditor", "fileImporter", "row"].contains(node.kind) else {
                 return bridgeError("Unsupported events on \(node.kind)")
             }
             if callback.isNull || callback.isUndefined { self.listeners.removeValue(forKey: node) }
