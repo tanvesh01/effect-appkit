@@ -37,3 +37,15 @@ Import `copyText` from `effect-swiftui`. Run `copyText(text)` in a command, not 
 ## Configure a macOS window before mounting
 
 Use the `WindowConfiguration` type from `effect-swiftui/window` to describe a window's `id`, `title`, `width`, and `height`. You can also set `minWidth`, `minHeight`, `material`, or `appearanceMenu`. Bundle the configuration as JSON. The Mac host reads it with `EffectWindowConfiguration(contentsOf:)` and supplies it to `EffectWindow`. This is startup configuration, not a way to resize a mounted window from `view`.
+
+## Resize panes and update the native subtitle
+
+Import `HSplitView` and `WindowSubtitle` from `effect-swiftui/window` on macOS. Each direct child of `HSplitView` is a pane. Set minimum widths on the children and leave room for them to grow. SwiftUI handles divider drags; the app does not need a pointer handler or a width in its model.
+
+```ts
+WindowSubtitle<Msg>(model.workspacePath).children(
+  HSplitView<Msg>().children(sidebar, detail)
+)
+```
+
+Use one `WindowSubtitle` around the window content. It shows the standard title while mounted. Change the path to update the same window, or pass `undefined` or `""` to clear the subtitle. macOS chooses its placement. Neither builder is registered on iOS. See `Tests/compatibility/window-layout.ts` for a complete consumer.
