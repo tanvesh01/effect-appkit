@@ -22,6 +22,8 @@ const Form = component({
     h.textEditor.prop("value", model.draft)
       .prop("placeholder", "Write a message…")
       .prop("accessibilityLabel", "Message draft")
+      .prop("style", { editorBackgroundHidden: true, textInset: 12, cornerRadius: 10,
+        fill: { light: "#E2EEE9", dark: "#203833" } })
       .on("change", text => Message.Edited({ text }))
       .on("submit", text => Message.Submitted({ text })),
     h.label.prop("value", model.lastSubmission)

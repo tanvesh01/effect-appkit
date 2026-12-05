@@ -46,6 +46,7 @@ test("sends resolved built-in styles, replaces the whole value, and clears with 
     ["row", { alignment: "bottom", spacing: 1.5 }],
     ["label", { foreground: "primary", textStyle: "subheadline" }],
     ["scroll", box], ["textEditor", box],
+    ["textEditor", { editorBackgroundHidden: true, textInset: 0 }],
     ["label", { opacity: 0, brightness: 1, saturation: 2.5 }], ["slider", { opacity: 1, brightness: 0, saturation: 0 }],
     ["button", { contrast: -2.5, grayscale: 0.99, blur: { radius: 0 } }], ["textEditor", { contrast: 0, grayscale: 0, blur: { radius: 6, opaque: true } }],
     ["button", { tint: "accent" }], ["checkbox", { tint: box.fill }], ["slider", { tint: "secondary" }]
@@ -61,6 +62,7 @@ test("invalid or lossy authoring data cannot overwrite an installed style", () =
   set({ padding: 3 })
   for (const value of [
     null, [], "", { padding: null }, { padding: undefined }, { padding: false },
+    { editorBackgroundHidden: false }, { textInset: 7 },
     { maxWidth: Infinity }, { maxHeight: "infinity" }, { width: "fill" }, { height: -1 },
     { minWidth: -1 }, { minWidth: Infinity }, { minHeight: "fill" }, { idealWidth: "fill" }, { idealHeight: NaN },
     { minWidth: 10, maxWidth: 5 }, { idealWidth: 30, maxWidth: 20 }, { minHeight: 30, idealHeight: 20 },

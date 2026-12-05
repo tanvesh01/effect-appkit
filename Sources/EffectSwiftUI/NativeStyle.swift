@@ -2,6 +2,8 @@ import SwiftUI
 
 /// Immutable rendering values. JSON, hex strings and per-element rules are handled only on a bridge write.
 final class NativeStyle: Decodable {
+    let editorBackgroundHidden: Bool?
+    let textInset: CGFloat?
     let width, height: CGFloat?
     let minWidth, idealWidth, maxWidth, minHeight, idealHeight, maxHeight: CGFloat?
     /// The built-in's position inside its fixed and flexible frames. SwiftUI's default is center.
@@ -32,6 +34,8 @@ final class NativeStyle: Decodable {
 
     static func decode(_ json: String, for kind: String) throws -> NativeStyle {
         let style = try JSONDecoder().decode(NativeStyle.self, from: Data(json.utf8))
+        if style.editorBackgroundHidden != nil && !StyleControls.editorBackgroundHidden.contains(kind) { throw InvalidStyle("editorBackgroundHidden requires textEditor") }
+        if style.textInset != nil && !StyleControls.textInset.contains(kind) { throw InvalidStyle("textInset requires textEditor") }
         if style.spacing != nil && !StyleControls.spacing.contains(kind) { throw InvalidStyle("spacing is not supported on <\(kind)>") }
         if let alignment = style.alignment {
             switch (kind, alignment) {
@@ -74,6 +78,8 @@ final class NativeStyle: Decodable {
             case .enumeration(.fill): return .infinity
             }
         }
+        editorBackgroundHidden = wire.editorBackgroundHidden
+        textInset = try wire.textInset.map { CGFloat(try number($0, "textInset", StyleBounds.textInset)) }
         width = try wire.width.map { CGFloat(try number($0, "width", StyleBounds.width)) }
         height = try wire.height.map { CGFloat(try number($0, "height", StyleBounds.height)) }
         minWidth = try wire.minWidth.map { CGFloat(try number($0, "minWidth", StyleBounds.minWidth)) }

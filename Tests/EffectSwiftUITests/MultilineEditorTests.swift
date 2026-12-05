@@ -107,10 +107,10 @@ final class MultilineEditorTests: XCTestCase {
               }
             });
             __suListen(replace, () => {
-              __suSet(editor, 'style', '{"padding":4,"cornerRadius":8,"border":{"width":1,"color":"primary"}}');
+              __suSet(editor, 'style', '{"editorBackgroundHidden":true,"textInset":12,"padding":4,"cornerRadius":8,"border":{"width":1,"color":"primary"}}');
               __suSet(editor, 'value', 'remote'); __suSet(editor, 'accessibilityLabel', 'Refresh');
             });
-            __suListen(blur, () => __suSet(editor, 'focused', 'false'));
+            __suListen(blur, () => { __suSet(editor, 'style', ''); __suSet(editor, 'focused', 'false'); });
             const normalize = make('button', ''), spellings = ['\\u00e9', 'e\\u0301'];
             __suListen(normalize, () => __suSet(editor, 'value', spellings.shift()));
             """)
@@ -132,6 +132,7 @@ final class MultilineEditorTests: XCTestCase {
         }
         try await settle { (window.firstResponder as? NSTextView)?.accessibilityLabel() == "Draft" }
         let input = try XCTUnwrap(window.firstResponder as? NSTextView)
+        let originalInset = input.textContainerInset, originalPadding = input.textContainer?.lineFragmentPadding
         let current = NSRange(location: NSNotFound, length: 0)
         input.setSelectedRange(NSRange(location: 1, length: 0))
         input.insertText("X", replacementRange: current)
@@ -145,6 +146,10 @@ final class MultilineEditorTests: XCTestCase {
         nodes[3].press()
         try await settle { input.accessibilityLabel() == "Refresh" }
         XCTAssertTrue(window.firstResponder === input)
+        XCTAssertEqual(input.textContainerInset, NSSize(width: 12, height: 12))
+        XCTAssertEqual(input.textContainer?.lineFragmentPadding, 0)
+        XCTAssertFalse(input.drawsBackground)
+        XCTAssertEqual(input.enclosingScrollView?.drawsBackground, false)
         XCTAssertEqual(input.string, "eXYかなect")
         XCTAssertEqual(input.markedRange(), NSRange(location: 3, length: 2))
         XCTAssertEqual(nodes[1].text, "2:eXYffect")
@@ -174,6 +179,10 @@ final class MultilineEditorTests: XCTestCase {
         try await settle { input.string.utf8.elementsEqual("e\u{301}".utf8) }
         nodes[4].press()
         try await settle { window.firstResponder !== input }
+        XCTAssertEqual(input.textContainerInset, originalInset)
+        XCTAssertEqual(input.textContainer?.lineFragmentPadding, originalPadding)
+        XCTAssertTrue(input.drawsBackground)
+        XCTAssertEqual(input.enclosingScrollView?.drawsBackground, true)
     }
 }
 #endif

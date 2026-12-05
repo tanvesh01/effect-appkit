@@ -28,9 +28,13 @@ For a multiline prompt, set `placeholder` on the editor. It appears only while t
 h.textEditor.prop("value", model.draft)
   .prop("placeholder", "Write a message…")
   .prop("accessibilityLabel", "Message draft")
+  .prop("style", { editorBackgroundHidden: true, textInset: 12, cornerRadius: 10,
+    fill: { light: "#E2EEE9", dark: "#203833" } })
   .on("change", text => Message.Edited({ text }))
   .on("submit", text => Message.Submitted({ text }))
 ```
+
+`editorBackgroundHidden` lets the editor's `fill` or the parent card show through. `textInset` sets the distance in points from each edge to the text area, including the placeholder and insertion point. Zero removes native text padding. Omit either field to restore its native default. Neither field changes the editor's minimum height.
 
 <Tabs sync ariaLabel="Multiline editor by platform">
   <Tab title="iOS">

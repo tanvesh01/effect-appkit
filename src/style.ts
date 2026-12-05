@@ -106,6 +106,7 @@ const aspectRatioRule = schema.definitions.StyleAspectRatio.properties.ratio as 
 function supported(kind: string, key: string, value: unknown): boolean {
   if (Object.hasOwn(scopes, key) && !Object.hasOwn(scopes[key as keyof Scopes], kind)) return false
   switch (key) {
+    case "editorBackgroundHidden": return typeof value === "boolean"
     case "maxWidth": case "maxHeight": return value === "fill" || dimension(value)
     case "padding": return dimension(value) || insets(value)
     case "clipped": return record(value, (k, v) => k === "antialiased" && typeof v === "boolean")

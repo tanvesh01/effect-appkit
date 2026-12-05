@@ -26,6 +26,7 @@ enum StyleBounds {
     static let paddingTrailing: ClosedRange<Double> = 0...Double.infinity  // padding.trailing
     static let saturation: ClosedRange<Double> = 0...Double.infinity  // saturation
     static let spacing: ClosedRange<Double> = 0...Double.infinity  // spacing
+    static let textInset: ClosedRange<Double> = 0...Double.infinity  // textInset
     static let width: ClosedRange<Double> = 0...Double.infinity  // width
     static let zIndex: ClosedRange<Double> = -Double.infinity...Double.infinity  // zIndex
 }
