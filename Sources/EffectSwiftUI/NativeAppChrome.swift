@@ -100,7 +100,6 @@ private extension ChromeItem {
 }
 
 #if os(macOS)
-// EffectWindow uses hiddenTitleBar. Keep the stock title visible while this declaration is mounted.
 private struct WindowSubtitle: NSViewRepresentable {
     let value: String
     func makeNSView(context: Context) -> Anchor { Anchor() }
@@ -108,12 +107,12 @@ private struct WindowSubtitle: NSViewRepresentable {
 
     final class Anchor: NSView {
         var value = "" { didSet { if original != nil { window?.subtitle = value } } }
-        private var original: (visibility: NSWindow.TitleVisibility, subtitle: String)?
+        private var original: String?
 
         override func viewWillMove(toWindow next: NSWindow?) {
-            if let original {
-                window?.subtitle = original.subtitle
-                window?.titleVisibility = original.visibility
+            if let original, let window {
+                window.subtitle = original
+                WindowTitleVisibility.detach(.subtitle, from: window)
             }
             original = nil
             super.viewWillMove(toWindow: next)
@@ -125,8 +124,8 @@ private struct WindowSubtitle: NSViewRepresentable {
             // AppKit applies the scene's style during attachment. Read it after that pass.
             DispatchQueue.main.async { [weak self, weak window] in
                 guard let self, let window, self.window === window, original == nil else { return }
-                original = (window.titleVisibility, window.subtitle)
-                window.titleVisibility = .visible
+                original = window.subtitle
+                WindowTitleVisibility.attach(.subtitle, to: window)
                 window.subtitle = value
             }
         }

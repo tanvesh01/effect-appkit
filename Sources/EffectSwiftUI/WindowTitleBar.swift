@@ -2,6 +2,32 @@
 import AppKit
 import SwiftUI
 
+/// Each declaration mounts once per window. Only the first claim captures the host setting.
+@MainActor final class WindowTitleVisibility {
+    enum Claim { case bar, subtitle }
+    private static let windows = NSMapTable<NSWindow, WindowTitleVisibility>.weakToStrongObjects()
+    private let original: NSWindow.TitleVisibility
+    private var claims: Set<Claim> = []
+
+    private init(_ window: NSWindow) { original = window.titleVisibility }
+
+    static func attach(_ claim: Claim, to window: NSWindow) {
+        let state = windows.object(forKey: window) ?? WindowTitleVisibility(window)
+        windows.setObject(state, forKey: window)
+        state.claims.insert(claim)
+        window.titleVisibility = state.claims.contains(.bar) ? .hidden : .visible
+    }
+
+    static func detach(_ claim: Claim, from window: NSWindow) {
+        guard let state = windows.object(forKey: window) else { return }
+        state.claims.remove(claim)
+        if state.claims.isEmpty {
+            windows.removeObject(forKey: window)
+            window.titleVisibility = state.original
+        } else { window.titleVisibility = state.claims.contains(.bar) ? .hidden : .visible }
+    }
+}
+
 /// This zero-sized anchor installs the children into the owning window, not the page layout.
 struct WindowTitleBar: NSViewRepresentable {
     enum Style: String, Decodable { case unified, unifiedCompact }
@@ -19,7 +45,6 @@ struct WindowTitleBar: NSViewRepresentable {
         let host = NSHostingView(rootView: AnyView(EmptyView()))
         private let accessory = NSTitlebarAccessoryViewController()
         private weak var owner: NSWindow?
-        private var previousVisibility: NSWindow.TitleVisibility = .visible
         private var previousStyle: NSWindow.ToolbarStyle = .automatic
         private var installedToolbar: NSToolbar?
         var style: Style? { didSet { if oldValue != style { applyStyle() } } }
@@ -50,9 +75,8 @@ struct WindowTitleBar: NSViewRepresentable {
             detach()
             guard let window else { return }
             owner = window
-            previousVisibility = window.titleVisibility
             previousStyle = window.toolbarStyle
-            window.titleVisibility = .hidden
+            WindowTitleVisibility.attach(.bar, to: window)
             if style != nil { applyStyle() }
             host.sizingOptions = [] // AppKit owns the accessory height; the window owns its width.
             accessory.layoutAttribute = .leading
@@ -75,9 +99,9 @@ struct WindowTitleBar: NSViewRepresentable {
             NotificationCenter.default.removeObserver(self, name: NSWindow.didResizeNotification, object: window)
             if let index = window.titlebarAccessoryViewControllers.firstIndex(of: accessory) {
                 window.removeTitlebarAccessoryViewController(at: index)
-                window.titleVisibility = previousVisibility
             }
             if style != nil { restoreStyle(in: window) }
+            WindowTitleVisibility.detach(.bar, from: window)
         }
     }
 }

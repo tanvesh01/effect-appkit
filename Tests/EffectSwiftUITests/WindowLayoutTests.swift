@@ -5,6 +5,46 @@ import XCTest
 
 @MainActor
 final class WindowLayoutTests: XCTestCase {
+    func testCustomBarWinsUntilRemovedAndLastDeclarationRestoresHostTitle() async throws {
+        _ = NSApplication.shared
+        let dist = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("dist")
+        for original: NSWindow.TitleVisibility in [.visible, .hidden] {
+            for barFirst in [true, false] {
+                for removeBarFirst in [true, false] {
+                    let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 720, height: 280), styleMask: [.titled], backing: .buffered, defer: false)
+                    window.titleVisibility = original
+                    window.subtitle = "Host"
+                    let bar = try EffectSwiftUIRuntime(script: String(contentsOf: dist.appendingPathComponent("window-title-bar.js"), encoding: .utf8))
+                    let subtitle = try EffectSwiftUIRuntime(script: String(contentsOf: dist.appendingPathComponent("window-layout.js"), encoding: .utf8))
+                    defer { bar.close(); subtitle.close() }
+                    let container = try XCTUnwrap(window.contentView)
+                    let barView = NSHostingView(rootView: NodeView(node: bar.root))
+                    let subtitleView = NSHostingView(rootView: NodeView(node: subtitle.root))
+                    for view in (barFirst ? [barView, subtitleView] : [subtitleView, barView]) {
+                        view.frame = container.bounds
+                        container.addSubview(view)
+                        container.layoutSubtreeIfNeeded()
+                        await Task.yield()
+                    }
+                    let deadline = ContinuousClock.now + .seconds(2)
+                    while window.subtitle != "/projects/alder" || window.titlebarAccessoryViewControllers.isEmpty {
+                        if ContinuousClock.now >= deadline { break }
+                        try await Task.sleep(for: .milliseconds(10))
+                    }
+                    XCTAssertFalse(window.titlebarAccessoryViewControllers.isEmpty)
+                    XCTAssertEqual(window.subtitle, "/projects/alder")
+                    XCTAssertEqual(window.titleVisibility, .hidden)
+                    (removeBarFirst ? barView : subtitleView).removeFromSuperview()
+                    XCTAssertEqual(window.titleVisibility, removeBarFirst ? .visible : .hidden)
+                    XCTAssertEqual(window.subtitle, removeBarFirst ? "/projects/alder" : "Host")
+                    (removeBarFirst ? subtitleView : barView).removeFromSuperview()
+                    XCTAssertEqual(window.titleVisibility, original)
+                    XCTAssertEqual(window.subtitle, "Host")
+                }
+            }
+        }
+    }
+
     func testWorkspaceUsesOneWindowAndKeepsPaneSelection() async throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let runtime = try EffectSwiftUIRuntime(script: String(contentsOf: root.appendingPathComponent("dist/window-layout.js"), encoding: .utf8))

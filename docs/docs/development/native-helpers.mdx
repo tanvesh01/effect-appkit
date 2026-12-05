@@ -48,4 +48,4 @@ WindowSubtitle<Msg>(model.workspacePath).children(
 )
 ```
 
-Use one `WindowSubtitle` around the window content. It shows the standard title while mounted. Change the path to update the same window, or pass `undefined` or `""` to clear the subtitle. macOS chooses its placement. Neither builder is registered on iOS. See `Tests/compatibility/window-layout.ts` for a complete consumer.
+Use one `WindowSubtitle` around the window content. Change the path to update the same window, or pass `undefined` or `""` to clear the subtitle. macOS chooses its placement. A mounted `WindowTitleBar` hides the standard title even when `WindowSubtitle` is present. Remove the custom bar to show the standard title and current subtitle. Remove both to restore the host's title visibility and subtitle. Neither builder is registered on iOS. See `Tests/compatibility/window-layout.ts` for a complete consumer.
