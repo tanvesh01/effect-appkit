@@ -63,7 +63,21 @@ import SwiftUI
             }
             #endif
         }
+    ] + windowRegistrations
+
+    #if os(macOS)
+    private struct Empty: Decodable {}
+    private static let windowRegistrations = [
+        NativeViewRegistration(name: "EffectSwiftUI.HSplitView", container: { (_: Empty, _: @escaping @MainActor (Never) -> Void, children) in
+            HSplitView { ForEach(children.indices, id: \.self) { children[$0] } }
+        }),
+        NativeViewRegistration(name: "EffectSwiftUI.WindowSubtitle", container: { (subtitle: String, _: @escaping @MainActor (Never) -> Void, children) in
+            content(children).background { WindowSubtitle(value: subtitle).frame(width: 0, height: 0) }
+        })
     ]
+    #else
+    private static let windowRegistrations: [NativeViewRegistration] = []
+    #endif
 
     private static func content(_ children: [AnyView]) -> some View {
         VStack { ForEach(children.indices, id: \.self) { children[$0] } }
@@ -86,6 +100,38 @@ private extension ChromeItem {
 }
 
 #if os(macOS)
+private struct WindowSubtitle: NSViewRepresentable {
+    let value: String
+    func makeNSView(context: Context) -> Anchor { Anchor() }
+    func updateNSView(_ view: Anchor, context: Context) { view.value = value }
+
+    final class Anchor: NSView {
+        var value = "" { didSet { if original != nil { window?.subtitle = value } } }
+        private var original: String?
+
+        override func viewWillMove(toWindow next: NSWindow?) {
+            if let original, let window {
+                window.subtitle = original
+                WindowTitleVisibility.detach(.subtitle, from: window)
+            }
+            original = nil
+            super.viewWillMove(toWindow: next)
+        }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            guard let window else { return }
+            // AppKit applies the scene's style during attachment. Read it after that pass.
+            DispatchQueue.main.async { [weak self, weak window] in
+                guard let self, let window, self.window === window, original == nil else { return }
+                original = window.subtitle
+                WindowTitleVisibility.attach(.subtitle, to: window)
+                window.subtitle = value
+            }
+        }
+    }
+}
+
 private struct FocusedActions: FocusedValueKey {
     typealias Value = Self
     let menu: ChromeMenu
