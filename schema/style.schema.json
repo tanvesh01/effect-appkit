@@ -44,6 +44,7 @@
     "accessibilityHeading": { "label": true },
     "textSelectable": { "label": true },
     "fontSize": { "label": true },
+    "fontFamily": { "label": true },
     "relativeFrame": { "stack": true, "row": true },
     "columns": { "table": true },
     "rows": { "table": true },
@@ -66,6 +67,7 @@
     "lineLimit": { "label": true },
     "labelsHidden": { "labeledContent": true },
     "isExpanded": { "disclosureGroup": true },
+    "label": { "disclosureGroup": { "firstChild": true } },
     "isPresented": { "sheet": true, "popover": true, "alert": true, "confirmationDialog": true },
     "message": { "alert": true, "confirmationDialog": true },
     "title": { "alert": true, "confirmationDialog": true },
@@ -104,6 +106,7 @@
     "alignment": { "$ref": "#/definitions/StyleAlignment" },
     "padding": { "$ref": "#/definitions/Padding" },
     "fill": { "$ref": "#/definitions/StyleColor" },
+    "linearGradient": { "$ref": "#/definitions/StyleLinearGradient" },
     "cornerRadius": { "$ref": "#/definitions/Dimension" },
     "border": { "$ref": "#/definitions/StyleBorder" },
     "textStyle": { "$ref": "#/definitions/StyleText" },
@@ -120,6 +123,18 @@
     "Dimension": { "type": "number", "minimum": 0 },
     "StyleClip": { "type": "object", "additionalProperties": false, "properties": { "antialiased": { "type": "boolean" } } },
     "Fraction": { "type": "number", "minimum": 0, "maximum": 1 },
+    "StyleLinearGradient": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "startPoint": { "$ref": "#/definitions/StyleAlignment" }, "endPoint": { "$ref": "#/definitions/StyleAlignment" },
+        "stops": { "type": "array", "minItems": 2, "items": { "$ref": "#/definitions/StyleGradientStop" } }
+      }, "required": ["startPoint", "endPoint", "stops"]
+    },
+    "StyleGradientStop": {
+      "type": "object", "additionalProperties": false,
+      "properties": { "color": { "$ref": "#/definitions/StyleColor" }, "location": { "$ref": "#/definitions/Fraction" } },
+      "required": ["color", "location"]
+    },
     "FrameLimit": { "oneOf": [{ "$ref": "#/definitions/Dimension" }, { "type": "string", "enum": ["fill"] }] },
     "AspectRatio": { "oneOf": [{ "$ref": "#/definitions/StyleContentMode" }, { "$ref": "#/definitions/StyleAspectRatio" }] },
     "StyleContentMode": { "type": "string", "enum": ["fit", "fill"] },

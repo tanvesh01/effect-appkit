@@ -5,6 +5,46 @@ import XCTest
 @MainActor
 final class StyleTests: XCTestCase {
     #if os(macOS)
+    func testConsumerGradientReversalAndNamedFontReset() async throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let runtime = try EffectSwiftUIRuntime(script: String(contentsOf: root.appendingPathComponent("dist/styling.js"), encoding: .utf8))
+        defer { runtime.close() }
+        let stack = try XCTUnwrap(runtime.root.children.first)
+        let panels = stack.children[0].children, labels = stack.children[2].children
+        func samples(_ node: NativeNode) throws -> [[UInt8]] {
+            let image = try XCTUnwrap(ImageRenderer(content: NodeView(node: node)).cgImage)
+            XCTAssertEqual(image.height, 80)
+            return try [2, 40, 77].map { try pixel(in: image, x: image.width / 2, y: $0) }
+        }
+        let down = try samples(panels[0]), green: [UInt8] = [0, 136, 68, 255]
+        XCTAssertGreaterThan(down[0][0], 235); XCTAssertLessThan(down[0][2], 64)
+        XCTAssertGreaterThan(down[2][2], 235); XCTAssertLessThan(down[2][0], 64)
+        XCTAssertTrue((64...210).contains(down[1][0]) && (64...210).contains(down[1][2]))
+        XCTAssertEqual(try samples(panels[1]), [green, green, green])
+        stack.children[1].press()
+        await Task.yield()
+        let up = try samples(panels[0])
+        for channel in [0, 2] {
+            XCTAssertEqual(Int(up[0][channel]), Int(down[2][channel]), accuracy: 2)
+            XCTAssertEqual(Int(up[2][channel]), Int(down[0][channel]), accuracy: 2)
+        }
+        XCTAssertEqual(try samples(panels[1]), [green, green, green])
+
+        XCTAssertNotNil(NSFont(name: "Georgia", size: 18))
+        func pixels(_ view: some View) throws -> Data {
+            let sample = view.frame(width: 120, height: 32).foregroundStyle(.black).background(.white)
+            return try XCTUnwrap(ImageRenderer(content: sample).cgImage?.dataProvider?.data) as Data
+        }
+        let stock = Text(verbatim: "Build 042")
+        let georgia = try pixels(stock.font(.custom("Georgia", fixedSize: 18))), system = try pixels(stock.font(.system(size: 18)))
+        XCTAssertNotEqual(georgia, system)
+        XCTAssertEqual(try pixels(NodeView(node: labels[0])), georgia)
+        XCTAssertEqual(try pixels(NodeView(node: labels[1])), system)
+        stack.children[3].press()
+        await Task.yield()
+        for label in labels { XCTAssertEqual(try pixels(NodeView(node: label)), system) }
+    }
+
     func testButtonAndCheckboxTitlesChangeWeightAndRestoreNativeDefaults() throws {
         _ = NSApplication.shared
         let runtime = try EffectSwiftUIRuntime(script: """

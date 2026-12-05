@@ -25,6 +25,7 @@ final class NativeStyle: Decodable {
     let padding: EdgeInsets?
     let cornerRadius: Double?
     let fill: Color?
+    let linearGradient: LinearGradient?
     let border: (color: Color, width: Double)?
     let font: Font?
     let foreground: Color?
@@ -130,6 +131,16 @@ final class NativeStyle: Decodable {
         }
         cornerRadius = try wire.cornerRadius.map { try number($0, "cornerRadius", StyleBounds.cornerRadius) }
         fill = try wire.fill?.color(at: "fill")
+        linearGradient = try wire.linearGradient.map { gradient in
+            guard gradient.stops.count >= 2 else { throw InvalidStyle("linearGradient needs at least two stops") }
+            var previous = 0.0
+            let stops = try gradient.stops.map { stop in
+                let location = try number(stop.location, "linearGradient.stops.location", previous...1)
+                previous = location
+                return Gradient.Stop(color: try stop.color.color(at: "linearGradient.stops.color"), location: location)
+            }
+            return LinearGradient(stops: stops, startPoint: gradient.startPoint.point, endPoint: gradient.endPoint.point)
+        }
         border = try wire.border.map { (try $0.color.color(at: "border.color"), try number($0.width, "border.width", StyleBounds.borderWidth)) }
         font = wire.textStyle?.font
         foreground = try wire.foreground?.color(at: "foreground")
@@ -155,6 +166,20 @@ final class NativeStyle: Decodable {
 }
 
 extension StyleAlignment {
+    var point: UnitPoint {
+        switch self {
+        case .topLeading: .topLeading
+        case .top: .top
+        case .topTrailing: .topTrailing
+        case .leading: .leading
+        case .center: .center
+        case .trailing: .trailing
+        case .bottomLeading: .bottomLeading
+        case .bottom: .bottom
+        case .bottomTrailing: .bottomTrailing
+        }
+    }
+
     var native: Alignment {
         switch self {
         case .topLeading: .topLeading
@@ -336,6 +361,13 @@ private func checkFields<Key: CodingKey>(_ fields: KeyedDecodingContainer<Field>
         guard Key(stringValue: field.stringValue) != nil else { throw InvalidStyle("Unknown style field '\(field.stringValue)'") }
         guard try !fields.decodeNil(forKey: field) else { throw InvalidStyle("Style field '\(field.stringValue)' cannot be null") }
         switch field.stringValue {
+        case "linearGradient":
+            try checkFields(fields.nestedContainer(keyedBy: Field.self, forKey: field), permitted: StyleLinearGradient.CodingKeys.self)
+        case "stops":
+            var stops = try fields.nestedUnkeyedContainer(forKey: field)
+            while !stops.isAtEnd {
+                try checkFields(stops.nestedContainer(keyedBy: Field.self), permitted: StyleGradientStop.CodingKeys.self)
+            }
         case "border":
             try checkFields(fields.nestedContainer(keyedBy: Field.self, forKey: field), permitted: StyleBorder.CodingKeys.self)
         case "blur":

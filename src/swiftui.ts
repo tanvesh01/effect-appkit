@@ -117,7 +117,7 @@ type ScrollRequest = { readonly anchor: string; readonly sequence: number }
 type NodeValues = { disabled: boolean; labelsHidden: boolean; isExpanded: boolean; isPresented: boolean; title: string; message: string; lineLimit: number | null; currentValueLabel: string; boundsLabels: GaugeBoundsLabels; placeholder: string; value: string
   bounds: GaugeBounds; step: number
   accessibilityLabel: string; accessibilityAction: string
-  accessibilityHeading: boolean; textSelectable: boolean; fontSize: number
+  accessibilityHeading: boolean; textSelectable: boolean; fontSize: number; fontFamily: string
   horizontalSpacing: number; verticalSpacing: number; minLength: number
   relativeFrame: RelativeFrame; scrollTo: ScrollRequest; scrollAnchor: string
   columns: readonly TableColumn[]; rows: readonly TableRow[]; sort: TableSort; selection: string
@@ -257,7 +257,7 @@ type Tags<Msg> = {
   readonly groupBox: Layout<Msg, BuiltInProps<"groupBox"> & { title: string }>
   /** GroupBox(content:) with no label. An empty title on groupBox still selects the titled initializer. */
   readonly untitledGroupBox: Layout<Msg, BuiltInProps<"untitledGroupBox">>
-  /** The StringProtocol initializer. change proposes expansion; only isExpanded commits it. */
+  /** A verbatim title, or label: "firstChild" for a composed header followed by detail children. */
   readonly disclosureGroup: Layout<Msg, BuiltInProps<"disclosureGroup"> & { title: string }, { change: boolean }>
   /**
    * Section(_:content:) with a StringProtocol title: a verbatim header over Effect-owned rows. Only directly in a list or form.
@@ -849,7 +849,7 @@ export function makeHost(bridge: Bridge): Renderer.Host<NativeNode> {
         key === "placeholder" && Object.hasOwn(schema["x-node-props"].placeholder, kind) ||
         key === "accessibilityHint" && (kind === "button" || kind === "checkbox" || kind === "slider" || kind === "stepper" || kind === "label" || kind === "progress" || kind === "gauge" || kind === "symbolLabel" || kind === "symbolImage") ||
         (kind === "fileImporter" || kind === "button" || kind === "checkbox" || kind === "stepper" || kind === "progress" || kind === "gauge" || kind === "labeledContent" || kind === "symbolLabel" || kind === "groupBox" || kind === "disclosureGroup" || isSection(kind)) && key === "title" ||
-        kind === "label" && key === "value" || key === "value" && Object.hasOwn(schema["x-node-props"].value, kind) || symbolKeys[kind] === key ||
+        kind === "label" && (key === "value" || key === "fontFamily") || key === "value" && Object.hasOwn(schema["x-node-props"].value, kind) || symbolKeys[kind] === key ||
         kind === "assetImage" && key === "name" || kind === "markdown" && key === "source" ||
         (key === "accessibilityLabel" || key === "accessibilityAction") && Object.hasOwn(nodeProps[key]!, kind))) {
         throw new Error(`SwiftUI: unsupported property '${key}' on <${kind}>`)

@@ -18,6 +18,7 @@ enum NodePropControls {
     static let accessibilityHeading: Set<String> = ["label"]
     static let textSelectable: Set<String> = ["label"]
     static let fontSize: Set<String> = ["label"]
+    static let fontFamily: Set<String> = ["label"]
     static let relativeFrame: Set<String> = ["stack", "row"]
     static let columns: Set<String> = ["table"]
     static let rows: Set<String> = ["table"]
@@ -37,6 +38,7 @@ enum NodePropControls {
     static let lineLimit: Set<String> = ["label"]
     static let labelsHidden: Set<String> = ["labeledContent"]
     static let isExpanded: Set<String> = ["disclosureGroup"]
+    static let label: Set<String> = ["disclosureGroup"]
     static let isPresented: Set<String> = ["sheet", "popover", "alert", "confirmationDialog"]
     static let message: Set<String> = ["alert", "confirmationDialog"]
     static let title: Set<String> = ["alert", "confirmationDialog"]
@@ -54,6 +56,10 @@ enum IgnoresSafeAreaNodeValue: String, CaseIterable {
 
 enum SubmitLabelNodeValue: String, CaseIterable {
     case `continue`, `done`, `go`, `join`, `next`, `return`, `route`, `search`, `send`
+}
+
+enum LabelNodeValue: String, CaseIterable {
+    case `firstChild`
 }
 
 enum SymbolRenderingModeNodeValue: String, CaseIterable {

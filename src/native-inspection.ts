@@ -171,8 +171,10 @@ export function visualHistory(bridge: Bridge & InspectionBridge) {
         }
         case "disclosureGroup": {
           const isExpanded = props?.isExpanded === true, children: Display[] = []
-          if (isExpanded) for (const kid of rec.kids ?? []) displays(kid, children)
+          const composed = props?.label === "firstChild"
+          for (const kid of isExpanded ? rec.kids ?? [] : composed ? rec.kids?.slice(0, 1) ?? [] : []) displays(kid, children)
           display = { kind, value: String(props?.title ?? ""), isExpanded, children }
+          if (composed) display.modifiers = { label: "firstChild" }
           break
         }
         case "groupBox": case "section": {
@@ -221,6 +223,8 @@ export function visualHistory(bridge: Bridge & InspectionBridge) {
           symbolRenderingMode: typeof props?.symbolRenderingMode === "string" ? props.symbolRenderingMode : "",
           foregroundStyles: props?.foregroundStyles === undefined ? "" : JSON.stringify(props.foregroundStyles) }; break
         case "label": display = { kind, value: String(props?.value ?? "") }
+          if (typeof props?.fontFamily === "string") display.modifiers = { fontFamily: props.fontFamily }
+          if (typeof props?.fontSize === "number") (display.modifiers ??= {}).fontSize = String(props.fontSize)
           if (typeof props?.lineLimit === "number" || props?.lineLimit === null) display.lineLimit = props.lineLimit
           break
         case "text": display = { kind, value: String(rec.v.text ?? "") }; break

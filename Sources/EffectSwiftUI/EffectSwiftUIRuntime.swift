@@ -129,6 +129,8 @@ final class NativeNode: NSObject, EffectSwiftUINodeExport {
     fileprivate(set) var accessibilityHeading = false
     fileprivate(set) var textSelectable = false
     fileprivate(set) var fontSize: CGFloat?
+    fileprivate(set) var fontFamily: String?
+    fileprivate(set) var disclosureLabel: LabelNodeValue?
     fileprivate(set) var scrollAxis = AxisNodeValue.vertical
     fileprivate(set) var ignoredEdge: IgnoresSafeAreaNodeValue?
     fileprivate(set) var actionName = ""
@@ -516,6 +518,11 @@ final class EffectSwiftUIRuntime {
             if value.isEmpty { node.fontSize = nil; return }
             guard let size = Double(value), size.isFinite, size > 0 else { return bridgeError("Invalid font size") }
             node.fontSize = CGFloat(size)
+        case ("label", "fontFamily"): node.fontFamily = value.isEmpty ? nil : value
+        case ("disclosureGroup", "label"):
+            let label = LabelNodeValue(rawValue: value)
+            guard value.isEmpty || label != nil else { return bridgeError("Invalid disclosure label") }
+            node.disclosureLabel = label
         case (_, "rows") where NodePropControls.rows.contains(node.kind):
             guard let rows = try? JSONDecoder().decode([DataTableRow].self, from: Data(value.utf8)),
                   rows.allSatisfy({ isPageID($0.id) && $0.cells.keys.allSatisfy(isPageID) }), Set(rows.map(\.id)).count == rows.count else {
