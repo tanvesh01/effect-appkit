@@ -64,12 +64,10 @@ final class VerticalScrollTests: XCTestCase {
             document.isFlipped ? scroll.documentVisibleRect.minY - document.bounds.minY
                                : document.bounds.maxY - scroll.documentVisibleRect.maxY
         }
-        func moveFromBottom(by distance: CGFloat) {
-            let clip = scroll.contentView
-            let y = document.isFlipped ? document.bounds.maxY - clip.bounds.height - distance
-                                       : document.bounds.minY + distance
-            clip.scroll(to: NSPoint(x: clip.bounds.minX, y: y))
-            scroll.reflectScrolledClipView(clip)
+        func wheel(_ pixels: Int32) throws {
+            let event = try XCTUnwrap(CGEvent(scrollWheelEvent2Source: nil, units: .pixel,
+                                              wheelCount: 1, wheel1: pixels, wheel2: 0, wheel3: 0))
+            scroll.scrollWheel(with: try XCTUnwrap(NSEvent(cgEvent: event)))
         }
 
         transcript.count = 20
@@ -82,15 +80,16 @@ final class VerticalScrollTests: XCTestCase {
             document.bounds.height > height && abs(bottomOffset()) <= 1
         }
 
-        moveFromBottom(by: 120)
-        XCTAssertEqual(bottomOffset(), 120, accuracy: 1)
+        try wheel(120)
+        try await wait("Scrolling up must leave the bottom") { bottomOffset() > 32 && topOffset() > 0 }
         let readingPosition = topOffset()
         height = document.bounds.height
         transcript.count += 2
         try await wait("Appended rows should be laid out while reading older rows") { document.bounds.height > height }
         XCTAssertEqual(topOffset(), readingPosition, accuracy: 1)
 
-        moveFromBottom(by: 0)
+        try wheel(-2048)
+        try await wait("Scrolling down must reach the bottom") { abs(bottomOffset()) <= 1 }
         height = document.bounds.height
         transcript.count += 2
         try await wait("Returning to bottom should resume following") {
