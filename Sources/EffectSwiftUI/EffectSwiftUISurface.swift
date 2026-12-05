@@ -199,9 +199,19 @@ struct NodeView: View {
 
     @ViewBuilder private var safeAreaBuiltIn: some View {
         if !node.scrollAnchor.isEmpty {
-            borderedBuiltIn.id(node.scrollAnchor)
+            dropAwareBuiltIn.id(node.scrollAnchor)
         } else if node.kind == "zStack" {
             borderedBuiltIn.ignoresSafeArea(.container, edges: node.ignoredEdge?.edges ?? [])
+        } else {
+            dropAwareBuiltIn
+        }
+    }
+
+    @ViewBuilder private var dropAwareBuiltIn: some View {
+        if node.acceptsFileDrops {
+            borderedBuiltIn.contentShape(Rectangle()).dropDestination(for: DroppedFile.self) { files, _ in
+                node.dropFiles(files.map(\.url))
+            }
         } else {
             borderedBuiltIn
         }
@@ -300,6 +310,8 @@ struct NodeView: View {
                 #endif
         case "textEditor":
             MultilineEditor(node: node)
+        case "fileImporter":
+            NodeFileImporter(node: node)
         case "textField", "secureField":
             SingleLineField(node: node)
         case "markdown":

@@ -103,6 +103,13 @@ type NodeProps = typeof schema["x-node-props"] & typeof buttonControls & typeof 
 export type TableColumn<Key extends string = string> = { readonly id: Key; readonly title: string }
 export type TableRow<Key extends string = string> = { readonly id: string; readonly cells: Readonly<Record<Key, string>> }
 export type TableSort<Key extends string = string> = { readonly column: Key; readonly ascending: boolean }
+/** Metadata for a user-selected local file, not a read handle or a persistent sandbox grant. */
+export type LocalFileReference = { readonly name: string; readonly url: string }
+
+function isLocalFileReference(value: unknown): value is LocalFileReference {
+  return value !== null && typeof value === "object" && "name" in value && typeof value.name === "string" &&
+    "url" in value && typeof value.url === "string" && value.url.startsWith("file://")
+}
 type RelativeFrame = { readonly axis: "horizontal" | "vertical"; readonly fraction: number; readonly min: number; readonly max: number }
 type ScrollRequest = { readonly anchor: string; readonly sequence: number }
 // A true entry specifies eligibility only; these node props carry different wire types.
@@ -229,7 +236,7 @@ type Tags<Msg> = {
   readonly spacer: Control<Msg, BuiltInProps<"spacer">, {}>
   readonly divider: Control<Msg, BuiltInProps<"divider">, {}>
   readonly stack: Layout<Msg, BuiltInProps<"stack", "leading" | "center" | "trailing">>
-  readonly row: Layout<Msg, BuiltInProps<"row", "top" | "center" | "bottom">>
+  readonly row: Layout<Msg, BuiltInProps<"row", "top" | "center" | "bottom">, { drop: readonly LocalFileReference[] }>
   readonly zStack: Layout<Msg, BuiltInProps<"zStack", StyleAlignment>>
   readonly grid: Layout<Msg, BuiltInProps<"grid">>
   readonly gridRow: GridRowBuilder<Msg>
@@ -260,6 +267,7 @@ type Tags<Msg> = {
   /** A list or form section with a persistent Text footer. Use section for no footer; an empty string is a present footer. */
   readonly sectionWithFooter: FootedSectionBuilder<Msg>
   readonly textEditor: Control<Msg, FocusProps & BuiltInProps<"textEditor"> & { value: string }, { change: string; submit: string }>
+  readonly fileImporter: Control<Msg, BuiltInProps<"fileImporter"> & { title: string }, { select: LocalFileReference }>
   /** Children form the label; title is the fallback and the title of a native dialog action. */
   readonly button: Layout<Msg, ButtonProps & BuiltInProps<"button">, { press: undefined; accessibilityAction: string }>
   readonly checkbox: Control<Msg, ButtonProps & BuiltInProps<"checkbox"> & { checked: boolean }, { change: boolean }>
@@ -306,6 +314,7 @@ export const vocabulary: View.Vocabulary<Elements> = {
     table: new View.ElementBuilder("table"),
     ...Object.fromEntries(Object.keys(fields.kinds).map(kind => [kind, new View.ElementBuilder(kind)])),
     textEditor: new View.ElementBuilder("textEditor"),
+    fileImporter: new View.ElementBuilder("fileImporter"),
     checkbox: new View.ElementBuilder("checkbox"),
     slider: new View.ElementBuilder("slider"),
     stepper: new View.ElementBuilder("stepper"),
@@ -486,6 +495,16 @@ export function makeHost(bridge: Bridge): Renderer.Host<NativeNode> {
       if (s.kind === "disclosureGroup") {
         if (typeof payload !== "boolean") throw new TypeError("SwiftUI: expected a boolean expansion request")
         s.send?.("change", payload)
+        return
+      }
+      if (s.kind === "fileImporter") {
+        if (!isLocalFileReference(payload)) throw new TypeError("SwiftUI: expected a selected file")
+        s.send?.("select", payload)
+        return
+      }
+      if (s.kind === "row") {
+        if (!Array.isArray(payload) || !payload.length || !payload.every(isLocalFileReference)) throw new TypeError("SwiftUI: expected dropped files")
+        s.send?.("drop", payload)
         return
       }
       if (s.kind === "navigationStack") {
@@ -829,7 +848,7 @@ export function makeHost(bridge: Bridge): Renderer.Host<NativeNode> {
         (key === "title" || key === "message") && Object.hasOwn(schema["x-node-props"][key], kind) ||
         key === "placeholder" && Object.hasOwn(schema["x-node-props"].placeholder, kind) ||
         key === "accessibilityHint" && (kind === "button" || kind === "checkbox" || kind === "slider" || kind === "stepper" || kind === "label" || kind === "progress" || kind === "gauge" || kind === "symbolLabel" || kind === "symbolImage") ||
-        (kind === "button" || kind === "checkbox" || kind === "stepper" || kind === "progress" || kind === "gauge" || kind === "labeledContent" || kind === "symbolLabel" || kind === "groupBox" || kind === "disclosureGroup" || isSection(kind)) && key === "title" ||
+        (kind === "fileImporter" || kind === "button" || kind === "checkbox" || kind === "stepper" || kind === "progress" || kind === "gauge" || kind === "labeledContent" || kind === "symbolLabel" || kind === "groupBox" || kind === "disclosureGroup" || isSection(kind)) && key === "title" ||
         kind === "label" && key === "value" || key === "value" && Object.hasOwn(schema["x-node-props"].value, kind) || symbolKeys[kind] === key ||
         kind === "assetImage" && key === "name" || kind === "markdown" && key === "source" ||
         (key === "accessibilityLabel" || key === "accessibilityAction") && Object.hasOwn(nodeProps[key]!, kind))) {
@@ -876,6 +895,7 @@ export function makeHost(bridge: Bridge): Renderer.Host<NativeNode> {
     setEvents(node, handlers, dispatch, options) {
       const s = state(node)
       const event = isCustom(s.kind) ? "event" : s.kind === "button" ? "press" : isPresentation(s.kind) ? "dismissed" : s.kind === "navigationStack" ? "back" : s.kind === "tabView" ? "select" :
+        s.kind === "fileImporter" ? "select" : s.kind === "row" ? "drop" :
         s.kind === "disclosureGroup" || s.kind === "checkbox" || s.kind === "slider" || s.kind === "stepper" || s.kind === "textEditor" ? "change" : undefined
       const singleLine = Object.hasOwn(fields.kinds, s.kind)
       let listening = false
@@ -888,6 +908,7 @@ export function makeHost(bridge: Bridge): Renderer.Host<NativeNode> {
         if (options[name]?.preventDefault) throw new Error(`SwiftUI: ${s.kind} ${name} is not cancellable`)
         if (handlers[name]) listening = true
       }
+      if (s.kind === "row") bridge.__suSet(node, "acceptsFileDrops", String(handlers.drop !== undefined))
       if (listening) s.send = (name, payload) => {
         const handler = handlers[name]
         if (handler !== undefined) dispatch(name, handler, payload)

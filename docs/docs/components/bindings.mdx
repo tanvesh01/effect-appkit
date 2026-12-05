@@ -161,6 +161,15 @@ These builders target macOS 15+ and iOS 18+. See [Controls and custom views](../
 | Prop | `strokeBorder` | `ShapeStroke \| undefined` |
 | Prop | `style` | `style object \| undefined` |
 
+## h.fileImporter
+
+| Binding | Name | Value or payload |
+| --- | --- | --- |
+| Prop | `accessibilityIdentifier` | `string` |
+| Prop | `style` | `style object \| undefined` |
+| Prop | `title` | `string` |
+| Event | `select` | `LocalFileReference` |
+
 ## h.form
 
 | Binding | Name | Value or payload |
@@ -332,6 +341,7 @@ These builders target macOS 15+ and iOS 18+. See [Controls and custom views](../
 | Prop | `disabled` | `boolean \| undefined` |
 | Prop | `relativeFrame` | `RelativeFrame \| undefined` |
 | Prop | `style` | `style object \| undefined` |
+| Event | `drop` | `readonly LocalFileReference[]` |
 
 ## h.scroll
 
