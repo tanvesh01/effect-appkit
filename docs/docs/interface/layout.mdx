@@ -52,3 +52,24 @@ h.row.prop("style", { spacing: 0 }).children(
     </Frame>
   </Tab>
 </Tabs>
+
+## Put Effect controls in the macOS title bar
+
+Use `WindowTitleBar` from `effect-swiftui/window` once in a titled macOS window. Its children occupy the title bar from the native window buttons to the trailing edge. The slot takes no space in the page below. For example, a project switcher can put the current path next to the window buttons and its action at the other end:
+
+```ts
+WindowTitleBar<typeof Message.Type>({ toolbarStyle: "unified" }).children(
+  h.row.prop("style", { spacing: 8, padding: { trailing: 8 } }).children(
+    h.symbolImage.prop("systemName", "folder"),
+    h.label.prop("value", model.second ? "Library" : "Workspace").prop("bold", true),
+    h.label.prop("value", model.second ? "~/library" : "~/workspace")
+      .prop("style", { foreground: "secondary" }),
+    h.spacer,
+    h.button.prop("title", "Switch project").on("press", Message.Switch()),
+  ),
+);
+```
+
+Use the same messages and model as the rest of the window. The slot hides the standard title while mounted and restores its prior visibility on removal. Use this slot instead of a toolbar in the same strip. The window controls and title-bar height stay native; design your row to fit the narrowest supported window. The slot does not add an overflow menu. Only mount it on macOS; iOS does not register this container.
+
+Omit `toolbarStyle` to keep the host window’s existing chrome. Choose `"unified"` for a taller native bar or `"unifiedCompact"` for smaller native margins. AppKit positions the traffic lights; the row’s `padding` only insets your content within the slot. Neither style specifies a fixed height in points.
