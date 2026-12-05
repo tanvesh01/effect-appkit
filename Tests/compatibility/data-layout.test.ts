@@ -13,6 +13,21 @@ function contract(h: Elements["Tags"]) {
 }
 void contract
 
+test("a row distinguishes hover boundaries, context actions and file drops", () => {
+  const handle = (): NativeNode => Object.create(null)
+  let send: ((payload: unknown) => void) | null = null
+  const host = makeHost({ __suRoot: handle(), __suCreate: handle, __suInsert() {}, __suRemove() {}, __suSet() {},
+    __suListen: (_, callback) => { send = callback } })
+  const row = host.createElement("row"), events: unknown[] = []
+  host.setEvents(row, { mouseenter() {}, mouseleave() {}, contextAction() {}, drop() {} },
+    (event, _, value) => { events.push([event, value]); return true }, {})
+  const files = [{ name: "a.txt", url: "file:///a.txt" }]
+  for (const payload of [true, "false", files, false]) send!(payload)
+  expect(events).toEqual([["mouseenter", undefined], ["contextAction", "false"], ["drop", files], ["mouseleave", undefined]])
+  const action = { id: "pin", title: "Pin" }
+  expect(() => host.setProp(row, "contextMenu", [action, action])).toThrow(TypeError)
+})
+
 test("layout values are scoped, validated and clearable before the native write", () => {
   const handle = (): NativeNode => Object.create(null), writes: string[] = []
   const host = makeHost({ __suRoot: handle(), __suCreate: handle, __suInsert() {}, __suRemove() {}, __suListen() {},

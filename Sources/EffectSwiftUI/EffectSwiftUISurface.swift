@@ -199,9 +199,22 @@ struct NodeView: View {
 
     @ViewBuilder private var safeAreaBuiltIn: some View {
         if !node.scrollAnchor.isEmpty {
-            dropAwareBuiltIn.id(node.scrollAnchor)
+            rowInteractiveBuiltIn.id(node.scrollAnchor)
         } else if node.kind == "zStack" {
             borderedBuiltIn.ignoresSafeArea(.container, edges: node.ignoredEdge?.edges ?? [])
+        } else { rowInteractiveBuiltIn }
+    }
+
+    @ViewBuilder private var rowInteractiveBuiltIn: some View {
+        if node.kind == "row", node.listensForHover || !node.contextActions.isEmpty {
+            dropAwareBuiltIn.contentShape(Rectangle())
+                .onHover(perform: node.hover)
+                .contextMenu {
+                    ForEach(node.contextActions) { action in
+                        Button(action.title) { node.chooseContextAction(action.id) }
+                    }
+                }
+                .disabled(node.disabled)
         } else {
             dropAwareBuiltIn
         }
@@ -338,13 +351,14 @@ struct NodeView: View {
         case "button":
             // Button(role:action:label:) in every state: a nil role is Apple's "no assigned role", so
             // setting or clearing a role updates this button instead of swapping in another initializer's view.
-            Button(role: node.buttonRole, action: node.press) {
+            let button = Button(role: node.buttonRole, action: node.press) {
                 if node.children.isEmpty { node.labelModifiers.apply(to: label) }
                 else { HStack { children } }
             }
                 .modifier(node.buttonControls)
                 .keyboardShortcut(node.shortcut)
                 .nativeControl(node)
+            if node.helpText.isEmpty { button } else { button.help(node.helpText) }
         case "checkbox":
             // The generated style is closer to the Toggle, so it replaces the builder's macOS checkbox default.
             Toggle(isOn: Binding(get: { node.checked }, set: { node.change(checked: $0) })) { node.labelModifiers.apply(to: label) }

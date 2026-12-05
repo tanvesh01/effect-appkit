@@ -46,6 +46,7 @@ These builders target macOS 15+ and iOS 18+. See [Controls and custom views](../
 | Prop | `fontDesign` | `"default" \| "monospaced" \| "rounded" \| "serif" \| undefined` |
 | Prop | `fontWeight` | `"black" \| "bold" \| "heavy" \| "light" \| "medium" \| "regular" \| "semibold" \| "thin" \| "ultraLight" \| undefined` |
 | Prop | `fontWidth` | `"compressed" \| "condensed" \| "expanded" \| "standard" \| undefined` |
+| Prop | `help` | `string \| undefined` |
 | Prop | `italic` | `boolean \| undefined` |
 | Prop | `kerning` | `number \| undefined` |
 | Prop | `keyboardShortcut` | `KeyboardShortcut` |
@@ -340,10 +341,14 @@ These builders target macOS 15+ and iOS 18+. See [Controls and custom views](../
 | Binding | Name | Value or payload |
 | --- | --- | --- |
 | Prop | `accessibilityIdentifier` | `string` |
+| Prop | `contextMenu` | `readonly { readonly id: string; readonly title: string; }[] \| undefined` |
 | Prop | `disabled` | `boolean \| undefined` |
 | Prop | `relativeFrame` | `RelativeFrame \| undefined` |
 | Prop | `style` | `style object \| undefined` |
+| Event | `contextAction` | `string` |
 | Event | `drop` | `readonly LocalFileReference[]` |
+| Event | `mouseenter` | `undefined` |
+| Event | `mouseleave` | `undefined` |
 
 ## h.scroll
 

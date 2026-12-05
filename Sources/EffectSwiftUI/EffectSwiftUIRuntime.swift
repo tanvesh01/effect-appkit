@@ -19,6 +19,11 @@ struct TabDescriptor: Decodable, Equatable {
     let systemImage: String?
 }
 
+struct RowContextAction: Identifiable, Decodable, Equatable {
+    let id: String
+    let title: String
+}
+
 struct ScrollRequest: Decodable, Equatable {
     let anchor: String
     let sequence: Int
@@ -55,6 +60,9 @@ final class NativeNode: NSObject, EffectSwiftUINodeExport {
     var isPresentation: Bool { NodePropControls.isPresented.contains(kind) }
     fileprivate(set) var navigationPath: [String] = []
     fileprivate(set) var tabs: [TabDescriptor] = []
+    fileprivate(set) var contextActions: [RowContextAction] = []
+    fileprivate(set) var listensForHover = false
+    fileprivate(set) var helpText = ""
     fileprivate(set) var tabSelection = ""
     fileprivate(set) var tableRows: [DataTableRow] = []
     fileprivate(set) var tableColumns: [DataTableColumn] = []
@@ -164,6 +172,13 @@ final class NativeNode: NSObject, EffectSwiftUINodeExport {
         guard !files.isEmpty else { return false }
         runtime?.send(self, [files])
         return true
+    }
+
+    func hover(_ inside: Bool) { runtime?.send(self, [inside]) }
+
+    func chooseContextAction(_ id: String) {
+        guard contextActions.contains(where: { $0.id == id }) else { return }
+        runtime?.send(self, [id])
     }
 
     func performAccessibilityAction(_ name: String) {
@@ -494,6 +509,9 @@ final class EffectSwiftUIRuntime {
             return
         }
         switch (node.kind, key) {
+        case ("row", "listensForHover"):
+            guard let flag = Bool(value) else { return bridgeError("Expected a boolean listensForHover") }
+            if node.listensForHover != flag { node.listensForHover = flag }
         case ("row", "acceptsFileDrops"):
             guard let flag = Bool(value) else { return bridgeError("Expected a boolean acceptsFileDrops") }
             if node.acceptsFileDrops != flag { node.acceptsFileDrops = flag }
@@ -523,6 +541,14 @@ final class EffectSwiftUIRuntime {
             let label = LabelNodeValue(rawValue: value)
             guard value.isEmpty || label != nil else { return bridgeError("Invalid disclosure label") }
             node.disclosureLabel = label
+        case (_, "help") where NodePropControls.help.contains(node.kind):
+            if node.helpText != value { node.helpText = value }
+        case (_, "contextMenu") where NodePropControls.contextMenu.contains(node.kind):
+            guard let actions = try? JSONDecoder().decode([RowContextAction].self, from: Data(value.utf8)),
+                  actions.allSatisfy({ isPageID($0.id) }), Set(actions.map(\.id)).count == actions.count else {
+                return bridgeError("Invalid row context menu")
+            }
+            if node.contextActions != actions { node.contextActions = actions }
         case (_, "rows") where NodePropControls.rows.contains(node.kind):
             guard let rows = try? JSONDecoder().decode([DataTableRow].self, from: Data(value.utf8)),
                   rows.allSatisfy({ isPageID($0.id) && $0.cells.keys.allSatisfy(isPageID) }), Set(rows.map(\.id)).count == rows.count else {
